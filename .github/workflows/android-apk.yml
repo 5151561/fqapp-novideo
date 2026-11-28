@@ -460,9 +460,7 @@ jobs:
         # device does not download the ARM64 native libraries and vice versa.
         # Keep pub enabled to regenerate the release plugin registrant after tests.
         env:
-          # A manual dispatch may use a protected endpoint whose URL and pinned
-          # root live in repository secrets, keeping them out of run metadata.
-          FQ_REMOTE_BASE_URL: ${{ github.event.inputs.remote_source_base_url || (github.event_name == 'workflow_dispatch' && secrets.FQ_REMOTE_BASE_URL || '') }}
+          FQ_REMOTE_BASE_URL: ${{ github.event.inputs.remote_source_base_url }}
           FQ_FULL_PILOT_BOOK_IDS: ${{ github.event.inputs.full_pilot_book_ids }}
           FQ_MANGA_PILOT_BOOK_IDS: ${{ github.event.inputs.manga_pilot_book_ids }}
           FQ_COMPARE_FULL_RESPONSES: ${{ github.event.inputs.compare_full_responses || 'false' }}
@@ -471,7 +469,6 @@ jobs:
           # dispatched remote-source build may embed them.
           FQ_INSTALL_TOKEN: ${{ github.event_name == 'workflow_dispatch' && secrets.FQ_INSTALL_TOKEN || '' }}
           FQ_INSTALL_SIGNING_KEY: ${{ github.event_name == 'workflow_dispatch' && secrets.FQ_INSTALL_SIGNING_KEY || '' }}
-          FQ_REMOTE_CA_B64: ${{ github.event_name == 'workflow_dispatch' && secrets.FQ_REMOTE_CA_B64 || '' }}
         run: |
           flutter build apk --release \
             --target-platform android-arm,android-arm64 \
@@ -481,8 +478,7 @@ jobs:
             --dart-define=FQ_MANGA_PILOT_BOOK_IDS="${FQ_MANGA_PILOT_BOOK_IDS:-}" \
             --dart-define=FQ_COMPARE_FULL_RESPONSES="${FQ_COMPARE_FULL_RESPONSES:-}" \
             --dart-define=FQ_INSTALL_TOKEN="${FQ_INSTALL_TOKEN:-}" \
-            --dart-define=FQ_INSTALL_SIGNING_KEY="${FQ_INSTALL_SIGNING_KEY:-}" \
-            --dart-define=FQ_REMOTE_CA_B64="${FQ_REMOTE_CA_B64:-}"
+            --dart-define=FQ_INSTALL_SIGNING_KEY="${FQ_INSTALL_SIGNING_KEY:-}"
 
       - name: Test Android runtime boundaries
         working-directory: app/android

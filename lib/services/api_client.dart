@@ -37,7 +37,6 @@ import 'backend_transport.dart';
 import 'chapter_text_formatter.dart';
 import 'full_chapter_crypto.dart';
 import 'request_gate.dart';
-import 'remote_source_http_client.dart';
 import 'source_router.dart';
 import 'source_policy.dart';
 import 'source_response_compare.dart';
@@ -77,7 +76,7 @@ class ApiClient {
     this._timeout = const Duration(seconds: 20),
     this._comicTimeout = const Duration(seconds: 90),
   }) : _sourceRouter = sourceRouter ?? SourceRouter(),
-       _remoteClientOverride = remoteClient,
+       _remoteClient = remoteClient ?? http.Client(),
        _transport =
            transport ??
            (client != null || baseUrl != null
@@ -191,12 +190,7 @@ class ApiClient {
 
   /// The remote source endpoint is a separate HTTPS service, so it cannot go
   /// through the local FFI transport or its loopback capability.
-  final http.Client? _remoteClientOverride;
-
-  /// Built lazily so an invalid pinned certificate only fails remote-source
-  /// requests instead of preventing the local UI from starting.
-  late final http.Client _remoteClient =
-      _remoteClientOverride ?? createRemoteSourceHttpClient();
+  final http.Client _remoteClient;
 
   /// At most one A5 local-vs-remote structure comparison may run at a time.
   bool _fullResponseComparisonInFlight = false;
