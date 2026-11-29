@@ -100,7 +100,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('自动预览拿到空列表时静默，不出现失败红字', (tester) async {
+  testWidgets('自动预览成功返回空列表时显示「暂无回复」，点击不再请求', (tester) async {
     var loads = 0;
     await pumpSheet(
       tester,
@@ -111,12 +111,43 @@ void main() {
       },
     );
 
+    final emptyLabel = find.text('暂无回复');
     expect(loads, 1);
-    // 上游声称有 2 条却回空：自动预览不吭声，计数入口保留（可再点一次）。
-    expect(find.text('回复加载失败'), findsNothing);
+    expect(emptyLabel, findsOneWidget);
+    expect(find.text('展开 2 条回复'), findsNothing);
+    expect(find.textContaining('回复加载失败'), findsNothing);
+
+    await tester.tap(emptyLabel);
+    await tester.pumpAndSettle();
+    expect(loads, 1);
+    expect(emptyLabel, findsOneWidget);
+  });
+
+  testWidgets('自动预览抛异常时不显示错误，手动展开可重新加载回复', (tester) async {
+    var loads = 0;
+    await pumpSheet(
+      tester,
+      load: (_, _) async => oneComment(replyCount: 1),
+      replyLoader: (_) async {
+        loads++;
+        if (loads == 1) throw StateError('预览请求失败');
+        return const CommentReplyPage(
+          replies: [CommentReply(id: 'r1', text: '重试后返回的回复', userName: '甲')],
+          totalCount: 1,
+        );
+      },
+    );
+
+    final toggle = find.text('展开 1 条回复');
+    expect(loads, 1);
     expect(find.text('暂无回复'), findsNothing);
-    expect(find.text('展开 2 条回复'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    expect(find.textContaining('回复加载失败'), findsNothing);
+    expect(toggle, findsOneWidget);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(loads, 2);
+    expect(find.textContaining('重试后返回的回复', findRichText: true), findsOneWidget);
   });
 
   testWidgets('超过预览条数时收在「查看全部」后面', (tester) async {
