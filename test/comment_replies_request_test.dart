@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/services/api_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -53,6 +54,147 @@ void main() {
     );
 
     expect(requests.single.queryParameters['comment_source'], '503');
+  });
+
+  test('段评回复优先用评论组，缺组时用章节，并透传段落上下文', () async {
+    final groups = <String>[];
+    final transport = MockClient((request) async {
+      final query = request.url.queryParameters;
+      expect(query['comment_source'], '503');
+      expect(query['book_id'], 'book-1');
+      expect(query['comment_type'], '1');
+      expect(query['group_type'], '1');
+      expect(query['server_channel'], '38');
+      expect(query['item_id'], 'chapter-1');
+      expect(query['para_index'], '7');
+      expect(query['item_version'], 'v1');
+      final group = query['group_id']!;
+      groups.add(group);
+      return http.Response.bytes(
+        utf8.encode(
+          jsonEncode({
+            'code': 0,
+            'data': {
+              'data_list': [
+                if (group != 'book-1')
+                  {
+                    'reply': {
+                      'reply_id': 'reply-1',
+                      'common': {
+                        'content': {'text': '段评回复'},
+                      },
+                    },
+                  },
+              ],
+            },
+          }),
+        ),
+        200,
+      );
+    });
+    addTearDown(transport.close);
+    final api = ApiClient(client: transport, baseUrl: 'http://localhost:9000');
+    final withGroup = await api.paragraphCommentReplies(
+      'book-1',
+      'chapter-1',
+      const BookComment(id: 'comment-1', groupId: 'comment-group'),
+      paraIndex: 7,
+      itemVersion: 'v1',
+    );
+    expect(withGroup.replies.single.text, '段评回复');
+    expect(groups, ['comment-group']);
+    groups.clear();
+
+    final fallback = await api.paragraphCommentReplies(
+      'book-1',
+      'chapter-1',
+      const BookComment(id: 'comment-1'),
+      paraIndex: 7,
+      itemVersion: 'v1',
+    );
+    expect(fallback.replies.single.text, '段评回复');
+    expect(groups, ['chapter-1']);
+  });
+
+  test('回退 501 时不发送段落参数，且成功的组合只在同一本书复用', () async {
+    final seen = <String>[];
+    final transport = MockClient((request) async {
+      final q = request.url.queryParameters;
+      final review = q['comment_source'] == '501';
+      seen.add('${q['comment_source']}:${q['group_id']}');
+      if (review) {
+        expect(q['comment_type'], '2');
+        expect(q['group_type'], '1');
+        for (final key in [
+          'server_channel',
+          'item_id',
+          'para_index',
+          'item_version',
+        ]) {
+          expect(q, isNot(contains(key)));
+        }
+      }
+      return http.Response(
+        jsonEncode({
+          'code': 0,
+          'data': {
+            'reply_list': [
+              if (review)
+                {
+                  'reply_id': 'r1',
+                  'common': {
+                    'content': {'text': 'reply'},
+                  },
+                },
+            ],
+          },
+        }),
+        200,
+      );
+    });
+    addTearDown(transport.close);
+    final api = ApiClient(client: transport, baseUrl: 'http://localhost:9000');
+    Future<void> load(String book) async {
+      final page = await api.paragraphCommentReplies(
+        book,
+        'chapter',
+        const BookComment(id: 'c'),
+        paraIndex: 1,
+      );
+      expect(page.replies.single.text, 'reply');
+    }
+
+    await load('book-1');
+    expect(seen, ['503:chapter', '503:book-1', '501:book-1']);
+    seen.clear();
+    await load('book-1');
+    expect(seen, ['501:book-1']);
+    seen.clear();
+    await load('book-2');
+    expect(seen.first, '503:chapter');
+  });
+
+  test('全空是空态；部分查询失败且无回复时仍能重试', () async {
+    var failParagraph = false;
+    final transport = MockClient(
+      (request) async =>
+          failParagraph &&
+              request.url.queryParameters['comment_source'] == '503'
+          ? http.Response('unavailable', 503)
+          : http.Response('{"code":0,"data":{"reply_list":[]}}', 200),
+    );
+    addTearDown(transport.close);
+    final api = ApiClient(client: transport, baseUrl: 'http://localhost:9000');
+    const comment = BookComment(id: 'c');
+    expect(
+      (await api.paragraphCommentReplies('book', 'chapter', comment)).isEmpty,
+      isTrue,
+    );
+    failParagraph = true;
+    await expectLater(
+      api.paragraphCommentReplies('book', 'chapter', comment),
+      throwsA(isA<ApiException>()),
+    );
   });
 
   test('段评回复可显式指定 (comment_type, group_type, server_channel) 与段落上下文', () async {

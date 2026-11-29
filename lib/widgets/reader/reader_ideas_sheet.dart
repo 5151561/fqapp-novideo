@@ -33,7 +33,9 @@ class ReaderIdeasSheet extends StatefulWidget {
   ///
   /// Replies are read-only here for the same reason as the detail page: the
   /// backend exposes counts but no reaction writes (issue #95).
-  final Future<CommentReplyPage> Function(String commentId)? replyLoader;
+  final Future<CommentReplyPage> Function(BookComment comment)? replyLoader;
+  final String authorId;
+  final Future<String> Function()? loadAuthorId;
 
   /// 官方段评面板不点开也能在父楼层下看到回复（截图对照 2026-11-26）。
   /// 默认关闭：离线/测试调用方注入数据时不需要为此多发请求。
@@ -46,6 +48,8 @@ class ReaderIdeasSheet extends StatefulWidget {
     required this.preset,
     this.initialParaIndex,
     this.replyLoader,
+    this.authorId = '',
+    this.loadAuthorId,
     this.autoPreviewReplies = false,
   });
 
@@ -66,6 +70,7 @@ class _ReaderIdeasSheetState extends State<ReaderIdeasSheet> {
 
   bool _loading = false;
   bool _failed = false;
+  late String _authorId = _accountId(widget.authorId);
   final ScrollController _scroll = ScrollController();
 
   Color get _textColor =>
@@ -85,6 +90,21 @@ class _ReaderIdeasSheetState extends State<ReaderIdeasSheet> {
       orElse: () => paragraphs.first,
     );
     unawaited(_load());
+    final loader = widget.loadAuthorId;
+    if (_authorId.isEmpty && loader != null) unawaited(_loadAuthor(loader));
+  }
+
+  // Book details can prefix the author account ID with its novel namespace.
+  static String _accountId(String id) =>
+      id.startsWith('2_') ? id.substring(2) : id;
+
+  Future<void> _loadAuthor(Future<String> Function() loader) async {
+    try {
+      final id = _accountId(await loader());
+      if (mounted && id.isNotEmpty) setState(() => _authorId = id);
+    } catch (_) {
+      // Comments can still be read without a verified author badge.
+    }
   }
 
   @override
@@ -307,7 +327,12 @@ class _ReaderIdeasSheetState extends State<ReaderIdeasSheet> {
             return _moreFooter();
           }
           return _CommentRow(
+            key: ValueKey((index, comments[index].id)),
             comment: comments[index],
+            byBookAuthor:
+                _authorId.isNotEmpty &&
+                _authorId != '0' &&
+                _accountId(comments[index].userId) == _authorId,
             textColor: _textColor,
             mutedColor: _mutedColor,
             replyLoader: widget.replyLoader,
@@ -360,11 +385,14 @@ class _CommentRow extends StatefulWidget {
   final BookComment comment;
   final Color textColor;
   final Color mutedColor;
-  final Future<CommentReplyPage> Function(String commentId)? replyLoader;
+  final Future<CommentReplyPage> Function(BookComment comment)? replyLoader;
+  final bool byBookAuthor;
   final bool autoPreviewReplies;
 
   const _CommentRow({
+    super.key,
     required this.comment,
+    required this.byBookAuthor,
     required this.textColor,
     required this.mutedColor,
     this.replyLoader,
@@ -377,6 +405,7 @@ class _CommentRow extends StatefulWidget {
 
 class _CommentRowState extends State<_CommentRow> {
   CommentReplyPage? _replies;
+  bool _collapsed = false;
   bool _loading = false;
   bool _failed = false;
 
@@ -419,14 +448,13 @@ class _CommentRowState extends State<_CommentRow> {
   @override
   void didUpdateWidget(_CommentRow oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // ListView.builder 没有 key 时按位置复用 State：换了一条评论就得清干净，
-    // 否则上一条的回复会挂到这一条下面。
     if (oldWidget.comment.id != widget.comment.id) {
       _replies = null;
       _failed = false;
       _empty = false;
       _loading = false;
       _expanded = false;
+      _collapsed = false;
       _previewStarted = false;
       _schedulePreview();
     }
@@ -462,11 +490,11 @@ class _CommentRowState extends State<_CommentRow> {
     // 有回复时：先把折叠的预览全展开，已全展开则收起；还没有回复才去拉。
     if (_replies != null) {
       setState(() {
-        if (_hasHiddenReplies) {
+        if (_collapsed || _hasHiddenReplies) {
+          _collapsed = false;
           _expanded = true;
         } else {
-          _replies = null;
-          _expanded = false;
+          _collapsed = true;
         }
       });
       return;
@@ -477,13 +505,13 @@ class _CommentRowState extends State<_CommentRow> {
   Future<void> _loadReplies({required bool manual}) async {
     if (_loading) return;
     final loader = widget.replyLoader;
-    if (loader == null) return;
+    if (loader == null || comment.id.isEmpty) return;
     var leased = false;
     if (!manual) {
       await _ReplyPreviewGate.acquire();
       leased = true;
     }
-    if (!mounted) {
+    if (!mounted || _loading || _replies != null || _empty) {
       if (leased) _ReplyPreviewGate.release();
       return;
     }
@@ -493,27 +521,14 @@ class _CommentRowState extends State<_CommentRow> {
       _empty = false;
     });
     try {
-      final page = await loader(comment.id);
+      final page = await loader(comment);
       if (!mounted) return;
       setState(() {
-        // 上游在错误的 comment_source 命名空间里会照常回 200，但 reply_list 为空、
-        // total 为 0（参见 #491）。这种「声称有回复却一条都拿不到」的响应不能渲染成
-        // 空白或「暂无回复」，否则看起来就是评论区展开后什么都没显示；保留原计数
-        // 并按失败处理，给出可重试的入口——与书评详情面板同一套语义（#492）。
-        if (page.isEmpty) {
-          // 已经拿到过回复时不要被一次空响应清空：上游偶发返回空列表，
-          // 重试或翻页后不该让用户已经看到的内容凭空消失，所以这里不动 _replies。
-          //
-          // 空列表 = 上游明确说这条段评没有回复（code=0、reply_list 空）。段评的
-          // reply_count 与上游真实回复数经常不一致，把它当失败只会让入口变成
-          // 「回复加载失败，点击重试」死循环；真正的失败只来自下面的 catch。
-          // 自动预览拿到空也不打扰阅读，不一直挂着「加载中」。
-          _empty = true;
-          _failed = false;
-        } else {
+        // A confirmed empty page is terminal; a request exception is retryable.
+        _empty = page.isEmpty;
+        if (page.isNotEmpty) {
           _replies = page;
-          _failed = false;
-          _expanded = _expanded || manual;
+          _expanded = manual;
         }
         _loading = false;
       });
@@ -542,9 +557,9 @@ class _CommentRowState extends State<_CommentRow> {
   /// Without a loader it stays a plain count, exactly as before: an offline
   /// caller must not get a control that can only fail.
   Widget _replyCounter(TextStyle metaStyle) {
-    final canOpen = widget.replyLoader != null;
+    final canOpen = widget.replyLoader != null && comment.id.isNotEmpty;
     final loaded = _replies;
-    final open = loaded != null;
+    final open = loaded != null && !_collapsed;
     // 预览到的条数优先：上游的 reply_count 经常是 0，而回复其实拿得到。
     final loadedTotal = loaded == null
         ? 0
@@ -630,7 +645,7 @@ class _CommentRowState extends State<_CommentRow> {
                         ),
                       ),
                     ),
-                    if (comment.isAuthor) ...[
+                    if (widget.byBookAuthor) ...[
                       const SizedBox(width: 5),
                       const Text(
                         '作者',
@@ -656,7 +671,8 @@ class _CommentRowState extends State<_CommentRow> {
                   if (comment.text.isNotEmpty) const SizedBox(height: 8),
                   CommentImages(imageUrls: comment.imageUrls),
                 ],
-                if (_replies case final CommentReplyPage loaded) ...[
+                if (_replies case final CommentReplyPage loaded
+                    when !_collapsed) ...[
                   const SizedBox(height: 8),
                   _ReplyList(
                     page: _previewPage(loaded),

@@ -37,7 +37,7 @@ void main() {
   Future<void> pumpSheet(
     WidgetTester tester, {
     required Future<BookCommentPage> Function(ParagraphIdeas, String?) load,
-    Future<CommentReplyPage> Function(String commentId)? replyLoader,
+    Future<CommentReplyPage> Function(BookComment comment)? replyLoader,
     bool autoPreviewReplies = true,
   }) async {
     await tester.pumpWidget(

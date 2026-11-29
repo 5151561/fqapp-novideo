@@ -1119,6 +1119,62 @@ class ApiClient {
     );
   }
 
+  // Prefer the namespace that worked for the last book, never another book's.
+  String? _bookWithReviewReplies;
+
+  Future<CommentReplyPage> paragraphCommentReplies(
+    String bookId,
+    String chapterId,
+    BookComment comment, {
+    int? paraIndex,
+    String? itemVersion,
+  }) async {
+    final paragraphGroups = {
+      if (comment.groupId.isNotEmpty) comment.groupId,
+      if (chapterId.isNotEmpty) chapterId,
+      bookId,
+    };
+    final bookReview = (paragraph: false, group: bookId);
+    final preferReview = _bookWithReviewReplies == bookId;
+    final attempts = [
+      if (preferReview) bookReview,
+      for (final group in paragraphGroups) (paragraph: true, group: group),
+      if (!preferReview) bookReview,
+    ];
+    Exception? failure;
+    for (final attempt in attempts) {
+      final paragraph = attempt.paragraph;
+      try {
+        final page = await commentReplies(
+          bookId,
+          comment.id,
+          groupId: attempt.group,
+          commentSource: paragraph ? 503 : 501,
+          commentType: paragraph ? 1 : 2,
+          groupType: 1,
+          serverChannel: paragraph ? 38 : null,
+          itemId: paragraph ? chapterId : null,
+          paraIndex: paragraph ? paraIndex : null,
+          itemVersion: paragraph ? itemVersion : null,
+        );
+        if (page.isNotEmpty) {
+          if (!paragraph) {
+            _bookWithReviewReplies = bookId;
+          } else if (_bookWithReviewReplies == bookId) {
+            _bookWithReviewReplies = null;
+          }
+          return page;
+        }
+      } on Exception catch (error) {
+        // Another namespace may still have replies. A failed lookup isn't
+        // evidence that the comment is empty if no other lookup finds them.
+        failure ??= error;
+      }
+    }
+    if (failure != null) throw failure;
+    return CommentReplyPage.empty;
+  }
+
   /// Chapter previews for the given chapter item ids.
   Future<ChapterSummary> chapterSummaries(
     String bookId,
