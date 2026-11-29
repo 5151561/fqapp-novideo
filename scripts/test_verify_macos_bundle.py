@@ -31,7 +31,9 @@ class BundleChecks(unittest.TestCase):
             )
             def output(args, **kwargs):
                 if args[0] == 'codesign':
-                    self.assertEqual(args[1:], ['--display', '--entitlements', '-', '--xml', str(app)])
+                    self.assertEqual(args[1:-1], ['--display', '--entitlements', '-', '--xml'])
+                    # macOS can expose the same temp directory as /var and /private/var.
+                    self.assertTrue(app.samefile(args[-1]), f'codesign targeted {args[-1]}, expected {app}')
                     return plistlib.dumps(entitlements)
                 if args[0] == 'nm':
                     return '_fq_desktop_media_open\n_fq_desktop_media_close\n_fq_desktop_media_free'
