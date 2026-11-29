@@ -79,7 +79,13 @@ extension _ReaderPageIdeas on _ReaderPageState {
     if (ideaSnapshot.isEmpty) return;
     _setControlsVisible(false);
     final chapter = sourceChapter ?? widget.chapters[_index];
-    final replyLoader = _ideasReplyLoader(chapter);
+    final replyLoader = _ideasReplyLoader(
+      chapter,
+      paraIndex: focusParaIndex,
+      itemVersion: chapter.version.isEmpty
+          ? ideaSnapshot.itemVersion
+          : chapter.version,
+    );
     // Keep immersive on while the sheet is open (#57): the sheet pushes a
     // route, which would otherwise release the system bars. The flag is
     // read by [_syncSystemBars] when the route change lands.
@@ -127,6 +133,7 @@ extension _ReaderPageIdeas on _ReaderPageState {
             // 回复按需展开（issue #95）。与段评正文同一套「注入即离线」
             // 约定：调用方自己提供数据时不接网络，也就不给可点的回复入口。
             replyLoader: replyLoader,
+            autoPreviewReplies: true,
             authorId: widget.bookDetail?.author.id ?? '',
             loadAuthorId: replyLoader == null
                 ? null
@@ -167,11 +174,12 @@ extension _ReaderPageIdeas on _ReaderPageState {
     ParagraphIdeas paragraph,
     String ideaVersion,
     String? cursor,
-  ) {
+  ) async {
+    final version = chapter.version.isNotEmpty ? chapter.version : ideaVersion;
     return ApiClient.instance.paragraphComments(
       widget.bookId,
       chapter.itemId,
-      itemVersion: chapter.version.isNotEmpty ? chapter.version : ideaVersion,
+      itemVersion: version,
       paraIndex: paragraph.paraIndex,
       cursor: cursor,
     );
@@ -183,8 +191,10 @@ extension _ReaderPageIdeas on _ReaderPageState {
   /// cache was injected (both mark an offline caller), which keeps the reply
   /// counter a plain read-only number for them.
   Future<CommentReplyPage> Function(BookComment)? _ideasReplyLoader(
-    Chapter chapter,
-  ) {
+    Chapter chapter, {
+    required int? paraIndex,
+    required String itemVersion,
+  }) {
     if (widget.commentResolver != null ||
         widget.ideasLoader != null ||
         widget.chapterCache != null) {
@@ -195,6 +205,8 @@ extension _ReaderPageIdeas on _ReaderPageState {
       widget.bookId,
       chapter.itemId,
       comment,
+      paraIndex: paraIndex,
+      itemVersion: itemVersion,
     );
   }
 }
