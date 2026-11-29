@@ -23,6 +23,15 @@ if icon not in ('AppIcon', 'AppIcon.icns') or not (app / 'Contents/Resources/App
     raise SystemExit('Missing branded macOS app icon')
 if not (app / 'Contents/MacOS/fqapp').is_file():
     raise SystemExit('Missing app executable')
+# Verify what was signed, not just the source plist. An ad-hoc signature can
+# be valid on disk while claiming an entitlement that requires provisioning.
+entitlements = plistlib.loads(subprocess.check_output(
+    ['codesign', '--display', '--entitlements', '-', '--xml', str(app)]
+))
+if entitlements.get('com.apple.security.app-sandbox') is not True:
+    raise SystemExit('Packaged app is missing the App Sandbox entitlement')
+if 'keychain-access-groups' in entitlements:
+    raise SystemExit('Ad-hoc app cannot claim keychain-access-groups')
 if not any((app / 'Contents/Frameworks').glob('*[Mm]pv*.framework')):
     raise SystemExit('Missing mpv framework')
 count = 0

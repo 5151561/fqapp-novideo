@@ -47,7 +47,7 @@ Developer ID 签名和 notarization，不要关闭系统安全检查。
 番茄登录使用系统 WebKit 窗口，仅读取官方域名登录 Cookie；TXT 导入支持
 UTF-8、带 BOM 的 UTF-16 和 GB18030。
 Windows SMTC 不在 macOS 初始化；macOS 锁屏媒体按键集成本次未实现。
-网络客户端/服务端、用户选择文件和 Keychain 权限均配置在 App Sandbox 中。
+发布包保留 App Sandbox、网络与用户选择文件权限。CI 的 ad-hoc 包不声明 `keychain-access-groups`：跨应用共享钥匙串需要签名团队及相应的授权描述文件。
 
 Linux 环境只能验证 Dart 逻辑和构建配置；实际 Xcode 编译、双架构运行、
 Keychain 持久化、文件授权及媒体播放仍需 macOS CI/真机验证。
