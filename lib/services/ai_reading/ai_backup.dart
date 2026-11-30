@@ -209,6 +209,9 @@ class AiBackupService {
     for (final trial in await _store.trials()) {
       ids.add(trial.bookId);
     }
+    for (final entry in _settings.allBookOverrides.entries) {
+      if (entry.value['behaviorPrompt'] is String) ids.add(entry.key);
+    }
     return ids.toSet();
   }
 
