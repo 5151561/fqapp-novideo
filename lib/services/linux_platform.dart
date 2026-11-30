@@ -1,11 +1,13 @@
+import 'dart:async';
+import 'dart:ui' show AppExitResponse, AppExitType;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'app_log.dart';
 import 'desktop_platform.dart';
 import 'platform_channel.dart';
-import 'dart:async';
-import 'app_log.dart';
 
 bool get isLinuxDesktop =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
@@ -93,36 +95,59 @@ class LinuxPlatform with WindowListener {
   }
 
   @override
-  void onWindowClose() async {
+  Future<void> onWindowClose() async {
     if (_closing) return;
     _closing = true;
+
+    Future<void> cleanUp(Future<void> Function() action) async {
+      try {
+        await action();
+      } catch (error, stack) {
+        AppLog.w('exit', 'Linux 关窗清理失败', error: error, stack: stack);
+      }
+    }
+
     try {
       try {
         await localDataInitialization;
       } catch (_) {
         // A failed bootstrap still permits closing the error screen.
       }
-      await beforeClose?.call();
-      await DesktopPlatform.instance.disposeMedia();
-      await const MethodChannel(
-        'fqapp/system_tts',
-      ).invokeMethod<void>('shutdown');
-      await const MethodChannel(
-        'fqapp/native_player',
-      ).invokeMethod<void>('stopListenForeground');
-      await const MethodChannel(
-        'fqapp/desktop_session',
-      ).invokeMethod<void>('setKeepScreenOn', {'on': false});
-      await _sessionEvents?.cancel();
-      _sessionEvents = null;
-    } catch (error, stack) {
-      AppLog.w('exit', 'Linux 关窗清理失败', error: error, stack: stack);
+      final flushLocalData = beforeClose;
+      if (flushLocalData != null) await cleanUp(flushLocalData);
+      await cleanUp(DesktopPlatform.instance.disposeMedia);
+      await cleanUp(
+        () => const MethodChannel(
+          'fqapp/system_tts',
+        ).invokeMethod<void>('shutdown'),
+      );
+      await cleanUp(
+        () => const MethodChannel(
+          'fqapp/native_player',
+        ).invokeMethod<void>('stopListenForeground'),
+      );
+      await cleanUp(
+        () => const MethodChannel(
+          'fqapp/desktop_session',
+        ).invokeMethod<void>('setKeepScreenOn', {'on': false}),
+      );
+      await cleanUp(() async {
+        await _sessionEvents?.cancel();
+        _sessionEvents = null;
+      });
+      await cleanUp(AppLog.instance.flush);
     } finally {
       try {
-        await windowManager.destroy();
+        // Re-closing the GTK window can abort during Flutter view disposal.
+        final response = await ServicesBinding.instance.exitApplication(
+          AppExitType.required,
+        );
+        if (response == AppExitResponse.cancel) {
+          throw StateError('Engine did not accept the required exit request');
+        }
       } catch (error, stack) {
         _closing = false;
-        AppLog.w('exit', 'Linux 窗口销毁失败', error: error, stack: stack);
+        AppLog.w('exit', 'Linux 应用退出失败', error: error, stack: stack);
       }
     }
   }
