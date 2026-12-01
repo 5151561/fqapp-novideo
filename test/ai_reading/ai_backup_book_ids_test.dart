@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 
 import 'package:fqapp/services/ai_reading/ai_backup.dart';
+import 'package:fqapp/services/ai_reading/ai_models.dart';
 import 'package:fqapp/services/ai_reading/ai_settings.dart';
 import 'package:fqapp/services/ai_reading/ai_store.dart';
 
@@ -50,4 +51,41 @@ void main() {
     );
     expect(payload.bookPrompts, {'prompt-only-book': '只改这本书'});
   });
+
+  test(
+    'per-book export lists a book carrying only a pending binding',
+    () async {
+      final aggregate = AiFeedbackAggregate(
+        bookId: 'pending-only-book',
+        chapterId: 'pending-chapter',
+        canonicalVersion: 1,
+        canonicalHash: '0123456789abcdef',
+        aggregateRevision: 1,
+        cases: const [],
+        protections: const [],
+        updatedAt: DateTime(2026, 11, 30),
+      );
+      await AiStore.instance.putPending(
+        AiPendingBinding(
+          id: 'pending-only-binding',
+          sourceBookId: 'pending-only-book',
+          sourceChapterId: 'pending-chapter',
+          title: 'pending chapter',
+          canonicalHash: '0123456789abcdef',
+          canonicalVersion: 1,
+          aggregate: aggregate,
+          createdAt: DateTime(2026, 11, 30),
+        ),
+      );
+
+      final ids = await AiBackupService.instance.bookIdsWithAssets();
+      expect(ids, contains('pending-only-book'));
+
+      final payload = await AiBackupService.instance.capture(
+        bookId: 'pending-only-book',
+      );
+      expect(payload.pending, hasLength(1));
+      expect(payload.pending.single.id, 'pending-only-binding');
+    },
+  );
 }
