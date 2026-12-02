@@ -22,7 +22,13 @@ String desktopCoreLibraryPath() {
     '${File(Platform.resolvedExecutable).parent.path}/fqapi_core.dll',
   );
   if (bundled.existsSync()) return bundled.path;
-  return File('rust/target/release/fqapi_core.dll').absolute.path;
+  final manifest =
+      jsonDecode(File('prebuilt/core/manifest.json').readAsStringSync())
+          as Map<String, dynamic>;
+  final artifact = (manifest['artifacts'] as List)
+      .cast<Map<String, dynamic>>()
+      .singleWhere((entry) => entry['platform'] == 'windows-x64');
+  return File('prebuilt/core/${artifact['file']}').absolute.path;
 }
 
 /// 打开 Rust 核心所在的动态库。

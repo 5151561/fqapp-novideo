@@ -8,7 +8,7 @@ accounts/WebKit/Java are outside this work.
 ## Build one revision
 
 Use an Arch x86_64 environment, official Flutter 3.50.0
-(framework ab2912035e160d9cad6306df307576da6128ebdb), Rust 1.99.1,
+(framework ab2912035e160d9cad6306df307576da6128ebdb),
 base-devel, clang, cmake, ninja, pkgconf, gtk3, libsecret, mpv, libspeechd,
 python, patchelf, desktop-file-utils, zstd and git. See
 [dependency contract](packaging/arch/DEPENDENCIES.md) for runtime consumers.
@@ -17,14 +17,17 @@ Prepare locked dependencies once, then build offline:
 ```bash
 export FLUTTER_ROOT=/path/to/flutter
 export PUB_CACHE=/path/to/private/pub-cache
-export CARGO_HOME=/path/to/private/cargo
 export PATH="$FLUTTER_ROOT/bin:$PATH"
 flutter precache --linux
 flutter pub get --enforce-lockfile
-cargo fetch --manifest-path rust/Cargo.toml --locked
+node scripts/check_so_freshness.cjs
 # Commit source changes first; do not restore unrelated changes to pass this gate.
 bash scripts/build_linux_package.sh '/var/tmp/novel sound candidate' HEAD
 ```
+
+The core is the checked-in Linux x86_64 binary in `prebuilt/core/`; Rust and
+private repository access are not required. CMake verifies its checksum and
+installs it as `lib/libfqapi_core.so` in the bundle.
 
 The new output directory must be outside the checkout and must not exist.
 Tracked modifications and untracked/ignored build inputs are rejected.

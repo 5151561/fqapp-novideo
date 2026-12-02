@@ -170,7 +170,9 @@ prepend:
 
 感谢 [Wenku8 界面项目](assets/licenses/wenku8/PORTING.md)与 [LINUX DO](https://linux.do/) 社区。
 
-项目采用 [GPL-3.0](LICENSE) 开源协议，Copyright © 2026 ch6vip。
+App 本体采用 [GPL-3.0](LICENSE) 开源协议，Copyright © 2026 ch6vip。
+
+核心以预编译二进制随仓分发，源码不公开。成品、SHA256 清单及对应的 App 版本与核心提交见 [prebuilt/core](prebuilt/core/README.md)。本地构建直接使用仓内成品，不需要 Rust 工具链或私仓权限；FRB 生成的 Dart 绑定仍是开源壳的一部分。今后的代码贡献限于 App 壳与本仓公开的原生适配，见[贡献指南](CONTRIBUTING.md)。第三方组件仍按各自许可与署名分发。
 
 在线内容来自第三方，版权归各自权利人。本项目与内容提供方无隶属关系，不托管作品，不绕过付费或访问权限。
 
