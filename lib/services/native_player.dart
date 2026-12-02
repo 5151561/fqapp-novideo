@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart';
 
 import 'app_log.dart';
-import 'desktop_platform.dart' show isIOSPlatform;
+import 'desktop_platform.dart' show isIOSPlatform, isMediaDesktop;
 import 'ios_audio_session.dart';
 import 'audio_preferences.dart';
 import 'linux_platform.dart' show isLinuxDesktop;
@@ -111,6 +111,39 @@ class NativePlayer {
   /// generation below cancels a pending play if another player pauses it.
   static Future<void> Function(NativePlayer)? beforePlay;
 
+  // Videos are eligible only while their playback UI owns a control handler.
+  static NativePlayer? _desktopPlaybackTarget;
+  Object? _desktopPlaybackOwner;
+  Future<void> Function()? _desktopPlaybackAction;
+
+  void setDesktopPlaybackHandler(Object owner, Future<void> Function() action) {
+    _desktopPlaybackOwner = owner;
+    _desktopPlaybackAction = action;
+    if (isMediaDesktop && _playWhenReady && !_disposed) {
+      _desktopPlaybackTarget = this;
+    }
+  }
+
+  void clearDesktopPlaybackHandler(Object owner) {
+    if (!identical(_desktopPlaybackOwner, owner)) return;
+    _desktopPlaybackOwner = null;
+    _desktopPlaybackAction = null;
+    if (identical(_desktopPlaybackTarget, this)) _desktopPlaybackTarget = null;
+  }
+
+  static Future<void> toggleActivePlayback() async {
+    final target = _desktopPlaybackTarget;
+    if (target != null) {
+      final action = target._desktopPlaybackAction;
+      if (!target._disposed && target.isCreated && action != null) {
+        await action();
+        return;
+      }
+      _desktopPlaybackTarget = null;
+    }
+    _remoteHandlers[_remoteOwner]?.action?.call('playPause');
+  }
+
   static Future<void> pauseOthers([NativePlayer? active]) async {
     for (final player in _instances.values.toList(growable: false)) {
       if (!identical(player, active) && player._playWhenReady) {
@@ -178,6 +211,7 @@ class NativePlayer {
   static void claimRemoteOwner(String owner) {
     final handler = _remoteHandlers[owner];
     if (handler == null) return;
+    if (isMediaDesktop) _desktopPlaybackTarget = null;
     _remoteOwner = owner;
     _onRemoteAction = handler.action;
     _onRemoteSeek = handler.seek;
@@ -609,6 +643,11 @@ class NativePlayer {
           }
         }
       }
+      // Desktop play acknowledgments can advance the intent generation before
+      // invoke returns. Claim here, after beforePlay's cancellation check.
+      if (value && isMediaDesktop && _desktopPlaybackAction != null) {
+        _desktopPlaybackTarget = this;
+      }
       await _invoke(value ? 'play' : 'pause');
       if (!_disposed && generation == _playWhenReadyGeneration) {
         await IosAudioSession.setPlaying(owner: iosMediaOwner, playing: value);
@@ -619,6 +658,9 @@ class NativePlayer {
     } catch (_) {
       if (!_disposed && generation == _playWhenReadyGeneration) {
         _updatePlayWhenReady(previous);
+      }
+      if (value && !previous && identical(_desktopPlaybackTarget, this)) {
+        _desktopPlaybackTarget = null;
       }
       rethrow;
     }
@@ -976,6 +1018,9 @@ class NativePlayer {
       unawaited(IosAudioSession.stop(owner: iosMediaOwner));
     }
     _disposed = true;
+    _desktopPlaybackOwner = null;
+    _desktopPlaybackAction = null;
+    if (identical(_desktopPlaybackTarget, this)) _desktopPlaybackTarget = null;
     _resetPlaybackStatistics();
     final reopen = _reopenCompleter;
     _reopenCompleter = null;

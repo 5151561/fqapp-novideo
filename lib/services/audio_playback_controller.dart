@@ -322,7 +322,7 @@ class _AudioPlaybackController extends ChangeNotifier
     AudioPreferences.instance.defaultVoice.addListener(_defaultVoiceChanged);
     _history = AudioHistory(request.historyStore ?? LibraryStore.instance);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
-    _appActive = lifecycle == null || desktopInactiveStillVisible(lifecycle);
+    _appActive = playbackAppIsActive(lifecycle);
     _bookId = request.bookId;
     _title = request.title;
     _cover = request.cover;
@@ -352,6 +352,7 @@ class _AudioPlaybackController extends ChangeNotifier
 
   Future<void> _prepareSettings({String? forceToneId}) async {
     final generation = ++_settingsGeneration;
+    await AudioPreferences.instance.load();
     final history = _history.load(_bookId).catchError((Object _) => null);
     final voices = () async {
       try {
@@ -424,6 +425,7 @@ class _AudioPlaybackController extends ChangeNotifier
       _voices = List.unmodifiable(byId.values);
       _restoredLocalVoice = savedToneDownloaded ? byId[savedTone] : null;
       if (generation == 1) {
+        _rate = AudioPreferences.instance.defaultRate.value;
         if (savedTone is String && byId.containsKey(savedTone)) {
           _automaticTone = saved?['automaticTone'] == true || savedTone == '0';
           _toneId = _requestedToneId = savedTone;
@@ -685,7 +687,7 @@ class _AudioPlaybackController extends ChangeNotifier
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_closed) return;
-    _appActive = desktopInactiveStillVisible(state);
+    _appActive = playbackAppIsActive(state);
     if (isLinuxDesktop && state == AppLifecycleState.detached) {
       _visibilityResumeGeneration = null;
       unawaited(close());
@@ -1651,7 +1653,7 @@ class _AudioPlaybackController extends ChangeNotifier
 
   Future<void> _play(NativePlayer player, int generation) async {
     if (!_current(generation, player) || !_wantPlay) return;
-    if (isLinuxDesktop || isIOSPlatform) {
+    if (isMediaDesktop || isIOSPlatform) {
       NativePlayer.claimRemoteOwner(_mediaOwner);
     }
     if (isLinuxDesktop && DesktopSystemSession.instance.suspended) return;
