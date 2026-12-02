@@ -106,6 +106,8 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // Keep the pinned core byte-for-byte identical to prebuilt/core.
+            keepDebugSymbols += "**/libfqapi_core.so"
         }
     }
 
