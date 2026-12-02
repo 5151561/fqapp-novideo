@@ -15,16 +15,12 @@ on:
       - 'android/**'
       - 'native/**'
       - 'third_party/bytevc2/**'
-      - 'rust/**'
+      - 'prebuilt/core/**'
       - 'assets/**'
       - 'pubspec.yaml'
       - 'pubspec.lock'
       - 'analysis_options.yaml'
-      - 'rustfmt.toml'
       - 'test/**'
-      - 'flutter_rust_bridge.yaml'
-      - 'scripts/build_rust_backend.sh'
-      - 'scripts/build_rust_backend.ps1'
       - 'scripts/run_rust_host_tests.sh'
       - 'scripts/run_rust_host_tests.ps1'
       - 'scripts/check_native_alignment.cjs'
@@ -37,7 +33,6 @@ on:
       - 'scripts/verify_android_apk.py'
       - 'scripts/verify_audio_cenc.cjs'
       - '.github/workflows/android-apk.yml'
-      - '.cargo/config.toml'
   pull_request:
     # Fork PRs receive no signing secrets, so the signing step degrades to an
     # unsigned build instead of failing; the same paths filter keeps
@@ -55,8 +50,7 @@ concurrency:
 env:
   # pubspec.lock 与所有构建平台使用同一 Flutter 工具链，避免解析结果漂移。
   FLUTTER_VERSION: '3.50.0'
-  # Pinned flutter_rust_bridge toolchain. The Rust crate, the generated bindings
-  # and the codegen binary must all be the same version.
+  # Checked-in core release and generated Dart bindings use this FRB version.
   FRB_VERSION: '2.13.0'
   NDK_VERSION: '28.2.13676358'
   CMAKE_VERSION: '3.22.1'
@@ -78,8 +72,6 @@ env:
   # Linux-only. A system property overrides the gradle.properties entry.
   GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx1536m -XX:MaxMetaspaceSize=768m -XX:ReservedCodeCacheSize=256m" -Dorg.gradle.workers.max=2 -Dorg.gradle.daemon=false -Dkotlin.incremental=true'
   CMAKE_BUILD_PARALLEL_LEVEL: '2'
-  CARGO_BUILD_JOBS: '2'
-  CARGO_TERM_COLOR: always
 
 jobs:
   apk:
@@ -144,42 +136,7 @@ jobs:
           printf 'Building version tag %s (expected versionName %s)\n' \
             "$GITHUB_REF_NAME" "${GITHUB_REF_NAME#v}"
 
-      # The product build has no private backend checkout and no extra
-      # toolchain. The golden vectors in rust/testdata/ are checked in and
-      # are never an input to this workflow.
-
-      - name: Install the pinned Rust toolchain
-        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
-        with:
-          # Pinned to the exact stable release (1.99.1 as of 2026-10-16),
-          # not the floating `stable` channel: a new stable must not silently
-          # change the toolchain a release was built with. Bump deliberately.
-          toolchain: '1.99.1'
-          targets: aarch64-linux-android, armv7-linux-androideabi
-          components: rustfmt, clippy
-
-      - name: Cache the Cargo build
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
-        with:
-          workspaces: app/rust
-
-      - name: Cache flutter_rust_bridge_codegen
-        id: frb-cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/.cargo/bin/flutter_rust_bridge_codegen
-          # The lockfile pins the codegen binary's exact transitive
-          # dependency tree: without its hash a stale cached binary would
-          # survive a lockfile change that should have rebuilt it.
-          # (Checkout path is app/, so the hash path is repo-root-relative.)
-          key: frb-codegen-${{ env.FRB_VERSION }}-${{ runner.os }}-${{ hashFiles('app/rust/Cargo.lock') }}
-
-      - name: Install flutter_rust_bridge_codegen
-        if: steps.frb-cache.outputs.cache-hit != 'true'
-        # Swatinem/rust-cache also restores ~/.cargo/bin, so a codegen-cache key
-        # miss (any change to rust/Cargo.lock) can still find an older binary
-        # there; --force keeps the install working either way.
-        run: cargo install flutter_rust_bridge_codegen --version "$FRB_VERSION" --locked --force
+      # Core binaries are checked in; public and fork builds need no private credentials.
 
       # `cache: gradle` is deliberately NOT set: setup-gradle below owns the
       # Gradle User Home cache, and setup-java's own Gradle cache would fight
@@ -272,7 +229,7 @@ jobs:
           printf 'ANDROID_NDK_HOME=%s/ndk/%s\n' "$ANDROID_HOME" "$NDK_VERSION" >> "$GITHUB_ENV"
           flutter config --android-sdk "$ANDROID_HOME" --no-analytics
 
-      - name: Check the Web assets, audio diagnostics, Rust build scripts, .so freshness, and media fixture
+      - name: Check the Web assets, audio diagnostics, precompiled core contract, and media fixture
         run: >-
           node --test test/web_assets_test.cjs
           test/verify_audio_cenc_test.cjs
@@ -284,53 +241,16 @@ jobs:
       - name: Resolve Dart package dependencies
         run: flutter pub get --enforce-lockfile
 
-      - name: Rust formatting
-        run: bash scripts/format_all.sh --check --language rust
+      - name: Verify all checked-in core release artifacts and stage Android ABIs
+        run: node scripts/check_so_freshness.cjs --stage-android
 
-      - name: Rust lints
-        run: cargo clippy --manifest-path rust/Cargo.toml --locked --all-targets -- -D warnings
-
-      - name: Rust tests (signing, device crypto, protocol vectors)
-        run: cargo test --manifest-path rust/Cargo.toml --locked
-
-      # The host build is what the real Dart -> FRB -> Rust integration tests
-      # load; without it those tests are reported as skipped, never as passed.
-      - name: Build the host Rust core for the FFI integration tests
-        run: cargo build --manifest-path rust/Cargo.toml
-
-      - name: Host FFI integration tests (Dart -> FRB -> Rust, mock upstream)
-        run: bash scripts/run_rust_host_tests.sh --skip-build
-
-      - name: Generate the bridge bindings and verify they are reproducible
-        run: |
-          # Content-hash the generated tree instead of using `git diff`: rust/ and
-          # lib/src/ can be untracked in a fresh checkout, where git diff compares
-          # nothing at all and the check would silently pass.
-          mkdir -p build/ci-artifacts
-          digest() {
-            find rust/src/frb_generated.rs lib/src/rust -type f -print0 \
-              | sort -z | xargs -0 sha256sum | sha256sum | cut -d ' ' -f 1
-          }
-          before="$(digest)"
-          flutter_rust_bridge_codegen generate --config-file flutter_rust_bridge.yaml
-          after="$(digest)"
-          printf 'generated bindings digest (before): %s\n' "$before"
-          printf 'generated bindings digest (after):  %s\n' "$after"
-          if [ "$before" != "$after" ]; then
-            echo 'Generated bindings are stale: commit the output of flutter_rust_bridge_codegen.' >&2
-            exit 1
-          fi
-          {
-            printf 'bindings_sha256=%s\n' "$after"
-          } > build/ci-artifacts/bindings-digest.txt
-
-      - name: Compile the Rust core for Android (ARM64 + ARMv7)
-        run: bash scripts/build_rust_backend.sh --skip-codegen
+      - name: Host FFI integration tests (Dart -> FRB -> precompiled core, mock upstream)
+        run: bash scripts/run_rust_host_tests.sh
 
       - name: Check the Android Rust core libraries
         run: |
           mkdir -p build/ci-artifacts
-          # Both ABIs are built by the script above; each library gets the
+          # Both ABIs are staged from the verified release; each library gets the
           # same gates (bridge symbols exported, 16 KiB ELF layout).
           for abi in arm64-v8a armeabi-v7a; do
             so=android/app/src/main/jniLibs/$abi/libfqapi_core.so
@@ -427,7 +347,7 @@ jobs:
       # Analysis/tests now live in the `dart-gate` job, which runs in parallel
       # with this one. Two reasons it moved out:
       #   1. It is the single largest step (~5.5 min of a ~14 min run) and it
-      #      shares no inputs with the Rust cross-compile or the Gradle build,
+      #      shares no inputs with the native/Gradle build,
       #      so running it inside this job serialised work that can overlap.
       #   2. `flutter test` registers the dev-only integration_test plugin, so
       #      this release build had to re-resolve packages afterwards to keep
@@ -515,8 +435,8 @@ jobs:
             fi
             printf 'NDK: %s\nCMake: %s\nAndroid Build Tools: %s\n' "$NDK_VERSION" "$CMAKE_VERSION" "$BUILD_TOOLS_VERSION"
             flutter --version
-            cargo --version
-            rustc --version
+            cat prebuilt/core/manifest.json
+            cat prebuilt/core/SHA256SUMS
             java -version 2>&1
           } > build/ci-artifacts/build-info.txt
 
@@ -631,8 +551,8 @@ jobs:
         run: rm -f -- "$RUNNER_TEMP/fqapp-release.jks"
 
   # The Dart gate used to be four steps inside `apk`. It has no dependency on
-  # the Android toolchain, the NDK, Gradle, or the Rust cross-compile -- only
-  # on the Flutter SDK and the resolved package config -- so it runs here in
+  # the Android toolchain, the NDK or Gradle -- only the checked-in core,
+  # Flutter SDK and resolved package config -- so it runs here in
   # parallel and drops ~5.5 minutes off the wall clock of the apk job.
   #
   # It is NOT a reduced suite: `flutter test` with no arguments is the same
@@ -652,13 +572,15 @@ jobs:
           path: app
           persist-credentials: false
 
-      # No Rust toolchain, no NDK, no Gradle, no Node: this job only needs the
-      # SDK and Linux key-store runtime. test/rust_host_integration_test.dart
-      # drives a real Dart -> FRB ->
-      # Rust call, and it is built to SKIP (never fail, never silently pass)
-      # when the host cdylib is absent, which is exactly this case. The job
-      # that builds that library, `apk`, runs that test for real through
-      # scripts/run_rust_host_tests.sh.
+      # The full suite includes all ten real FFI checks against the checked-in
+      # Linux core. A missing or mismatched release is an error, never a skip.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+
+      - name: Verify all checked-in core release artifacts
+        run: node scripts/check_so_freshness.cjs
+
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           channel: stable
@@ -687,7 +609,7 @@ jobs:
       # (error-handling coverage) no longer look like failures in the log,
       # while failing tests still print their full exception and stack trace.
       # --concurrency defaults to half the cores; it was pinned to 2 when this
-      # ran alongside the Rust cross-compile in one runner. Here the suite owns
+      # ran alongside native compilation in one runner. Here the suite owns
       # the whole 4-vCPU machine, so 4 keeps every core busy.
       - name: Test
         run: flutter test --no-pub --concurrency=4 --reporter compact
