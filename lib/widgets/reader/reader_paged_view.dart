@@ -536,10 +536,18 @@ class ReaderPagedViewState extends State<ReaderPagedView>
     final qualifies = curl
         ? direction != null && !_queuedSwipeCancelled
         : threshold != null &&
-            delta.abs() >= threshold &&
-            delta.abs() >= vertical;
+              delta.abs() >= threshold &&
+              delta.abs() >= vertical;
     _cancelQueuedSwipe();
-    if (qualifies) _queueTurn(curl ? direction! : delta < 0 ? 1 : -1);
+    if (qualifies) {
+      _queueTurn(
+        curl
+            ? direction!
+            : delta < 0
+            ? 1
+            : -1,
+      );
+    }
   }
 
   void _cancelQueuedSwipe() {
