@@ -10,7 +10,7 @@ accounts/WebKit/Java are outside this work.
 Use an Arch x86_64 environment, official Flutter 3.50.0
 (framework ab2912035e160d9cad6306df307576da6128ebdb),
 base-devel, clang, cmake, ninja, pkgconf, gtk3, libsecret, mpv, libspeechd,
-python, patchelf, desktop-file-utils, zstd and git. See
+python, patchelf, desktop-file-utils, zstd, git and Node.js 22. See
 [dependency contract](packaging/arch/DEPENDENCIES.md) for runtime consumers.
 Prepare locked dependencies once, then build offline:
 
