@@ -57,6 +57,7 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(MethodChannel(channel), null);
     }
+    LinuxPlatform.exitRetryDelay = const Duration(seconds: 2);
   });
 
   test('failed reader intent must not retain an awake vote', () async {
@@ -498,6 +499,90 @@ void main() {
       contains('Engine did not accept the required exit request'),
     ]);
   });
+
+  test(
+    'Linux close retries only the exit request after cleanup succeeded',
+    () async {
+      final messenger = binding.defaultBinaryMessenger;
+      var flushes = 0;
+      var ttsCalls = 0;
+      var foregroundStops = 0;
+      var exits = 0;
+      LinuxPlatform.beforeClose = () async {
+        flushes++;
+      };
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('fqapp/system_tts'),
+        (call) async {
+          if (call.method == 'shutdown') ttsCalls++;
+          return null;
+        },
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('fqapp/native_player'),
+        (call) async {
+          if (call.method == 'stopListenForeground') foregroundStops++;
+          return null;
+        },
+      );
+      binding.onExit = (type, code) {
+        exits++;
+        if (exits < 3) throw PlatformException(code: 'exit_failed');
+        return AppExitResponse.exit;
+      };
+      addTearDown(() {
+        LinuxPlatform.beforeClose = null;
+        binding.onExit = null;
+      });
+
+      final platform = LinuxPlatform();
+      await platform.onWindowClose();
+      await platform.onWindowClose();
+      await platform.onWindowClose();
+
+      // Storage is already closed after the first attempt; only the exit
+      // request may repeat while the process is still alive.
+      expect(exits, 3);
+      expect(flushes, 1);
+      expect(ttsCalls, 1);
+      expect(foregroundStops, 1);
+    },
+  );
+
+  test(
+    'Linux close retries an exit request the engine accepted but did not apply',
+    () async {
+      final logCount = AppLog.instance.entries.length;
+      var flushes = 0;
+      var exits = 0;
+      LinuxPlatform.beforeClose = () async {
+        flushes++;
+      };
+      LinuxPlatform.exitRetryDelay = Duration.zero;
+      binding.onExit = (type, code) {
+        exits++;
+        return AppExitResponse.exit;
+      };
+      addTearDown(() {
+        LinuxPlatform.beforeClose = null;
+        binding.onExit = null;
+      });
+
+      final platform = LinuxPlatform();
+      await platform.onWindowClose();
+      expect(exits, 1);
+      // The window is still on screen: the next close must retry instead of
+      // returning silently behind the re-entrancy guard.
+      await platform.onWindowClose();
+      expect(exits, 2);
+      expect(flushes, 1);
+      final messages = AppLog.instance.entries
+          .skip(logCount)
+          .where((entry) => entry.tag == 'exit')
+          .map((entry) => entry.message);
+      expect(messages, [contains('上次应用退出请求未生效')]);
+    },
+  );
 
   // These saves exercise Linux libc and /proc, not just the platform override.
   test('Linux backup selection saves bytes, reads and cancels', () async {

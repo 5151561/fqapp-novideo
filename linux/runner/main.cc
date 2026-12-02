@@ -9,5 +9,11 @@ int main(int argc, char** argv) {
   // thread is still running, so both the old GTK close path and the process
   // exit handlers crash on X11 (flutter/flutter#196679, #189379). Dart has
   // already flushed storage before requesting exit, so skip the exit handlers.
+  // This also skips the g_autoptr disposal of `app` (FqappWindow::dispose and
+  // fqapp_linux_bridge_free); everything durable was released from Dart.
+  // The flush guarantee only covers closes that go through
+  // LinuxPlatform.onWindowClose. A future quit entry that only ends the run
+  // loop (a D-Bus Quit action, a tray menu) reaches this line without it, so
+  // route such entries through that close path instead.
   _exit(status);
 }
