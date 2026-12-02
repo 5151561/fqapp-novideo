@@ -51,6 +51,7 @@ import '../widgets/settings/settings_widgets.dart';
 import '../widgets/settings/classic_settings_icons.dart';
 import '../widgets/wenku/wenku_ui.dart';
 import 'about_page.dart';
+import 'core_library_page.dart';
 import 'api_service_page.dart';
 import 'boss_key_settings_page.dart';
 import 'cached_books_page.dart';
@@ -261,6 +262,13 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           _clearHistItem(),
         ],
+      ),
+      SettingsCategory(
+        icon: CupertinoIcons.square_stack_3d_up,
+        title: '核心库',
+        subtitle: '查看、导入或恢复本机核心库',
+        pageBuilder: (_) => const CoreLibraryPage(),
+        items: const [],
       ),
       SettingsCategory(
         icon: SettingsCategoryIcons.service,
