@@ -58,11 +58,14 @@ void main() {
     (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
-        await tester.binding.setSurfaceSize(const Size(1280, 800));
         await AudioPreferences.instance.setBackgroundPlayback(false);
         DesktopPlatform.bossKeyKeepsPlayback = true;
         final player = ControlledNativePlayer();
-        await _mount(tester, player: player);
+        await _mount(
+          tester,
+          player: player,
+          surfaceSize: const Size(1280, 800),
+        );
         tester.binding.handleAppLifecycleStateChanged(
           AppLifecycleState.inactive,
         );
