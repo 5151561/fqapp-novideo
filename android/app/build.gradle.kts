@@ -311,7 +311,8 @@ val verifyRequiredNativeLibraries = tasks.register("verifyRequiredNativeLibrarie
 }
 
 tasks.configureEach {
-    if (name.startsWith("merge") && name.endsWith("NativeLibs")) {
+    if (name.startsWith("merge") &&
+        (name.endsWith("JniLibFolders") || name.endsWith("NativeLibs"))) {
         dependsOn(verifyRequiredNativeLibraries)
     }
 }
