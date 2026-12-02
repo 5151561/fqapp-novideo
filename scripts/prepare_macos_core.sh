@@ -2,19 +2,26 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [[ "$(uname -s)" != Darwin ]]; then echo 'macOS with Xcode is required.' >&2; exit 1; fi
-export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-12.0}"
-export CARGO_PROFILE_RELEASE_STRIP=debuginfo
+version="$(sed -n 's/^version:[[:space:]]*//p' "$ROOT/pubspec.yaml" | tr -d '\r')"
+core="$ROOT/prebuilt/core"
 architectures="${ARCHS:-arm64 x86_64}"
 libraries=()
 for arch in $architectures; do
   case "$arch" in
-    arm64) target=aarch64-apple-darwin ;;
-    x86_64) target=x86_64-apple-darwin ;;
+    arm64) platform=macos-arm64 ;;
+    x86_64) platform=macos-x86_64 ;;
     *) echo "Unsupported architecture: $arch" >&2; exit 2 ;;
   esac
-  rustup target add "$target"
-  cargo build --manifest-path "$ROOT/rust/Cargo.toml" --target-dir "$ROOT/rust/target" --locked --release --target "$target"
-  libraries+=("$ROOT/rust/target/$target/release/libfqapi_core.dylib")
+  artifact="fqapi_core-$version-$platform.dylib"
+  library="$core/$artifact"
+  expected="$(awk -v name="$artifact" '$2 == name { print $1 }' "$core/SHA256SUMS")"
+  [[ "$expected" =~ ^[0-9a-f]{64}$ && -s "$library" ]] || {
+    echo "Missing pinned macOS core or checksum: $artifact" >&2; exit 1;
+  }
+  actual="$(shasum -a 256 "$library" | cut -d ' ' -f 1)"
+  [[ "$actual" == "$expected" ]] || { echo "Core SHA256 mismatch: $artifact" >&2; exit 1; }
+  lipo "$library" -verify_arch "$arch"
+  libraries+=("$library")
 done
 mkdir -p "$ROOT/macos/Frameworks"
 output="$ROOT/macos/Frameworks/libfqapi_core.dylib"
