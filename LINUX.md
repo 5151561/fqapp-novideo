@@ -20,13 +20,12 @@ export PUB_CACHE=/path/to/private/pub-cache
 export PATH="$FLUTTER_ROOT/bin:$PATH"
 flutter precache --linux
 flutter pub get --enforce-lockfile
-node scripts/check_so_freshness.cjs
 # Commit source changes first; do not restore unrelated changes to pass this gate.
 bash scripts/build_linux_package.sh '/var/tmp/novel sound candidate' HEAD
 ```
 
 The core is the checked-in Linux x86_64 binary in `prebuilt/core/`; Rust and
-private repository access are not required. CMake verifies its checksum and
+private repository access are not required. CMake directly
 installs it as `lib/libfqapi_core.so` in the bundle.
 
 The new output directory must be outside the checkout and must not exist.
