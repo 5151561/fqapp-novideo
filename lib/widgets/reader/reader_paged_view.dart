@@ -190,11 +190,16 @@ class ReaderPagedViewState extends State<ReaderPagedView>
   int? _pageDragDirection;
   static const _maxQueuedTurns = 3;
   final List<int> _queuedTurnDirections = [];
+  int _queuedTurnGeneration = 0;
   bool _queuedSwipeCapture = false;
   bool _queuedDrainScheduled = false;
   int? _queuedSwipePointer;
   double _queuedSwipeStartDx = 0;
+  double _queuedSwipeStartDy = 0;
   double _queuedSwipeLastDx = 0;
+  double _queuedSwipeLastDy = 0;
+  int? _queuedSwipeDirection;
+  bool _queuedSwipeCancelled = false;
 
   /// 起手瞬间的手指位置与页面位移。滑动翻页的位移量按「起手以来的手指
   /// 位移」计算，这样下一页总是从屏幕边沿滑进来，而不是在按下的一瞬间
@@ -352,7 +357,9 @@ class ReaderPagedViewState extends State<ReaderPagedView>
       _turning = false;
       _boundaryPending = false;
       _dragStartItem = null;
+      _queuedTurnGeneration++;
       _queuedTurnDirections.clear();
+      _queuedDrainScheduled = false;
       _cancelQueuedSwipe();
       // A chapter rebuild invalidates the curl overlay's pages.
       _curlTurn = null;
@@ -380,6 +387,7 @@ class ReaderPagedViewState extends State<ReaderPagedView>
   @override
   void dispose() {
     _cancelPageDrag();
+    _queuedTurnGeneration++;
     _queuedTurnDirections.clear();
     _chapterTurnAnimation.dispose();
     _curlAnimation.dispose();
@@ -443,11 +451,6 @@ class ReaderPagedViewState extends State<ReaderPagedView>
   void _queueTurn(int direction) {
     if (direction == 0) return;
     final normalized = direction.sign;
-    if (_queuedTurnDirections.isNotEmpty &&
-        _queuedTurnDirections.last == -normalized) {
-      _queuedTurnDirections.removeLast();
-      return;
-    }
     if (_queuedTurnDirections.length < _maxQueuedTurns) {
       _queuedTurnDirections.add(normalized);
     }
@@ -463,16 +466,27 @@ class ReaderPagedViewState extends State<ReaderPagedView>
         _queuedTurnDirections.isEmpty) {
       return;
     }
-    final direction = _queuedTurnDirections.removeAt(0);
+    final direction = _queuedTurnDirections.first;
+    final generation = _queuedTurnGeneration;
+    final controller = _controller;
     _queuedDrainScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          generation != _queuedTurnGeneration ||
+          !identical(controller, _controller)) {
+        return;
+      }
       _queuedDrainScheduled = false;
-      if (!mounted) return;
       if (_turning || _boundaryPending || _pageDrag != null || _curlDragging) {
-        _queuedTurnDirections.insert(0, direction);
         _drainQueuedTurns();
         return;
       }
+      if (_queuedTurnDirections.isEmpty ||
+          _queuedTurnDirections.first != direction) {
+        _drainQueuedTurns();
+        return;
+      }
+      _queuedTurnDirections.removeAt(0);
       unawaited(turnPage(direction));
     });
   }
@@ -480,29 +494,66 @@ class ReaderPagedViewState extends State<ReaderPagedView>
   void _beginQueuedSwipe(Offset position) {
     _queuedSwipeCapture = true;
     _queuedSwipeStartDx = position.dx;
+    _queuedSwipeStartDy = position.dy;
     _queuedSwipeLastDx = position.dx;
+    _queuedSwipeLastDy = position.dy;
+    _queuedSwipeDirection = null;
+    _queuedSwipeCancelled = false;
   }
 
   void _updateQueuedSwipe(Offset position) {
-    if (_queuedSwipeCapture) _queuedSwipeLastDx = position.dx;
+    if (!_queuedSwipeCapture) return;
+    final dx = position.dx;
+    final dy = position.dy;
+    if (_queuedSwipeDirection == null) {
+      final totalDx = dx - _queuedSwipeStartDx;
+      final totalDy = dy - _queuedSwipeStartDy;
+      if (totalDx.abs() >= 6 && totalDx.abs() >= totalDy.abs()) {
+        _queuedSwipeDirection = totalDx < 0 ? 1 : -1;
+      }
+    } else {
+      final step = dx - _queuedSwipeLastDx;
+      if (step.abs() > 2) {
+        final direction = _queuedSwipeDirection!;
+        final retreated = direction > 0 ? step > 2 : step < -2;
+        final advanced = direction > 0 ? step < -2 : step > 2;
+        if (retreated) {
+          _queuedSwipeCancelled = true;
+        } else if (advanced) {
+          _queuedSwipeCancelled = false;
+        }
+      }
+    }
+    _queuedSwipeLastDx = dx;
+    _queuedSwipeLastDy = dy;
   }
 
-  void _finishQueuedSwipe({required double threshold}) {
+  void _finishQueuedSwipe({double? threshold, bool curl = false}) {
     if (!_queuedSwipeCapture) return;
     final delta = _queuedSwipeLastDx - _queuedSwipeStartDx;
+    final vertical = (_queuedSwipeLastDy - _queuedSwipeStartDy).abs();
+    final direction = _queuedSwipeDirection;
+    final qualifies = curl
+        ? direction != null && !_queuedSwipeCancelled
+        : threshold != null &&
+            delta.abs() >= threshold &&
+            delta.abs() >= vertical;
     _cancelQueuedSwipe();
-    if (delta.abs() >= threshold) _queueTurn(delta < 0 ? 1 : -1);
+    if (qualifies) _queueTurn(curl ? direction! : delta < 0 ? 1 : -1);
   }
 
   void _cancelQueuedSwipe() {
     _queuedSwipeCapture = false;
     _queuedSwipePointer = null;
+    _queuedSwipeDirection = null;
+    _queuedSwipeCancelled = false;
   }
 
   void _onQueuedSwipePointerDown(PointerDownEvent event) {
     if (!_followsFinger ||
         !_turning ||
         _boundaryPending ||
+        widget.selection != null ||
         _queuedSwipePointer != null) {
       return;
     }
@@ -512,6 +563,10 @@ class ReaderPagedViewState extends State<ReaderPagedView>
 
   void _onQueuedSwipePointerMove(PointerMoveEvent event) {
     if (_queuedSwipePointer == event.pointer) {
+      if (widget.selection != null) {
+        _cancelQueuedSwipe();
+        return;
+      }
       _updateQueuedSwipe(event.position);
     }
   }
@@ -845,7 +900,7 @@ class ReaderPagedViewState extends State<ReaderPagedView>
       },
       onHorizontalDragEnd: (details) {
         if (_queuedSwipeCapture) {
-          _finishQueuedSwipe(threshold: 32);
+          _finishQueuedSwipe(curl: true);
           _drainQueuedTurns();
           return;
         }

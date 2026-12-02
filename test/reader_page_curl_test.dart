@@ -334,7 +334,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('an opposite queued swipe cancels the pending turn', (
+    testWidgets('opposite queued swipes run in order after the pending turn', (
       tester,
     ) async {
       final pages = <int>[];
@@ -356,7 +356,7 @@ void main() {
       }
       await tester.pumpAndSettle();
 
-      expect(pages, [1]);
+      expect(pages, [1, 2, 1]);
       expect(state.currentPage, 1);
       expect(boundaries, isEmpty);
       expect(tester.takeException(), isNull);
