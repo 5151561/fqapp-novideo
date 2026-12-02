@@ -111,9 +111,11 @@ class LinuxPlatform with WindowListener {
 
     try {
       try {
-        await localDataInitialization;
+        // A stuck bootstrap (for example an unanswered keyring prompt) must not
+        // leave the window unclosable.
+        await localDataInitialization?.timeout(const Duration(seconds: 5));
       } catch (_) {
-        // A failed bootstrap still permits closing the error screen.
+        // A failed or stuck bootstrap still permits closing.
       }
       await _cleanUpOnce();
     } finally {

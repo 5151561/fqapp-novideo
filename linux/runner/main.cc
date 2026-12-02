@@ -1,3 +1,5 @@
+#include <cstdio>
+
 #include <unistd.h>
 
 #include "my_application.h"
@@ -15,5 +17,7 @@ int main(int argc, char** argv) {
   // LinuxPlatform.onWindowClose. A future quit entry that only ends the run
   // loop (a D-Bus Quit action, a tray menu) reaches this line without it, so
   // route such entries through that close path instead.
+  // stderr/stdout may be a pipe or file; drop stdio buffers before _exit.
+  std::fflush(nullptr);
   _exit(status);
 }
