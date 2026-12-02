@@ -1,214 +1,230 @@
 #!/usr/bin/env node
 'use strict';
 
-// Guards CRIT-011: the packaged Android Rust core must not be older than the
-// newest rust/ source change.
-//
-// Gradle only checks that jniLibs/arm64-v8a/libfqapi_core.so exists; it never
-// recompiles it, and that directory is gitignored. Releasing therefore needs an
-// explicit rebuild whenever rust/ moved since the last archive, or the APK ships
-// without the latest Rust fix while every other gate stays green.
-//
-// Usage:
-//   node scripts/check_so_freshness.cjs <path-to-libfqapi_core.so> --since <git-ref>
-//   node scripts/check_so_freshness.cjs <path> --since <ref> --allow-missing
-//   node scripts/check_so_freshness.cjs <path> --since <ref> --expect-sha256 <hex>
-//
-// Deliberately NOT wired into CI: CI rebuilds the Rust core from source on
-// every run, so a freshness gate there would check nothing real.
-//
-// Limitation: mtime is NOT content proof. A `touch`, clock skew, or a rebuild
-// from different source that lands on the same mtime can all fool the mtime
-// comparison, and the git-log comparison only sees committed rust/ changes
-// (uncommitted files are covered only by their mtime). Treat this script as a
-// fast local pre-check, never as proof the library contains given source.
-// The reliable gates are rebuilding from source (what CI does) or comparing
-// content with --expect-sha256 against a hash recorded at build time.
-// Exits 0 when the library is at least as new as the newest rust/ change in
-// `<ref>..HEAD`, 1 when it is stale, and 2 on bad usage. ELF layout is a
-// separate concern: see check_native_alignment.cjs.
-
-const { execFileSync } = require('node:child_process');
+// Verify the checked-in release bytes rather than file timestamps. This entry
+// point is shared by local builds and CI; it never fetches a private release.
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const path = require('node:path');
 
-/**
- * Pure decision step, kept separate so tests can exercise it without git.
- *
- * @param {{mtimeMs: number|null, newestRustChangeMs: number|null, allowMissing: boolean}} input
- * @returns {{ok: boolean, reason: string}}
- */
-function evaluateFreshness({ mtimeMs, newestRustChangeMs, allowMissing }) {
-  if (newestRustChangeMs === null) {
-    return {
-      ok: true,
-      reason: 'no rust/ change in the range; the existing core is acceptable',
-    };
+const targets = {
+  'android-arm64': ['aarch64-linux-android', 'so'],
+  'android-armv7': ['armv7-linux-androideabi', 'so'],
+  'windows-x64': ['x86_64-pc-windows-msvc', 'dll'],
+  'linux-x86_64': ['x86_64-unknown-linux-gnu', 'so'],
+  'macos-arm64': ['aarch64-apple-darwin', 'dylib'],
+  'macos-x86_64': ['x86_64-apple-darwin', 'dylib'],
+};
+
+function parseArgs(argv) {
+  const options = { stageAndroid: false, hostLibrary: false };
+  for (const arg of argv) {
+    if (arg === '--stage-android') options.stageAndroid = true;
+    else if (arg === '--host-library') options.hostLibrary = true;
+    else throw new Error(`unknown option: ${arg}`);
   }
-  if (mtimeMs === null) {
-    return allowMissing
-      ? { ok: true, reason: 'library missing but --allow-missing was given' }
-      : {
-          ok: false,
-          reason: 'library missing while rust/ changed; rebuild it',
-        };
+  if (options.stageAndroid && options.hostLibrary) {
+    throw new Error('--stage-android and --host-library cannot be combined');
   }
-  if (mtimeMs < newestRustChangeMs) {
-    return {
-      ok: false,
-      reason: 'library is older than the newest rust/ change; rebuild it',
-    };
-  }
+  return options;
+}
+
+function sha256File(file) {
+  return crypto
+    .createHash('sha256')
+    .update(fs.readFileSync(file))
+    .digest('hex');
+}
+
+function checkHash({ actualSha256, expectSha256 }) {
   return {
-    ok: true,
-    reason: 'library is at least as new as the newest rust/ change',
+    ok:
+      /^[0-9a-f]{64}$/.test(expectSha256 || '') &&
+      actualSha256 === expectSha256,
+    reason:
+      actualSha256 === expectSha256 && expectSha256
+        ? 'library content hash matches the release manifest'
+        : 'library missing or content hash does not match the release manifest',
   };
 }
 
-/**
- * Content-hash comparison, the mtime check's stronger companion. Pure, kept
- * separate so tests can exercise it without a file on disk.
- */
-function checkHash({ actualSha256, expectSha256 }) {
-  if (expectSha256 === null) {
-    return { ok: true, reason: 'no expected hash given' };
+function parseSums(source) {
+  const sums = new Map();
+  for (const line of source.trim().split(/\r?\n/)) {
+    const match = /^([0-9a-f]{64})  ([A-Za-z0-9_.+-]+)$/.exec(line);
+    if (!match || sums.has(match[2]))
+      throw new Error('invalid or duplicate SHA256SUMS entry');
+    sums.set(match[2], match[1]);
   }
-  if (actualSha256 === null) {
-    return {
-      ok: false,
-      reason: 'library missing; cannot compare content hash',
-    };
-  }
-  return actualSha256 === expectSha256
-    ? { ok: true, reason: 'library content hash matches the expected hash' }
-    : {
-        ok: false,
-        reason:
-          'library content hash does not match the expected hash; rebuild it',
-      };
+  return sums;
 }
 
-function sha256File(filePath) {
-  return crypto
-    .createHash('sha256')
-    .update(fs.readFileSync(filePath))
-    .digest('hex');
-}
-function newestRustChangeMs(sinceRef, cwd) {
-  let out;
-  try {
-    out = execFileSync(
-      'git',
-      ['log', '-1', '--format=%ct', `${sinceRef}..HEAD`, '--', 'rust/'],
-      { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
-    ).trim();
-  } catch (error) {
+function validateManifest(manifest, appVersion, frbVersion, sums) {
+  if (
+    manifest.schema !== 1 ||
+    manifest.app_version !== appVersion ||
+    manifest.tag !== `core-v${appVersion}` ||
+    manifest.frb_version !== frbVersion ||
+    !/^[0-9a-f]{40}$/.test(manifest.core_commit || '') ||
+    !/^[0-9a-f]{40}$/.test(manifest.app_commit || '') ||
+    !/^[0-9a-f]{40}$/.test(manifest.rust_tree || '')
+  ) {
     throw new Error(
-      `git log failed for range ${sinceRef}..HEAD: ${error.message}`,
+      'core manifest provenance, App version or FRB version mismatch',
     );
   }
-  if (out === '') return null;
-  const seconds = Number(out);
-  if (!Number.isFinite(seconds))
-    throw new Error(`unexpected git timestamp: ${out}`);
-  return seconds * 1000;
-}
-
-function parseArgs(argv) {
-  const positional = [];
-  let sinceRef = null;
-  let allowMissing = false;
-  let expectSha256 = null;
-  for (let i = 0; i < argv.length; ++i) {
-    const arg = argv[i];
-    if (arg === '--since') {
-      sinceRef = argv[++i];
-      if (!sinceRef) throw new Error('--since needs a git ref');
-    } else if (arg === '--allow-missing') {
-      allowMissing = true;
-    } else if (arg === '--expect-sha256') {
-      const raw = argv[++i];
-      if (!raw) throw new Error('--expect-sha256 needs a SHA-256 hex digest');
-      expectSha256 = raw.toLowerCase();
-      if (!/^[0-9a-f]{64}$/.test(expectSha256)) {
-        throw new Error(
-          '--expect-sha256 must be a 64-digit hex SHA-256 digest',
-        );
-      }
-    } else if (arg.startsWith('--')) {
-      throw new Error(`unknown option: ${arg}`);
-    } else {
-      positional.push(arg);
+  if (
+    !Array.isArray(manifest.artifacts) ||
+    manifest.artifacts.length !== 6 ||
+    sums.size !== 6
+  ) {
+    throw new Error(
+      'exactly six core artifacts and SHA256SUMS entries are required',
+    );
+  }
+  const seen = new Set();
+  for (const artifact of manifest.artifacts) {
+    const target = targets[artifact.platform];
+    if (!target || seen.has(artifact.platform))
+      throw new Error('unknown or duplicate core platform');
+    seen.add(artifact.platform);
+    const file = `fqapi_core-${appVersion}-${artifact.platform}.${target[1]}`;
+    if (
+      artifact.file !== file ||
+      artifact.target !== target[0] ||
+      artifact.app_version !== appVersion ||
+      artifact.core_commit !== manifest.core_commit ||
+      artifact.rust_tree !== manifest.rust_tree ||
+      !Number.isSafeInteger(artifact.bytes) ||
+      artifact.bytes <= 0 ||
+      !/^[0-9a-f]{64}$/.test(artifact.sha256 || '') ||
+      sums.get(file) !== artifact.sha256
+    ) {
+      throw new Error(`invalid core artifact metadata: ${artifact.platform}`);
     }
   }
-  if (positional.length !== 1 || !sinceRef) {
-    throw new Error(
-      'usage: check_so_freshness.cjs <libfqapi_core.so> --since <git-ref> [--allow-missing] [--expect-sha256 <hex>]',
-    );
+  return manifest.artifacts;
+}
+
+function verifyRelease(root) {
+  const directory = path.join(root, 'prebuilt', 'core');
+  const pubspec = fs.readFileSync(path.join(root, 'pubspec.yaml'), 'utf8');
+  const appVersion = /^version:\s*(\S+)\s*$/m.exec(pubspec)?.[1];
+  const frbVersion = /^\s+flutter_rust_bridge:\s*['"]?([0-9.]+)['"]?\s*$/m.exec(
+    pubspec,
+  )?.[1];
+  if (!appVersion || !frbVersion)
+    throw new Error('missing App or FRB version in pubspec.yaml');
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(directory, 'manifest.json'), 'utf8'),
+  );
+  const sums = parseSums(
+    fs.readFileSync(path.join(directory, 'SHA256SUMS'), 'utf8'),
+  );
+  const artifacts = validateManifest(manifest, appVersion, frbVersion, sums);
+  for (const artifact of artifacts) {
+    const file = path.join(directory, artifact.file);
+    if (
+      !fs.existsSync(file) ||
+      fs.statSync(file).size !== artifact.bytes ||
+      !checkHash({
+        actualSha256: sha256File(file),
+        expectSha256: artifact.sha256,
+      }).ok
+    ) {
+      throw new Error(
+        `core artifact missing, truncated or SHA256 mismatch: ${artifact.file}`,
+      );
+    }
   }
-  return { soPath: positional[0], sinceRef, allowMissing, expectSha256 };
+  return { directory, manifest, artifacts };
+}
+
+function stageAndroid(root, release) {
+  for (const [platform, abi] of [
+    ['android-arm64', 'arm64-v8a'],
+    ['android-armv7', 'armeabi-v7a'],
+  ]) {
+    const artifact = release.artifacts.find(
+      (item) => item.platform === platform,
+    );
+    const directory = path.join(
+      root,
+      'android',
+      'app',
+      'src',
+      'main',
+      'jniLibs',
+      abi,
+    );
+    fs.mkdirSync(directory, { recursive: true });
+    const destination = path.join(directory, 'libfqapi_core.so');
+    fs.copyFileSync(path.join(release.directory, artifact.file), destination);
+    if (sha256File(destination) !== artifact.sha256)
+      throw new Error(`staged core mismatch: ${abi}`);
+  }
+}
+
+function hostLibrary(
+  release,
+  platform = process.platform,
+  arch = process.arch,
+) {
+  const name = {
+    win32: { x64: 'windows-x64' },
+    linux: { x64: 'linux-x86_64' },
+    darwin: { arm64: 'macos-arm64', x64: 'macos-x86_64' },
+  }[platform]?.[arch];
+  if (!name) throw new Error(`no checked-in core for ${platform}/${arch}`);
+  return path.join(
+    release.directory,
+    release.artifacts.find((item) => item.platform === name).file,
+  );
 }
 
 function main(argv) {
-  let options;
-  try {
-    options = parseArgs(argv);
-  } catch (error) {
-    process.stderr.write(`${error.message}\n`);
-    return 2;
-  }
-
-  const repoRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], {
-    cwd: process.cwd(),
-    encoding: 'utf8',
-  }).trim();
-  const soPath = path.resolve(repoRoot, options.soPath);
-
-  let mtimeMs = null;
-  if (fs.existsSync(soPath)) mtimeMs = fs.statSync(soPath).mtimeMs;
-
-  const newest = newestRustChangeMs(options.sinceRef, repoRoot);
-  const verdict = evaluateFreshness({
-    mtimeMs,
-    newestRustChangeMs: newest,
-    allowMissing: options.allowMissing,
-  });
-
-  const iso = (ms) => (ms === null ? 'n/a' : new Date(ms).toISOString());
-  process.stdout.write(`core: ${soPath}\n`);
-  process.stdout.write(`core mtime: ${iso(mtimeMs)}\n`);
-  process.stdout.write(
-    `newest rust/ change in ${options.sinceRef}..HEAD: ${iso(newest)}\n`,
-  );
-  process.stdout.write(`${verdict.ok ? 'OK' : 'STALE'}: ${verdict.reason}\n`);
-
-  // The hash comparison is independent of the mtime verdict: a matching hash
-  // does not rescue a stale mtime, and a fresh mtime does not rescue a hash
-  // mismatch. Either failure exits non-zero.
-  if (options.expectSha256 !== null) {
-    const actual = fs.existsSync(soPath) ? sha256File(soPath) : null;
-    const hashVerdict = checkHash({
-      actualSha256: actual,
-      expectSha256: options.expectSha256,
-    });
-    process.stdout.write(`core sha256: ${actual ?? 'n/a'}\n`);
-    process.stdout.write(
-      `${hashVerdict.ok ? 'OK' : 'MISMATCH'}: ${hashVerdict.reason}\n`,
+  const options = parseArgs(argv);
+  const root = path.resolve(__dirname, '..');
+  const release = verifyRelease(root);
+  if (options.stageAndroid) stageAndroid(root, release);
+  if (options.hostLibrary) process.stdout.write(`${hostLibrary(release)}\n`);
+  else
+    console.log(
+      JSON.stringify(
+        {
+          app_version: release.manifest.app_version,
+          core_commit: release.manifest.core_commit,
+          artifacts: release.artifacts.map(
+            ({ platform, file, bytes, sha256 }) => ({
+              platform,
+              file,
+              bytes,
+              sha256,
+            }),
+          ),
+          staged_android: options.stageAndroid,
+        },
+        null,
+        2,
+      ),
     );
-    if (!hashVerdict.ok) return 1;
-  }
-
-  return verdict.ok ? 0 : 1;
 }
 
 if (require.main === module) {
   try {
-    process.exitCode = main(process.argv.slice(2));
+    main(process.argv.slice(2));
   } catch (error) {
-    process.stderr.write(`${error.message}\n`);
-    process.exitCode = 2;
+    console.error(`core verification failed: ${error.message}`);
+    process.exitCode = 1;
   }
 }
-
-module.exports = { evaluateFreshness, parseArgs, sha256File, checkHash };
+module.exports = {
+  parseArgs,
+  sha256File,
+  checkHash,
+  parseSums,
+  validateManifest,
+  verifyRelease,
+  stageAndroid,
+  hostLibrary,
+};

@@ -1,6 +1,7 @@
 import java.io.DataInputStream
 import java.io.IOException
 import java.util.Properties
+import java.security.MessageDigest
 
 plugins {
     id("com.android.application")
@@ -196,13 +197,52 @@ flutter {
     source = "../.."
 }
 
-// The Rust core library is the only external native build input. The crypto
-// library is compiled from native/ by externalNativeBuild. Keep this check at
-// packaging time so pure JVM tests can still run without the Rust artifact
-// (scripts/build_rust_backend.ps1 / .sh produce it).
+// Core binaries are pinned to the App version and copied byte-for-byte from
+// prebuilt/core. C crypto/tempo libraries are still built from native/.
+val coreDirectory = rootProject.file("../prebuilt/core")
+val coreVersion = rootProject.file("../pubspec.yaml").readLines()
+    .single { it.startsWith("version:") }.substringAfter(':').trim()
+val coreArtifacts = listOf(
+    "arm64-v8a" to "fqapi_core-$coreVersion-android-arm64.so",
+    "armeabi-v7a" to "fqapi_core-$coreVersion-android-armv7.so",
+)
+fun pinnedCoreHash(artifact: String): String {
+    val entries = coreDirectory.resolve("SHA256SUMS").readLines()
+        .map { it.trim().split(Regex("\\s+")) }
+        .filter { it.size == 2 && it[1] == artifact }
+    check(entries.size == 1 && entries[0][0].matches(Regex("[0-9a-f]{64}"))) {
+        "Missing or ambiguous SHA256 for $artifact in prebuilt/core/SHA256SUMS"
+    }
+    return entries[0][0]
+}
+fun coreHash(file: java.io.File): String = MessageDigest.getInstance("SHA-256")
+    .digest(file.readBytes()).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+val preparePrecompiledCore = tasks.register("preparePrecompiledCore") {
+    group = "build setup"
+    description = "Verifies and stages the pinned Android core binaries."
+    inputs.files(coreArtifacts.map { (_, artifact) -> coreDirectory.resolve(artifact) })
+    inputs.file(coreDirectory.resolve("SHA256SUMS"))
+    outputs.files(coreArtifacts.map { (abi, _) ->
+        layout.projectDirectory.file("src/main/jniLibs/$abi/libfqapi_core.so")
+    })
+    doLast {
+        for ((abi, artifact) in coreArtifacts) {
+            val source = coreDirectory.resolve(artifact)
+            check(source.isFile && coreHash(source) == pinnedCoreHash(artifact)) {
+                "Prebuilt core is missing or has a SHA256 mismatch: $source"
+            }
+            val destination = layout.projectDirectory.file(
+                "src/main/jniLibs/$abi/libfqapi_core.so"
+            ).asFile
+            destination.parentFile.mkdirs()
+            source.copyTo(destination, overwrite = true)
+        }
+    }
+}
 val verifyRequiredNativeLibraries = tasks.register("verifyRequiredNativeLibraries") {
     group = "verification"
-    description = "Checks the external Android Rust core libraries (ARM64 + ARMv7) before packaging."
+    description = "Checks the pinned Android core libraries (ARM64 + ARMv7) before packaging."
+    dependsOn(preparePrecompiledCore)
     // ABI directory -> (ELF class byte, e_machine). arm64-v8a is ELF64/AArch64
     // (class 2, machine 183); armeabi-v7a is ELF32/ARM (class 1, machine 40).
     val nativeLibraries = listOf(
@@ -234,6 +274,8 @@ val verifyRequiredNativeLibraries = tasks.register("verifyRequiredNativeLibrarie
             val library = nativeFiles[index]
             when {
                 !library.isFile -> "${library.name} ($abi): missing (${library.path})"
+                coreHash(library) != pinnedCoreHash(coreArtifacts[index].second) ->
+                    "${library.name} ($abi): SHA256 differs from the pinned core"
                 library.length() == 0L -> "${library.name} ($abi): empty file"
                 library.length() < 64L -> "${library.name} ($abi): truncated ELF header"
                 else -> {
@@ -261,7 +303,7 @@ val verifyRequiredNativeLibraries = tasks.register("verifyRequiredNativeLibrarie
                 "Required Android native libraries are missing or incompatible:\n" +
                     failures.joinToString("\n") +
                     "\nSee the native library setup in the repository README.md. " +
-                    "scripts/build_rust_backend.ps1 / .sh build libfqapi_core.so. " +
+                    "Restore the matching binaries and SHA256SUMS in prebuilt/core. " +
                     "The crypto library is built automatically from native/."
             )
         }
@@ -269,7 +311,8 @@ val verifyRequiredNativeLibraries = tasks.register("verifyRequiredNativeLibrarie
 }
 
 tasks.configureEach {
-    if (name.startsWith("merge") && name.endsWith("NativeLibs")) {
+    if (name.startsWith("merge") &&
+        (name.endsWith("JniLibFolders") || name.endsWith("NativeLibs"))) {
         dependsOn(verifyRequiredNativeLibraries)
     }
 }

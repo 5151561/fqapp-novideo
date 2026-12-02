@@ -62,15 +62,30 @@ add_subdirectory("runner")
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
-# The Rust core and its C streaming decoder are part of every desktop bundle.
-find_program(CARGO_EXECUTABLE cargo REQUIRED)
-set(FQAPP_CORE_DLL "${CMAKE_CURRENT_SOURCE_DIR}/../rust/target/release/fqapi_core.dll")
-add_custom_target(fqapi_core_build ALL
-  COMMAND "${CARGO_EXECUTABLE}" build --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/../rust/Cargo.toml" --release --locked
-  BYPRODUCTS "${FQAPP_CORE_DLL}"
-  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
-  VERBATIM)
-add_dependencies(${BINARY_NAME} fqapi_core_build)
+# The pinned core and its streaming decoder are part of every desktop bundle.
+set(FQAPP_CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../prebuilt/core")
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../pubspec.yaml" FQAPP_VERSION_LINE REGEX "^version:")
+string(REGEX REPLACE "^version:[ \t]*([^ \t\r\n]+).*" "\\1" FQAPP_CORE_VERSION "${FQAPP_VERSION_LINE}")
+set(FQAPP_CORE_NAME "fqapi_core-${FQAPP_CORE_VERSION}-windows-x64.dll")
+set(FQAPP_CORE_DLL "${FQAPP_CORE_DIR}/${FQAPP_CORE_NAME}")
+file(STRINGS "${FQAPP_CORE_DIR}/SHA256SUMS" FQAPP_CORE_CHECKSUM_LINES)
+set(FQAPP_CORE_CHECKSUM "")
+foreach(line IN LISTS FQAPP_CORE_CHECKSUM_LINES)
+  if(line MATCHES "^([0-9a-f]+)  (.+)$" AND CMAKE_MATCH_2 STREQUAL FQAPP_CORE_NAME)
+    list(APPEND FQAPP_CORE_CHECKSUM "${CMAKE_MATCH_1}")
+  endif()
+endforeach()
+list(LENGTH FQAPP_CORE_CHECKSUM FQAPP_CORE_CHECKSUM_COUNT)
+if(NOT FQAPP_CORE_CHECKSUM_COUNT EQUAL 1 OR NOT EXISTS "${FQAPP_CORE_DLL}")
+  message(FATAL_ERROR "Missing pinned Windows core or checksum for App ${FQAPP_CORE_VERSION}")
+endif()
+set(FQAPP_CORE_EXPECTED_SHA256 "${FQAPP_CORE_CHECKSUM}")
+file(SHA256 "${FQAPP_CORE_DLL}" FQAPP_CORE_ACTUAL_SHA256)
+if(NOT FQAPP_CORE_ACTUAL_SHA256 STREQUAL FQAPP_CORE_EXPECTED_SHA256)
+  message(FATAL_ERROR "Prebuilt Windows core SHA256 mismatch: ${FQAPP_CORE_DLL}")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+  "${FQAPP_CORE_DLL}" "${FQAPP_CORE_DIR}/SHA256SUMS" "${CMAKE_CURRENT_SOURCE_DIR}/../pubspec.yaml")
 
 
 # === Installation ===
@@ -90,7 +105,8 @@ set(INSTALL_BUNDLE_LIB_DIR "${CMAKE_INSTALL_PREFIX}")
 set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION "${INSTALL_BUNDLE_LIB_DIR}")
 include(InstallRequiredSystemLibraries)
 
-install(FILES "${FQAPP_CORE_DLL}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" COMPONENT Runtime)
+install(FILES "${FQAPP_CORE_DLL}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  RENAME "fqapi_core.dll" COMPONENT Runtime)
 
 install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
