@@ -434,6 +434,7 @@ void main() {
       // The nested Navigator holds exactly one route: no back affordance, and
       // the classic API page keeps its own classic AppBar inside the pane.
       await tester.ensureVisible(find.widgetWithText(SettingsRow, '服务'));
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(SettingsRow, '服务'));
       await tester.pumpAndSettle();
       expect(find.text('本地接口'), findsOneWidget);
@@ -441,6 +442,7 @@ void main() {
       expect(find.byTooltip('返回'), findsNothing);
 
       await tester.ensureVisible(find.widgetWithText(SettingsRow, '关于'));
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(SettingsRow, '关于'));
       await tester.pumpAndSettle();
       expect(find.text('什锦铺'), findsOneWidget);
@@ -448,6 +450,7 @@ void main() {
       expect(find.byTooltip('返回'), findsNothing);
 
       await tester.ensureVisible(find.widgetWithText(SettingsRow, '数据'));
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(SettingsRow, '数据'));
       await tester.pumpAndSettle();
       expect(find.text('备份与导入'), findsOneWidget);

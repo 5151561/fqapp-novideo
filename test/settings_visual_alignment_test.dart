@@ -218,12 +218,14 @@ void main() {
       expect(find.byTooltip('返回'), findsNothing);
 
       await tester.ensureVisible(find.widgetWithText(SettingsRow, '服务'));
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(SettingsRow, '服务'));
       await tester.pumpAndSettle();
       expect(find.text('本地接口'), findsOneWidget);
       expect(find.byTooltip('返回'), findsNothing);
 
       await tester.ensureVisible(find.widgetWithText(SettingsRow, '外观'));
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(SettingsRow, '外观'));
       await tester.pumpAndSettle();
       expect(find.text('主题模式'), findsOneWidget);
