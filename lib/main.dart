@@ -54,6 +54,7 @@ import 'services/player_layout_preferences.dart';
 import 'services/backend_service.dart';
 import 'services/boss_key_preferences.dart';
 import 'services/boss_key_service.dart';
+import 'services/playback_hotkey_service.dart';
 import 'services/network_proxy_preferences.dart';
 import 'services/digg_store.dart';
 import 'services/drama_channel_preferences.dart';
@@ -159,6 +160,11 @@ Future<void> _prepareRuntime() async {
               await BossKeyService.instance.shutdown();
             } catch (error, stack) {
               AppLog.w('exit', '退出前注销老板键失败', error: error, stack: stack);
+            }
+            try {
+              await PlaybackHotkeyService.instance.shutdown();
+            } catch (error, stack) {
+              AppLog.w('exit', '退出前注销全局播放快捷键失败', error: error, stack: stack);
             }
             DramaDownloader.instance.pauseAll();
             AudioDownloader.instance.pauseAll();
@@ -293,6 +299,7 @@ Future<void> _loadLocalData() async {
       optional(() async {
         await BossKeyPreferences.instance.load();
         await BossKeyService.instance.initialize();
+        await PlaybackHotkeyService.instance.initialize();
       }),
     );
   }
