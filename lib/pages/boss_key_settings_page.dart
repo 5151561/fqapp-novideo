@@ -88,6 +88,9 @@ class _BossKeySettingsPageState extends State<BossKeySettingsPage> {
     final classic = AppUiScope.isClassic(context);
     final prefs = BossKeyPreferences.instance;
     final service = BossKeyService.instance;
+    // The classic shell extends behind its AppBar. Read the clearance before
+    // that shell adds its own MediaQuery padding.
+    final classicTopPadding = featurePadding(context).top;
 
     return SettingsArchivePage(
       title: '老板键',
@@ -183,7 +186,7 @@ class _BossKeySettingsPageState extends State<BossKeySettingsPage> {
           if (classic) {
             return ListView(
               key: const PageStorageKey('settings-boss-key-classic'),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: EdgeInsets.fromLTRB(16, classicTopPadding, 16, 12),
               children: [
                 SettingsGroupCard(children: rows),
                 const SizedBox(height: 12),

@@ -15,6 +15,8 @@ import 'package:fqapp/services/desktop_platform.dart';
 import 'package:fqapp/services/playback_hotkey_preferences.dart';
 import 'package:fqapp/services/playback_hotkey_service.dart';
 import 'package:fqapp/widgets/app_ui/app_ui_scope.dart';
+import 'package:fqapp/widgets/desktop_app_frame.dart';
+import 'package:fqapp/widgets/desktop_settings_body.dart';
 import 'package:fqapp/widgets/settings/settings_widgets.dart';
 
 class _FakeBossKeyBridge implements BossKeyNativeBridge {
@@ -597,6 +599,83 @@ void main() {
         debugDefaultTargetPlatformOverride = null;
       }
     });
+
+    for (final viewport in const [
+      (size: Size(1280, 800), textScale: 1.0, embedded: true),
+      (size: Size(1280, 800), textScale: 2.0, embedded: true),
+      (size: Size(900, 600), textScale: 2.0, embedded: true),
+      (size: Size(800, 440), textScale: 2.0, embedded: false),
+    ]) {
+      testWidgets('Windows classic boss key panel clears its title bar '
+          '${viewport.size} at ${viewport.textScale}x text', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        await tester.binding.setSurfaceSize(viewport.size);
+        tester.platformDispatcher.textScaleFactorTestValue = viewport.textScale;
+        addTearDown(() async {
+          debugDefaultTargetPlatformOverride = null;
+          tester.platformDispatcher.clearTextScaleFactorTestValue();
+          await tester.binding.setSurfaceSize(null);
+        });
+        await BossKeyService.instance.initialize();
+        await tester.pumpWidget(
+          wrapApp(
+            viewport.embedded
+                ? const DesktopAppFrame(child: SettingsPage())
+                : const BossKeySettingsPage(),
+            style: AppThemeStyle.classic,
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (viewport.embedded) {
+          final entry = find.widgetWithText(SettingsRow, '老板键');
+          final categoryList = find
+              .descendant(
+                of: find.byType(DesktopSettingsBody),
+                matching: find.byType(ListView),
+              )
+              .first;
+          await tester.scrollUntilVisible(
+            entry,
+            200,
+            scrollable: find.descendant(
+              of: categoryList,
+              matching: find.byType(Scrollable),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(entry);
+          await tester.pumpAndSettle();
+        }
+
+        final page = find.byType(BossKeySettingsPage);
+        final titleBar = find.descendant(
+          of: page,
+          matching: find.byType(AppBar),
+        );
+        final card = find.descendant(
+          of: page,
+          matching: find.byType(SettingsGroupCard),
+        );
+        expect(
+          tester.getTopLeft(card).dy,
+          greaterThanOrEqualTo(tester.getBottomRight(titleBar).dy + 12),
+        );
+        final toggle = find.byKey(const ValueKey('settings-boss-key-toggle'));
+        expect(toggle.hitTestable(), findsOneWidget);
+        final shortcut = find.byKey(
+          const ValueKey('settings-boss-key-shortcut'),
+        );
+        await tester.ensureVisible(shortcut);
+        await tester.pumpAndSettle();
+        expect(shortcut.hitTestable(), findsOneWidget);
+        await tester.tap(shortcut);
+        await tester.pumpAndSettle();
+        expect(find.text('设置老板键'), findsOneWidget);
+        await tester.tap(find.text('取消'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets(
       'enables boss key, records custom shortcut, and resets to default',
