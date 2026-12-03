@@ -19,6 +19,7 @@ import 'package:fqapp/pages/reading_statistics_page.dart';
 import 'package:fqapp/pages/settings_page.dart';
 import 'package:fqapp/pages/system_tts_settings_page.dart';
 import 'package:fqapp/pages/text_replacement_page.dart';
+import 'package:fqapp/services/app_log.dart';
 import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/library_store.dart';
@@ -131,6 +132,8 @@ void main() {
   testWidgets(
     'classic log page keeps the settings AppBar and its empty state',
     (tester) async {
+      // Store setup can log unavailable platform keys; this fixture is empty.
+      AppLog.instance.clear();
       final store = await pumpStyled(tester, const LogViewerPage());
 
       expect(find.byType(SettingsScaffold), findsOneWidget);
