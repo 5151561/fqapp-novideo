@@ -183,6 +183,51 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('chapter-turn transition keeps the outgoing page dimmed', (
+    tester,
+  ) async {
+    setSingleChapterPrefs({
+      'reader_page_mode': 'paged',
+      'reader_negative_brightness': 0.45,
+    });
+    final nextChapter = Completer<String>();
+    await tester.pumpWidget(
+      _readerApp(
+        chapterLoader: (chapter) => chapter.itemId == 'chapter-1'
+            ? _longChapterLoader(chapter)
+            : nextChapter.future,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openMenu(tester);
+    await tester.tap(find.byTooltip('下一章'));
+    await tester.pump();
+
+    final outgoingText = find.textContaining('第 1 段');
+    expect(outgoingText, findsOneWidget);
+    expect(
+      find.ancestor(
+        of: outgoingText,
+        matching: find.byKey(
+          const ValueKey('reader-negative-brightness-filter'),
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<ImageFiltered>(
+            find.byKey(const ValueKey('reader-negative-brightness-filter')),
+          )
+          .enabled,
+      isTrue,
+    );
+
+    nextChapter.complete('这是下一章的正文。');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   for (final operation in ['read history', 'add history', 'update progress']) {
     testWidgets('a $operation failure keeps reading and navigation usable', (
       tester,
