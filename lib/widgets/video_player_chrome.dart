@@ -2518,6 +2518,16 @@ class _VideoPlayerChromeState extends State<VideoPlayerChrome>
   bool get _portraitBrowse =>
       !_splitActive && !_windowLandscape && !_fullScreen;
 
+  bool _isWindowed(Size window) {
+    final display = View.of(context).display;
+    final pixelRatio = display.devicePixelRatio;
+    if (!pixelRatio.isFinite || pixelRatio <= 0) return false;
+    return PlayerVideoLayout.isWindowed(
+      window: window,
+      display: display.size / pixelRatio,
+    );
+  }
+
   /// 右缘锁定按钮此刻是否占位（与 [_lockButton] 同门，但不看淡出动画与
   /// 锁定态）：「下一集」卡叠在画面上时要按它让出命中区，否则点卡片会
   /// 点到锁上。
@@ -2819,6 +2829,7 @@ class _VideoPlayerChromeState extends State<VideoPlayerChrome>
           : PlayerVideoLayout.fitFor(
               fillScreen: widget.fillScreen,
               fullScreen: _fullScreen || landscape,
+              windowed: _isWindowed(window),
             ),
       panelFraction: compact ? 0 : _panelFraction,
       restingPanelFraction: compact ? 0 : _panelRestFraction,
@@ -4072,6 +4083,7 @@ class _VideoPlayerChromeState extends State<VideoPlayerChrome>
             : PlayerVideoLayout.fitFor(
                 fillScreen: widget.fillScreen,
                 fullScreen: _fullScreen || _windowLandscape,
+                windowed: _isWindowed(window),
               ),
         panelFraction: compact ? 0 : fraction,
         restingPanelFraction: compact ? 0 : _panelRestFraction,
@@ -4925,6 +4937,7 @@ class _VideoPlayerChromeState extends State<VideoPlayerChrome>
       fit: PlayerVideoLayout.fitFor(
         fillScreen: widget.fillScreen,
         fullScreen: _fullScreen,
+        windowed: _isWindowed(window),
       ),
       fullScreen: _fullScreen,
     ).video;
