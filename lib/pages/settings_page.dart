@@ -46,6 +46,7 @@ import '../services/haptic_preferences.dart';
 import '../services/library_store.dart';
 import '../widgets/desktop_settings_body.dart';
 import '../widgets/desktop_shell_scope.dart';
+import '../widgets/liquid_theme_reveal.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/settings/settings_archive_rows.dart';
 import '../widgets/settings/settings_widgets.dart';
@@ -129,6 +130,7 @@ class _SettingsPageState extends State<SettingsPage> {
         // 播放页布局只在手机端有效（Windows/Linux 由桌面播放器承担）。
         itemsBuilder: (context) => [
           _themeModeItem(),
+          _themeTransitionItem(),
           if (!isMediaDesktop) _tabletModeItem(),
           _dramaFeatureItem(),
           if (HapticPreferences.supported) _hapticsItem(),
@@ -469,6 +471,7 @@ class _SettingsPageState extends State<SettingsPage> {
     BuildContext context,
     _AppearanceChoice choice,
   ) async {
+    LiquidThemeReveal.setOrigin(context);
     final eink = choice == _AppearanceChoice.eink;
     final mode = switch (choice) {
       _AppearanceChoice.system => ThemeMode.system,
@@ -497,6 +500,43 @@ class _SettingsPageState extends State<SettingsPage> {
       }
     }
   }
+
+  SettingsItem _themeTransitionItem() => SettingsItem(
+    icon: Icons.water_drop_outlined,
+    title: '主题切换动画',
+    rowBuilder: (context) => ListenableBuilder(
+      listenable: Listenable.merge([
+        themeTransitionEnabledNotifier,
+        einkModeNotifier,
+      ]),
+      builder: (context, _) {
+        final eink = einkModeNotifier.value;
+        return SettingsToggleRow(
+          icon: Icons.water_drop_outlined,
+          title: '主题切换动画',
+          description: eink ? '墨水屏模式下自动禁用' : '深浅色切换时以液体上涨揭示新主题',
+          value: !eink && themeTransitionEnabledNotifier.value,
+          onChanged: eink
+              ? null
+              : (value) async {
+                  themeTransitionEnabledNotifier.value = value;
+                  try {
+                    final sp = await SharedPreferences.getInstance();
+                    if (!await sp.setBool(themeTransitionEnabledKey, value)) {
+                      throw StateError('Theme animation preference not saved');
+                    }
+                  } catch (_) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('动画设置已更新，但未能保存')),
+                      );
+                    }
+                  }
+                },
+        );
+      },
+    ),
+  );
 
   SettingsItem _tabletModeItem() => SettingsItem(
     icon: Icons.tablet_mac_outlined,
