@@ -209,7 +209,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
       );
       // 浏览历史不筛来源，不需要缓存扫描状态。
       if (_tab != 0) return toolbar;
-      final kindFilter = _ShelfKindFilter(
+      final kindFilter = ShelfKindFilter(
         selected: _shelfKindFilter,
         onChanged: (value) => setState(() => _shelfKindFilter = value),
       );

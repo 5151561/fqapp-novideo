@@ -6,10 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import '../services/cached_library.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/library_store.dart';
-import '../widgets/cache/cache_page_widgets.dart';
 import '../widgets/settings/settings_widgets.dart';
 import '../widgets/shelf/shelf_cover_image.dart';
 import '../widgets/shelf/shelf_empty.dart';
+import '../widgets/shelf/shelf_kind_filter.dart';
 import '../widgets/wenku/src/dock_layout.dart';
 import 'audio_page.dart';
 import 'cached_book_reader.dart';
@@ -37,6 +37,7 @@ class LibraryCachedView extends StatefulWidget {
 class _LibraryCachedViewState extends State<LibraryCachedView>
     with WidgetsBindingObserver {
   CachedLibrarySnapshot? _snapshot;
+  String? _kind;
   bool _failed = false;
   bool _refreshing = false;
   bool _pending = false;
@@ -65,7 +66,10 @@ class _LibraryCachedViewState extends State<LibraryCachedView>
   @override
   void didUpdateWidget(covariant LibraryCachedView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.active && !oldWidget.active) unawaited(_reload());
+    if (widget.active && !oldWidget.active) {
+      _kind = null;
+      unawaited(_reload());
+    }
   }
 
   void _changed() {
@@ -226,6 +230,11 @@ class _LibraryCachedViewState extends State<LibraryCachedView>
   @override
   Widget build(BuildContext context) {
     final snapshot = _snapshot;
+    final entries =
+        snapshot?.entries
+            .where((entry) => _kind == null || entry.item.kind == _kind)
+            .toList() ??
+        const <CachedContent>[];
     return RefreshIndicator(
       onRefresh: _reload,
       child: CustomScrollView(
@@ -257,18 +266,23 @@ class _LibraryCachedViewState extends State<LibraryCachedView>
             )
           else ...[
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
               sliver: SliverToBoxAdapter(
-                child: CacheSummaryCard(
-                  icon: Icons.download_done,
-                  title:
-                      '${snapshot.failedKinds.isEmpty ? '总占用空间' : '已读取占用空间'} ${formatCacheBytes(snapshot.bytes)}',
-                  subtitle:
-                      '共 ${snapshot.entries.length} 项已缓存内容${snapshot.failedKinds.isEmpty ? '' : '，部分缓存不可用'}',
+                child: ShelfKindFilter(
+                  selected: _kind,
+                  includeHiddenKinds: true,
+                  onChanged: (kind) => setState(() => _kind = kind),
                 ),
               ),
             ),
-            if (snapshot.entries.isEmpty &&
+            if (_kind != null && entries.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: Text('暂无已缓存的${ShelfKindFilter.labels[_kind]}'),
+                ),
+              )
+            else if (snapshot.entries.isEmpty &&
                 !_failed &&
                 snapshot.failedKinds.isEmpty)
               SliverFillRemaining(
@@ -278,13 +292,9 @@ class _LibraryCachedViewState extends State<LibraryCachedView>
                     ShelfCachedEmptyState(onBrowse: widget.onBrowse),
               )
             else
-              for (final group in const {
-                'book': '小说',
-                'video': '短剧',
-                'manju': '漫剧',
-                'audio': '听书',
-              }.entries)
-                if (snapshot.entries.any((e) => e.item.kind == group.key)) ...[
+              for (final group in ShelfKindFilter.labels.entries)
+                if (group.key != null &&
+                    entries.any((e) => e.item.kind == group.key)) ...[
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
@@ -295,11 +305,11 @@ class _LibraryCachedViewState extends State<LibraryCachedView>
                     ),
                   ),
                   SliverList.builder(
-                    itemCount: snapshot.entries
+                    itemCount: entries
                         .where((e) => e.item.kind == group.key)
                         .length,
                     itemBuilder: (context, index) => _row(
-                      snapshot.entries
+                      entries
                           .where((e) => e.item.kind == group.key)
                           .elementAt(index),
                     ),
