@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import '../services/cached_library.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/library_store.dart';
-import '../widgets/cache/cache_page_widgets.dart';
 import '../widgets/settings/settings_widgets.dart';
 import '../widgets/shelf/shelf_cover_image.dart';
 import '../widgets/shelf/shelf_empty.dart';
@@ -267,19 +266,7 @@ class _LibraryCachedViewState extends State<LibraryCachedView>
             )
           else ...[
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
-              sliver: SliverToBoxAdapter(
-                child: CacheSummaryCard(
-                  icon: Icons.download_done,
-                  title:
-                      '${snapshot.failedKinds.isEmpty ? '总占用空间' : '已读取占用空间'} ${formatCacheBytes(snapshot.bytes)}',
-                  subtitle:
-                      '共 ${snapshot.entries.length} 项已缓存内容${snapshot.failedKinds.isEmpty ? '' : '，部分缓存不可用'}',
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
               sliver: SliverToBoxAdapter(
                 child: ShelfKindFilter(
                   selected: _kind,

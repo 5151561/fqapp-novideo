@@ -190,7 +190,6 @@ void main() {
         await settle(tester);
         expect(find.byType(LibraryCachedView), findsOneWidget);
         expect(find.text('暂无已缓存内容'), findsOneWidget);
-        expect(find.text('总占用空间 0 B'), findsOneWidget);
         await tester.tap(cachedChip('video'));
         await tester.pumpAndSettle();
         expect(find.text('暂无已缓存的短剧'), findsOneWidget);
@@ -215,7 +214,7 @@ void main() {
     );
 
     testWidgets(
-      '${classic ? 'classic' : 'archive'} filters only groups, keeps global totals and resets on tab return',
+      '${classic ? 'classic' : 'archive'} filters groups with inline sizes and resets on tab return',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(390, 1200));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -258,6 +257,13 @@ void main() {
             find.byKey(ValueKey('cached-${group.key}:${group.key}:')),
             findsOneWidget,
           );
+          expect(
+            find.descendant(
+              of: find.byKey(ValueKey('cached-${group.key}:${group.key}:')),
+              matching: find.textContaining(' · 25 B'),
+            ),
+            findsOneWidget,
+          );
           expect(find.text(group.value), findsNWidgets(2));
         }
         for (final kind in groups.keys) {
@@ -275,8 +281,7 @@ void main() {
               group.key == kind ? findsNWidgets(2) : findsOneWidget,
             );
           }
-          expect(find.text('总占用空间 100 B'), findsOneWidget);
-          expect(find.text('共 4 项已缓存内容'), findsOneWidget);
+          expect(find.textContaining(' · 25 B'), findsOneWidget);
         }
         await tester.tap(cachedChip('manga'));
         await tester.pumpAndSettle();
@@ -285,8 +290,6 @@ void main() {
           expect(find.byKey(ValueKey('cached-$kind:$kind:')), findsNothing);
         }
         expect(chips, findsNWidgets(6));
-        expect(find.text('总占用空间 100 B'), findsOneWidget);
-        expect(find.text('共 4 项已缓存内容'), findsOneWidget);
         await tester.tap(cachedChip('all'));
         await tester.pumpAndSettle();
         for (final kind in groups.keys) {
@@ -310,7 +313,7 @@ void main() {
   }
 
   testWidgets(
-    'delete confirmation updates list and space; store changes refresh the visible tab',
+    'delete confirmation updates entries and inline sizes; store changes refresh the visible tab',
     (tester) async {
       await tester.runAsync(seed);
       library.replace(
@@ -325,10 +328,8 @@ void main() {
       await settle(tester);
       await tester.tap(cachedChip('book'));
       await tester.pumpAndSettle();
-      expect(find.text('总占用空间 100 B'), findsOneWidget);
-      expect(find.text('共 2 项已缓存内容'), findsOneWidget);
       expect(find.byKey(const ValueKey('cached-book:cached:')), findsOneWidget);
-      expect(find.textContaining('已缓存 1 章'), findsOneWidget);
+      expect(find.text('已缓存 1 章 · 64 B'), findsOneWidget);
       await tester.tap(
         find.byKey(const ValueKey('delete-cached-book:cached:')),
       );
@@ -343,17 +344,18 @@ void main() {
       await tester.tap(find.text('删除').last);
       await settle(tester);
       expect(find.byKey(const ValueKey('cached-book:cached:')), findsNothing);
-      expect(find.text('总占用空间 36 B'), findsOneWidget);
-      expect(find.text('共 1 项已缓存内容'), findsOneWidget);
+      expect(find.text('已缓存 1 章 · 64 B'), findsNothing);
       expect(find.text('暂无已缓存的小说'), findsOneWidget);
       expect(tester.widget<HomeChip>(cachedChip('book')).selected, isTrue);
       expect(find.text('保留的听书'), findsNothing);
       await tester.tap(cachedChip('all'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('cached-audio:audio:')), findsOneWidget);
+      expect(find.text('已缓存 1 章 · 36 B'), findsOneWidget);
       await tester.runAsync(seed);
       await settle(tester);
       expect(find.byKey(const ValueKey('cached-book:cached:')), findsOneWidget);
+      expect(find.text('已缓存 1 章 · 64 B'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },
