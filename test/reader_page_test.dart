@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,8 +14,11 @@ import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_preferences.dart';
+import 'package:fqapp/services/reader_background_store.dart';
 import 'package:fqapp/widgets/reader/reader_listen_button.dart';
+import 'package:fqapp/widgets/reader/reader_custom_background.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
+import 'package:fqapp/widgets/reader/reader_theme.dart';
 import 'package:fqapp/widgets/reader/settings/reader_settings_widgets.dart';
 
 import 'support/fakes.dart';
@@ -661,6 +666,98 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('custom background persists after reopening the novel reader', (
+    tester,
+  ) async {
+    final root = await Directory.systemTemp.createTemp('reader-bg-persist-');
+    addTearDown(() async {
+      ReaderBackgroundStore.debugInstance = null;
+      if (await root.exists()) await root.delete(recursive: true);
+    });
+    final backgrounds = ReaderBackgroundStore(
+      rootDirectoryProvider: () async => root,
+    );
+    ReaderBackgroundStore.debugInstance = backgrounds;
+    final source = File('${root.path}/picked.png');
+    final bytes = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jzS8AAAAASUVORK5CYII=',
+    );
+    await source.writeAsBytes(bytes);
+    final privatePath = await backgrounds.importFile(source.path, 'picked.png');
+    await source.delete();
+    expect(await File(privatePath).readAsBytes(), bytes);
+
+    await const ReaderPreferences(
+          themePreset: ReaderThemePreset.parchment,
+          customImagePath: '',
+        )
+        .copyWith(
+          customImagePath: privatePath,
+          useCustomImage: true,
+          customImageOverlayMode: ReaderImageOverlayMode.black,
+          customImageOverlayOpacity: .4,
+          customImageLightText: true,
+        )
+        .save();
+
+    await tester.pumpWidget(_readerApp());
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(ValueKey('reader-custom-background-$privatePath')),
+      findsOneWidget,
+    );
+    expect((await ReaderPreferences.load()).useCustomImage, isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(_readerApp());
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(ValueKey('reader-custom-background-$privatePath')),
+      findsOneWidget,
+    );
+    final reopened = await ReaderPreferences.load();
+    expect(reopened.useCustomImage, isTrue);
+    expect(reopened.customImagePath, privatePath);
+    expect(reopened.themePreset, ReaderThemePreset.parchment);
+    expect(reopened.customImageOverlayMode, ReaderImageOverlayMode.black);
+    expect(reopened.customImageOverlayOpacity, .4);
+    expect(reopened.customImageLightText, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'a missing private background returns to its saved preset safely',
+    (tester) async {
+      final root = await Directory.systemTemp.createTemp('reader-bg-missing-');
+      addTearDown(() async {
+        ReaderBackgroundStore.debugInstance = null;
+        if (await root.exists()) await root.delete(recursive: true);
+      });
+      ReaderBackgroundStore.debugInstance = ReaderBackgroundStore(
+        rootDirectoryProvider: () async => root,
+      );
+      await const ReaderPreferences(
+        themePreset: ReaderThemePreset.parchment,
+        customImagePath: '/missing/private-background.png',
+        useCustomImage: true,
+      ).save();
+
+      await tester.pumpWidget(_readerApp());
+      await tester.pumpAndSettle();
+      expect(find.byType(ReaderCustomBackground), findsNothing);
+      final restored = await ReaderPreferences.load();
+      expect(restored.useCustomImage, isFalse);
+      expect(restored.customImagePath, isEmpty);
+      expect(restored.themePreset, ReaderThemePreset.parchment);
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor,
+        ReaderThemePreset.parchment.backgroundColor,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'scroll mode: dragging past the top returns to the previous chapter',

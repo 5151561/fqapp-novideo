@@ -1,4 +1,5 @@
 import 'package:screen_retriever/screen_retriever.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' hide Size;
@@ -659,6 +660,18 @@ class DesktopPlatform with WindowListener {
         );
         await File(file.path).copy(target.path);
         return {'path': target.path, 'name': file.name};
+      case 'pickImage':
+        final file = await openFile(
+          acceptedTypeGroups: [
+            _openTypeGroup(
+              label: '阅读背景图片',
+              extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'],
+              iosTypes: ['public.image'],
+            ),
+          ],
+        );
+        if (file == null) return null;
+        return {'path': file.path, 'name': file.name};
     }
     if (isLinuxDesktop) {
       throw PlatformException(code: 'unsupported_platform', message: method);
