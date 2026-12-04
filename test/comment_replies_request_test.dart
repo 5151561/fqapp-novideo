@@ -51,6 +51,7 @@ void main() {
         .toList();
     expect(logs.first, contains('event=request'));
     expect(logs.first, contains('"comment_source":"501"'));
+    expect(logs[1], contains('event=received comment=comment-1 http=200'));
     expect(logs.last, contains('http=200 code=0 raw=0 parsed=0 total=0'));
   });
 

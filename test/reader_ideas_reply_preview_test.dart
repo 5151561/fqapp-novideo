@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -184,6 +186,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('第三条回复', findRichText: true), findsOneWidget);
     expect(find.text('收起'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('预览未完成时点击记录等待状态，响应后结束加载并显示回复', (tester) async {
+    final pending = Completer<CommentReplyPage>();
+    addTearDown(() {
+      if (!pending.isCompleted) pending.complete(CommentReplyPage.empty);
+    });
+    var loads = 0;
+    await pumpSheet(
+      tester,
+      load: (_, _) async => oneComment(replyCount: 1),
+      replyLoader: (_) {
+        loads++;
+        return pending.future;
+      },
+    );
+    await tester.pump(const Duration(seconds: 18));
+    expect(find.text('加载中'), findsOneWidget);
+    await tester.tap(find.text('加载中'));
+    await tester.pump();
+    expect(loads, 1);
+    expect(
+      AppLog.instance.entries.map((entry) => entry.message),
+      containsAllInOrder([
+        contains('event=load comment=a1 mode=preview'),
+        contains('event=dispatch comment=a1 mode=preview'),
+        contains('event=tap_pending comment=a1'),
+      ]),
+    );
+
+    pending.complete(
+      const CommentReplyPage(
+        replies: [CommentReply(id: 'r1', text: '等待后收到的回复')],
+        totalCount: 1,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('加载中'), findsNothing);
+    expect(find.textContaining('等待后收到的回复', findRichText: true), findsOneWidget);
+    expect(
+      AppLog.instance.entries.map((entry) => entry.message),
+      contains(
+        contains('event=result comment=a1 mode=preview mounted=true parsed=1'),
+      ),
+    );
     expect(tester.takeException(), isNull);
   });
 

@@ -1128,6 +1128,11 @@ class ApiClient {
       final responseStatus = response.statusCode;
       status = responseStatus;
       final bytes = response.bodyBytes;
+      AppLog.d(
+        'comment-replies',
+        'request=$request event=received comment=$commentId http=$status '
+            'elapsed_ms=${watch.elapsedMilliseconds}',
+      );
       final result = await Isolate.run(() {
         final payload = _decodeEnvelope(responseStatus, bytes);
         final envelope = payload['data'];

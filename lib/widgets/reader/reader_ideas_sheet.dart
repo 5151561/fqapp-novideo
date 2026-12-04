@@ -487,7 +487,10 @@ class _CommentRowState extends State<_CommentRow> {
   }
 
   Future<void> _toggleReplies() async {
-    if (_loading) return;
+    if (_loading) {
+      AppLog.d('reader-replies', 'event=tap_pending comment=${comment.id}');
+      return;
+    }
     // 有回复时：先把折叠的预览全展开，已全展开则收起；还没有回复才去拉。
     if (_replies != null) {
       setState(() {
@@ -532,6 +535,7 @@ class _CommentRowState extends State<_CommentRow> {
       _failed = false;
       _empty = false;
     });
+    AppLog.d('reader-replies', 'event=dispatch comment=$commentId mode=$mode');
     try {
       final page = await loader(comment);
       AppLog.d(
