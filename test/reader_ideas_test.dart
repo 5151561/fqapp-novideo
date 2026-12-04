@@ -200,14 +200,15 @@ void main() {
       expect(find.text('4'), findsOneWidget);
       expect(find.text('回复 2'), findsOneWidget);
       expect(find.text('2024-02-29'), findsOneWidget);
-      // The date belongs below the body, aligned with the reply affordance.
+      // The date stays below the body; the expandable reply affordance is on
+      // its own row below the metadata line.
       expect(
         tester.getTopLeft(find.text('2024-02-29')).dy,
         greaterThan(tester.getBottomLeft(find.text('这段太真实了')).dy),
       );
       expect(
-        tester.getTopLeft(find.text('2024-02-29')).dy,
         tester.getTopLeft(find.text('回复 2')).dy,
+        greaterThan(tester.getTopLeft(find.text('2024-02-29')).dy),
       );
     });
 

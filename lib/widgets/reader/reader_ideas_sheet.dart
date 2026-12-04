@@ -40,10 +40,6 @@ class ReaderIdeasSheet extends StatefulWidget {
   final String authorId;
   final Future<String> Function()? loadAuthorId;
 
-  /// 官方段评面板不点开也能在父楼层下看到回复（截图对照 2026-11-26）。
-  /// 默认关闭：离线/测试调用方注入数据时不需要为此多发请求。
-  final bool autoPreviewReplies;
-
   /// The paragraph's own text, quoted under the title.
   ///
   /// The official panel prints `ParagraphComment.para_src_content` — the
@@ -68,7 +64,6 @@ class ReaderIdeasSheet extends StatefulWidget {
     this.replyLoader,
     this.authorId = '',
     this.loadAuthorId,
-    this.autoPreviewReplies = false,
     this.quoteOf,
     this.onCompose,
   });
@@ -374,7 +369,6 @@ class _ReaderIdeasSheetState extends State<ReaderIdeasSheet> {
                 mutedColor: _mutedColor,
                 mentionColor: widget.preset.paraCommentMentionColor,
                 replyLoader: widget.replyLoader,
-                autoPreviewReplies: widget.autoPreviewReplies,
               );
             },
           ),
@@ -439,7 +433,6 @@ class _CommentRow extends StatefulWidget {
   final Color mentionColor;
   final Future<CommentReplyPage> Function(BookComment comment)? replyLoader;
   final bool byBookAuthor;
-  final bool autoPreviewReplies;
 
   const _CommentRow({
     super.key,
@@ -449,7 +442,6 @@ class _CommentRow extends StatefulWidget {
     required this.mutedColor,
     required this.mentionColor,
     this.replyLoader,
-    this.autoPreviewReplies = false,
   });
 
   @override
@@ -478,37 +470,13 @@ class _CommentRowState extends State<_CommentRow> {
   /// 一回事：段评的 reply_count 常常大于 0，实际上游早把这批回复清掉了。
   bool _empty = false;
 
-  /// 用户点过「展开」：回复全部展开，不再是预览态。
-  bool _expanded = false;
-
-  /// 自动预览只发一次，失败也不反复重试（手动点开仍可重试）。
-  bool _previewStarted = false;
-
-  /// 预览上限：官方在楼层下先露两条，余下走「查看全部」。
-  static const int _previewLimit = 2;
-
   BookComment get comment => widget.comment;
   Color get textColor => widget.textColor;
   Color get mutedColor => widget.mutedColor;
 
   /// Zero-reply comments get no collapsible footer (issue #173); the official
   /// list only appends one when replies remain.
-  ///
-  /// 预览到回复而上游计数为 0 时也算有回复，否则预览出来的回复会在重排后连同
-  /// 入口一起消失。
-  bool get _hasReplies => _replies != null || comment.replyCount > 0;
-
-  /// 预览里还有没露出来的回复。
-  bool get _hasHiddenReplies =>
-      widget.autoPreviewReplies &&
-      !_expanded &&
-      (_replies?.replies.length ?? 0) > _previewLimit;
-
-  @override
-  void initState() {
-    super.initState();
-    _schedulePreview();
-  }
+  bool get _hasReplies => comment.replyCount > 0;
 
   @override
   void didUpdateWidget(_CommentRow oldWidget) {
@@ -518,36 +486,8 @@ class _CommentRowState extends State<_CommentRow> {
       _failed = false;
       _empty = false;
       _loading = false;
-      _expanded = false;
       _collapsed = false;
-      _previewStarted = false;
-      _schedulePreview();
     }
-  }
-
-  /// 首帧之后再拉预览，避免 build 期间发请求。
-  void _schedulePreview() {
-    if (!widget.autoPreviewReplies || widget.replyLoader == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _previewStarted) return;
-      _previewStarted = true;
-      unawaited(_loadReplies(manual: false));
-    });
-  }
-
-  /// 预览态只渲染前 [_previewLimit] 条。
-  CommentReplyPage _previewPage(CommentReplyPage page) {
-    if (!widget.autoPreviewReplies ||
-        _expanded ||
-        page.replies.length <= _previewLimit) {
-      return page;
-    }
-    return CommentReplyPage(
-      replies: List.unmodifiable(page.replies.take(_previewLimit)),
-      totalCount: page.totalCount,
-      hasMore: page.hasMore,
-      cursor: page.cursor,
-    );
   }
 
   Future<void> _toggleReplies() async {
@@ -555,56 +495,43 @@ class _CommentRowState extends State<_CommentRow> {
       AppLog.d('reader-replies', 'event=tap_pending comment=${comment.id}');
       return;
     }
-    // 有回复时：先把折叠的预览全展开，已全展开则收起；还没有回复才去拉。
+    // Loaded replies are kept in memory, so collapsing and reopening does not
+    // issue another request.
     if (_replies != null) {
       setState(() {
-        if (_collapsed || _hasHiddenReplies) {
-          _collapsed = false;
-          _expanded = true;
-        } else {
-          _collapsed = true;
-        }
+        _collapsed = !_collapsed;
       });
       AppLog.d(
         'reader-replies',
         'event=toggle comment=${comment.id} collapsed=$_collapsed '
-            'expanded=$_expanded loaded=${_replies!.replies.length}',
+            'loaded=${_replies!.replies.length}',
       );
       return;
     }
-    await _loadReplies(manual: true);
+    await _loadReplies();
   }
 
-  Future<void> _loadReplies({required bool manual}) async {
+  Future<void> _loadReplies() async {
     if (_loading) return;
     final loader = widget.replyLoader;
     if (loader == null || comment.id.isEmpty) return;
-    final mode = manual ? 'manual' : 'preview';
     final commentId = comment.id;
     AppLog.d(
       'reader-replies',
-      'event=load comment=$commentId mode=$mode advertised=${comment.replyCount}',
+      'event=load comment=$commentId mode=manual advertised=${comment.replyCount}',
     );
-    var leased = false;
-    if (!manual) {
-      await _ReplyPreviewGate.acquire();
-      leased = true;
-    }
-    if (!mounted || _loading || _replies != null || _empty) {
-      if (leased) _ReplyPreviewGate.release();
-      return;
-    }
+    if (!mounted || _loading || _replies != null || _empty) return;
     setState(() {
       _loading = true;
       _failed = false;
       _empty = false;
     });
-    AppLog.d('reader-replies', 'event=dispatch comment=$commentId mode=$mode');
+    AppLog.d('reader-replies', 'event=dispatch comment=$commentId mode=manual');
     try {
       final page = await loader(comment);
       AppLog.d(
         'reader-replies',
-        'event=result comment=$commentId mode=$mode mounted=$mounted '
+        'event=result comment=$commentId mode=manual mounted=$mounted '
             'parsed=${page.replies.length} total=${page.totalCount}',
       );
       if (!mounted) return;
@@ -613,23 +540,20 @@ class _CommentRowState extends State<_CommentRow> {
         _empty = page.isEmpty;
         if (page.isNotEmpty) {
           _replies = page;
-          _expanded = manual;
         }
         _loading = false;
       });
     } catch (error) {
       AppLog.w(
         'reader-replies',
-        'event=error comment=$commentId mode=$mode mounted=$mounted '
+        'event=error comment=$commentId mode=manual mounted=$mounted '
             'type=${error.runtimeType}',
       );
       if (!mounted) return;
       setState(() {
-        _failed = manual;
+        _failed = true;
         _loading = false;
       });
-    } finally {
-      if (leased) _ReplyPreviewGate.release();
     }
   }
 
@@ -648,18 +572,11 @@ class _CommentRowState extends State<_CommentRow> {
   /// caller must not get a control that can only fail.
   Widget _replyCounter(TextStyle metaStyle) {
     final canOpen = widget.replyLoader != null && comment.id.isNotEmpty;
-    final loaded = _replies;
-    final open = loaded != null && !_collapsed;
-    // 预览到的条数优先：上游的 reply_count 经常是 0，而回复其实拿得到。
-    final loadedTotal = loaded == null
-        ? 0
-        : (loaded.totalCount > 0 ? loaded.totalCount : loaded.replies.length);
-    final label = comment.replyCount > 0 ? comment.replyCount : loadedTotal;
-    final labelText = formatCount(label);
-    final totalText = formatCount(loadedTotal);
+    final open = _replies != null && !_collapsed;
+    final labelText = formatCount(comment.replyCount);
     // 不可展开时保留原来的只读计数，不冒充「展开 N 条回复」。
     if (!canOpen) {
-      return Text(label > 0 ? '回复 $labelText' : '回复', style: metaStyle);
+      return Text('回复 $labelText', style: metaStyle);
     }
     final String text;
     if (_loading && !open) {
@@ -669,8 +586,6 @@ class _CommentRowState extends State<_CommentRow> {
       text = '暂无回复';
     } else if (!open) {
       text = '展开 $labelText 条回复';
-    } else if (_hasHiddenReplies) {
-      text = '查看全部 $totalText 条回复';
     } else {
       text = '收起';
     }
@@ -683,6 +598,12 @@ class _CommentRowState extends State<_CommentRow> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          Container(
+            width: 24,
+            height: 1,
+            color: mutedColor.withValues(alpha: 0.45),
+          ),
+          const SizedBox(width: 8),
           Text(text, style: metaStyle),
           if (!inert) ...[
             const SizedBox(width: 2),
@@ -834,7 +755,8 @@ class _CommentRowState extends State<_CommentRow> {
                     when !_collapsed) ...[
                   const SizedBox(height: 8),
                   _ReplyList(
-                    page: _previewPage(loaded),
+                    key: ValueKey('reader_reply_list_${comment.id}'),
+                    page: loaded,
                     textColor: textColor,
                     mutedColor: mutedColor,
                     mentionColor: widget.mentionColor,
@@ -846,9 +768,7 @@ class _CommentRowState extends State<_CommentRow> {
                   // 点开过就应该能再试一次，而不是被一句「失败」卡住。
                   TextButton(
                     key: ValueKey('reader_reply_error_${comment.id}'),
-                    onPressed: _loading
-                        ? null
-                        : () => _loadReplies(manual: true),
+                    onPressed: _loading ? null : _loadReplies,
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 2),
                       minimumSize: const Size(0, 28),
@@ -869,7 +789,6 @@ class _CommentRowState extends State<_CommentRow> {
                         runSpacing: 4,
                         children: [
                           if (time.isNotEmpty) Text(time, style: metaStyle),
-                          if (_hasReplies) _replyCounter(metaStyle),
                         ],
                       ),
                     ),
@@ -917,6 +836,10 @@ class _CommentRowState extends State<_CommentRow> {
                     ),
                   ],
                 ),
+                if (_hasReplies) ...[
+                  const SizedBox(height: 4),
+                  _replyCounter(metaStyle),
+                ],
               ],
             ),
           ),
@@ -960,6 +883,7 @@ class _ReplyList extends StatelessWidget {
   final Color mentionColor;
 
   const _ReplyList({
+    super.key,
     required this.page,
     required this.textColor,
     required this.mutedColor,
@@ -1120,32 +1044,6 @@ class _IdeaAvatar extends StatelessWidget {
             ),
     ),
   );
-}
-
-/// 段评预览的并发闸门：一屏能挂二十条评论，全部同时摘要会打爆上游。
-/// 只在自动预览（用户没点开）时占用，手动点开不加限。
-class _ReplyPreviewGate {
-  static const int _maxConcurrent = 3;
-  static int _active = 0;
-  static final List<Completer<void>> _waiting = <Completer<void>>[];
-
-  static Future<void> acquire() {
-    if (_active < _maxConcurrent) {
-      _active += 1;
-      return Future<void>.value();
-    }
-    final completer = Completer<void>();
-    _waiting.add(completer);
-    return completer.future;
-  }
-
-  static void release() {
-    if (_waiting.isEmpty) {
-      _active -= 1;
-      return;
-    }
-    _waiting.removeAt(0).complete();
-  }
 }
 
 /// The tapped paragraph, quoted under the sheet's title.
