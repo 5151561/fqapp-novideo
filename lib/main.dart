@@ -2,6 +2,7 @@ import 'dart:io' show Platform, stderr;
 
 import 'services/tablet_preferences.dart';
 import 'widgets/tablet_layout.dart';
+import 'widgets/liquid_theme_reveal.dart';
 import 'services/audio_downloader.dart';
 import 'widgets/desktop_app_frame.dart';
 import 'widgets/desktop_shell_scope.dart';
@@ -344,6 +345,10 @@ Future<void> _loadLocalData() async {
     einkModeNotifier.value = sp.getBool(einkModeKey) ?? false;
     // OLED 纯黑与墨水屏互斥；两个旧值同时为 true 时墨水屏优先。
     oledModeNotifier.value = sp.getBool(oledModeKey) ?? false;
+    themeTransitionEnabledNotifier.value =
+        sp.get(themeTransitionEnabledKey) is bool
+        ? sp.getBool(themeTransitionEnabledKey)!
+        : true;
     // 播放页布局（短剧上下分屏/左右分栏）同样是可选偏好：读不到退化为
     // 沉浸式，不阻塞启动。
     PlayerLayoutPreferences.load(sp.getString(PlayerLayoutPreferences.key));
@@ -392,6 +397,7 @@ class _FqAppState extends State<FqApp> {
       ? DesktopPlatform.navigatorKey
       : GlobalKey<NavigatorState>();
   final _localDataReady = Completer<void>();
+  bool _lastMaterialEink = einkModeNotifier.value;
 
   Future<void> _initializeData() async {
     await (widget.initializer ?? _initializeLocalData)();
@@ -427,90 +433,115 @@ class _FqAppState extends State<FqApp> {
               builder: (context, oled, _) {
                 // 墨水屏强制浅色纯黑白：深色反白在墨水屏上残影最重。
                 final effectiveMode = eink ? ThemeMode.light : mode;
-                return ValueListenableBuilder<AppThemeStyle>(
-                  valueListenable: _styleStore,
-                  builder: (context, style, _) => MaterialApp(
-                    navigatorKey: _navigatorKey,
-                    navigatorObservers: [
-                      _audioRoutes,
-                      if (isWindowsDesktop) _desktopRoutes,
-                    ],
-                    builder: (context, child) {
-                      final palette = HomePalette.of(context);
-                      final playback = AudioPlaybackScope(
-                        key: _audioScopeKey,
-                        navigatorKey: _navigatorKey,
-                        recentListen: _loadRecentListenWhenReady,
-                        child: TabletLayout(
-                          preference: TabletPreferences.instance.enabled,
-                          child: child ?? const SizedBox.shrink(),
-                        ),
-                      );
-                      // One live presentation scope above the root Navigator,
-                      // so pushed routes, nested Navigators and every Overlay
-                      // entry read the same discrete style. It is installed in
-                      // the builder (not in a page) on purpose; see
-                      // [AppUiScope].
-                      return AppUiScope(
-                        store: _styleStore,
-                        child: AnnotatedRegion<SystemUiOverlayStyle>(
-                          // Routes without an AppBar need a live fallback above
-                          // the Navigator; the covered root route cannot paint
-                          // its style. Reader/video annotations still override
-                          // this default.
-                          value:
-                              (palette.dark
-                                      ? SystemUiOverlayStyle.light
-                                      : SystemUiOverlayStyle.dark)
-                                  .copyWith(
-                                    statusBarColor: palette.canvas,
-                                    systemNavigationBarColor: palette.canvas,
-                                    systemNavigationBarDividerColor:
-                                        palette.canvas,
-                                    systemNavigationBarIconBrightness:
-                                        palette.dark
-                                        ? Brightness.light
-                                        : Brightness.dark,
-                                  ),
-                          child: AudioFloatingRouteScope(
-                            routes: _audioRoutes,
-                            child: isWindowsDesktop
-                                ? DesktopAppFrame(child: playback)
-                                : playback,
+                return ListenableBuilder(
+                  listenable: Listenable.merge([
+                    _styleStore,
+                    themeTransitionEnabledNotifier,
+                  ]),
+                  builder: (context, _) {
+                    // E-ink also suppresses the transition when leaving it.
+                    final suppressThemeTween =
+                        eink ||
+                        _lastMaterialEink ||
+                        themeTransitionEnabledNotifier.value;
+                    _lastMaterialEink = eink;
+                    return MaterialApp(
+                      navigatorKey: _navigatorKey,
+                      navigatorObservers: [
+                        _audioRoutes,
+                        if (isWindowsDesktop) _desktopRoutes,
+                      ],
+                      builder: (context, child) {
+                        final palette = HomePalette.of(context);
+                        final playback = AudioPlaybackScope(
+                          key: _audioScopeKey,
+                          navigatorKey: _navigatorKey,
+                          recentListen: _loadRecentListenWhenReady,
+                          child: TabletLayout(
+                            preference: TabletPreferences.instance.enabled,
+                            child: child ?? const SizedBox.shrink(),
                           ),
-                        ),
-                      );
-                    },
-                    title: '什锦铺',
-                    debugShowCheckedModeBanner: false,
-                    // OLED 纯黑只在深色下生效（浅色时 createTheme 直接忽略）。
-                    theme: _theme(
-                      Brightness.light,
-                      eink: eink,
-                      oled: oled,
-                      style: style,
-                    ),
-                    darkTheme: _theme(
-                      Brightness.dark,
-                      eink: eink,
-                      oled: oled,
-                      style: style,
-                    ),
-                    themeMode: effectiveMode,
-                    // 全 App 文案是中文，系统文本菜单（复制/粘贴/全选）与 Material
-                    // 内置文案也必须跟着中文：缺 delegates 时一律回退英文（#79）。
-                    locale: const Locale('zh', 'CN'),
-                    supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
-                    localizationsDelegates:
-                        GlobalMaterialLocalizations.delegates,
-                    home: AppBootstrap(
-                      backendStarter:
-                          widget.backendStarter ??
-                          BackendService.instance.start,
-                      initializer: _initializeData,
-                      child: RootShell(backendStarter: widget.backendStarter),
-                    ),
-                  ),
+                        );
+                        // One live presentation scope above the root Navigator,
+                        // so pushed routes, nested Navigators and every Overlay
+                        // entry read the same discrete style. It is installed in
+                        // the builder (not in a page) on purpose; see
+                        // [AppUiScope].
+                        return LiquidThemeReveal(
+                          brightness: Theme.of(context).brightness,
+                          enabled: themeTransitionEnabledNotifier.value,
+                          eink: eink,
+                          child: AppUiScope(
+                            store: _styleStore,
+                            child: AnnotatedRegion<SystemUiOverlayStyle>(
+                              // Routes without an AppBar need a live fallback above
+                              // the Navigator; the covered root route cannot paint
+                              // its style. Reader/video annotations still override
+                              // this default.
+                              value:
+                                  (palette.dark
+                                          ? SystemUiOverlayStyle.light
+                                          : SystemUiOverlayStyle.dark)
+                                      .copyWith(
+                                        statusBarColor: palette.canvas,
+                                        systemNavigationBarColor:
+                                            palette.canvas,
+                                        systemNavigationBarDividerColor:
+                                            palette.canvas,
+                                        systemNavigationBarIconBrightness:
+                                            palette.dark
+                                            ? Brightness.light
+                                            : Brightness.dark,
+                                      ),
+                              child: AudioFloatingRouteScope(
+                                routes: _audioRoutes,
+                                child: isWindowsDesktop
+                                    ? DesktopAppFrame(child: playback)
+                                    : playback,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                      title: '什锦铺',
+                      debugShowCheckedModeBanner: false,
+                      // OLED 纯黑只在深色下生效（浅色时 createTheme 直接忽略）。
+                      theme: _theme(
+                        Brightness.light,
+                        eink: eink,
+                        oled: oled,
+                        style: _styleStore.value,
+                      ),
+                      darkTheme: _theme(
+                        Brightness.dark,
+                        eink: eink,
+                        oled: oled,
+                        style: _styleStore.value,
+                      ),
+                      themeMode: effectiveMode,
+                      // The old-theme snapshot owns the reveal. Never blend the
+                      // live target underneath it; disabled keeps the old path.
+                      themeAnimationDuration: suppressThemeTween
+                          ? Duration.zero
+                          : kThemeAnimationDuration,
+                      // 全 App 文案是中文，系统文本菜单（复制/粘贴/全选）与 Material
+                      // 内置文案也必须跟着中文：缺 delegates 时一律回退英文（#79）。
+                      locale: const Locale('zh', 'CN'),
+                      supportedLocales: const [
+                        Locale('zh', 'CN'),
+                        Locale('en'),
+                      ],
+                      localizationsDelegates:
+                          GlobalMaterialLocalizations.delegates,
+                      home: AppBootstrap(
+                        backendStarter:
+                            widget.backendStarter ??
+                            BackendService.instance.start,
+                        initializer: _initializeData,
+                        child: RootShell(backendStarter: widget.backendStarter),
+                      ),
+                    );
+                  },
                 );
               },
             );
