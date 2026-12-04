@@ -69,13 +69,32 @@ void main() {
     expect(find.text('发条评论，和大家一起讨论'), findsOneWidget);
   });
 
-  testWidgets('长列表右侧出现头像滚动轨道', (tester) async {
+  testWidgets('八条评论时轨道内缩、头像居中且列表避开轨道', (tester) async {
     await _pumpSheet(
       tester,
-      load: (_, _) async => BookCommentPage(comments: _comments(12)),
+      load: (_, _) async => BookCommentPage(comments: _comments(8)),
     );
 
-    expect(find.byKey(const Key('reader-ideas-rail')), findsOneWidget);
+    final railFinder = find.byKey(const Key('reader-ideas-rail'));
+    expect(railFinder, findsOneWidget);
+    final rail = tester.getRect(railFinder);
+    expect(
+      rail.right,
+      closeTo(
+        tester.view.physicalSize.width / tester.view.devicePixelRatio - 12,
+        0.01,
+      ),
+    );
+
+    final firstAvatar = find.byKey(const ValueKey<int>(0));
+    expect(firstAvatar, findsOneWidget);
+    expect(tester.getCenter(firstAvatar).dx, closeTo(rail.center.dx, 0.01));
+    expect(tester.getTopLeft(firstAvatar).dy, greaterThanOrEqualTo(rail.top));
+
+    final list = tester.widget<ListView>(
+      find.byKey(const Key('reader-ideas-comments')),
+    );
+    expect(list.padding, const EdgeInsets.fromLTRB(16, 10, 44, 20));
   });
 
   testWidgets('短列表不画轨道', (tester) async {
