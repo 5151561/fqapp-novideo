@@ -1,5 +1,9 @@
 import '../widgets/tablet_layout.dart';
 import '../widgets/video_player_chrome.dart';
+import '../widgets/windows_hongguo_home.dart';
+import '../widgets/desktop_shell_scope.dart';
+import 'category_page.dart';
+import 'rank_page.dart';
 import '../services/desktop_platform.dart';
 
 import 'dart:async';
@@ -415,6 +419,7 @@ class _DramaPageState extends ConsumerState<DramaPage>
   final Set<int> _channelPointers = <int>{};
 
   int _channel = 0;
+  bool _windowsOrbit = true;
 
   /// The live horizontal swipe progress, handed from the swipe area to the
   /// channel strip so the indicator follows the finger.
@@ -871,6 +876,10 @@ class _DramaPageState extends ConsumerState<DramaPage>
   }
 
   void _syncInline() {
+    if (isWindowsDesktop && _windowsOrbit) {
+      if (_inline.activeId.value != null) unawaited(_inline.release());
+      return;
+    }
     // A refresh that swaps the feed out mid-drag never sends ScrollEnd, so the
     // latch is also cleared whenever the pager is demonstrably idle.
     final scrolling =
@@ -1091,6 +1100,15 @@ class _DramaPageState extends ConsumerState<DramaPage>
     } finally {
       _modalOpen = false;
       if (mounted && _tickerEnabled) _resumeInline();
+    }
+  }
+
+  Future<void> _pushWindowsAuxiliaryRoute(Future<void> Function() push) async {
+    DesktopShellState.enterWindowsAuxiliaryRoute();
+    try {
+      await _pushOverFeed(push);
+    } finally {
+      DesktopShellState.exitWindowsAuxiliaryRoute();
     }
   }
 
@@ -1569,6 +1587,31 @@ class _DramaPageState extends ConsumerState<DramaPage>
 
   @override
   Widget build(BuildContext context) {
+    if (isWindowsDesktop && _windowsOrbit) {
+      return WindowsHongguoHome(
+        channels: _channels.map((c) => c.label).toList(),
+        onChannel: (index) {
+          setState(() => _windowsOrbit = false);
+          _selectChannel(index);
+        },
+        onSearch: () => _openSearch(category: SearchCategory.general),
+        onRank: () => unawaited(
+          _pushWindowsAuxiliaryRoute(
+            () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute<void>(builder: (_) => const RankPage())),
+          ),
+        ),
+        onCategory: () => unawaited(
+          _pushWindowsAuxiliaryRoute(
+            () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const CategoryPage()),
+            ),
+          ),
+        ),
+        onOpen: _openSeriesDetail,
+      );
+    }
     final state = ref.watch(dramaProvider);
     final channel = _current;
     // 数据快照按分类归属保存，保活页不借用当前频道的数据。
@@ -1744,6 +1787,19 @@ class _DramaPageState extends ConsumerState<DramaPage>
                     // finger.
                     progress: progress,
                   ),
+                ),
+              ),
+            if (isWindowsDesktop && !DesktopPlatform.fullscreen.value)
+              Positioned(
+                bottom: 12,
+                left: 16,
+                child: FilledButton.tonalIcon(
+                  onPressed: () {
+                    setState(() => _windowsOrbit = true);
+                    _syncInline();
+                  },
+                  icon: const Icon(Icons.blur_circular, size: 18),
+                  label: const Text('双星首页'),
                 ),
               ),
             // 「上滑查看更多视频」：官方挂在全屏容器上、`gravity=bottom|center`
@@ -2495,13 +2551,15 @@ class _DramaPageState extends ConsumerState<DramaPage>
     }
   }
 
-  void _openSearch() {
+  void _openSearch({SearchCategory? category}) {
     // 官方短剧分区的搜索落在对应内容分类，而不是「综合」：漫剧频道搜
     // 漫剧，其余频道（推荐/看剧/最近/收藏）的内容只可能是短剧或漫剧，
     // 默认短剧（2026-10-25 用户要求把频道语境带进搜索）。
-    final category = _current.kind == 'manju'
-        ? SearchCategory.manju
-        : SearchCategory.video;
+    final selectedCategory =
+        category ??
+        (_current.kind == 'manju'
+            ? SearchCategory.manju
+            : SearchCategory.video);
     unawaited(
       _pushOverFeed(
         () => Navigator.push(
@@ -2509,8 +2567,8 @@ class _DramaPageState extends ConsumerState<DramaPage>
           SearchRoute.open<void>(
             context,
             builder: (_) =>
-                widget.searchPageBuilder?.call(category) ??
-                SearchPage(initialCategory: category),
+                widget.searchPageBuilder?.call(selectedCategory) ??
+                SearchPage(initialCategory: selectedCategory),
           ),
         ),
       ),
