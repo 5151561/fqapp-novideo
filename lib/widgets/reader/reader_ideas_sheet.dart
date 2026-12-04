@@ -347,7 +347,7 @@ class _ReaderIdeasSheetState extends State<ReaderIdeasSheet> {
           ListView.builder(
             key: const Key('reader-ideas-comments'),
             controller: _scroll,
-            padding: EdgeInsets.fromLTRB(16, 10, showRail ? 26 : 16, 20),
+            padding: EdgeInsets.fromLTRB(16, 10, showRail ? 44 : 16, 20),
             // One extra footer slot while more pages exist or the last fetch failed.
             itemCount:
                 comments.length +
@@ -375,8 +375,8 @@ class _ReaderIdeasSheetState extends State<ReaderIdeasSheet> {
           // 官方 UgcScrollBarView：右侧轨道上挂着沿途评论者的头像缩略。
           if (showRail)
             Positioned(
-              right: 0,
-              top: 12,
+              right: 12,
+              top: 20,
               bottom: 12,
               child: _AvatarScrollBar(
                 urls: [for (final comment in comments) comment.userAvatar],
@@ -1295,10 +1295,11 @@ class _AvatarScrollBar extends StatelessWidget {
           for (var i = 0; i < picks.length; i++)
             Align(
               alignment: Alignment(
-                1,
+                0,
                 picks.length == 1 ? 0 : -1 + 2 * i / (picks.length - 1),
               ),
               child: _IdeaAvatar(
+                key: ValueKey<int>(i),
                 url: picks[i],
                 size: 20,
                 mutedColor: mutedColor,
