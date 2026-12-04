@@ -670,7 +670,10 @@ void main() {
   testWidgets('custom background persists after reopening the novel reader', (
     tester,
   ) async {
-    final root = await Directory.systemTemp.createTemp('reader-bg-persist-');
+    // Real filesystem futures cannot complete in testWidgets' fake async zone.
+    final root = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('reader-bg-persist-'),
+    ))!;
     addTearDown(() async {
       ReaderBackgroundStore.debugInstance = null;
       if (await root.exists()) await root.delete(recursive: true);
@@ -681,12 +684,15 @@ void main() {
     ReaderBackgroundStore.debugInstance = backgrounds;
     final source = File('${root.path}/picked.png');
     final bytes = base64Decode(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jzS8AAAAASUVORK5CYII=',
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
     );
-    await source.writeAsBytes(bytes);
-    final privatePath = await backgrounds.importFile(source.path, 'picked.png');
-    await source.delete();
-    expect(await File(privatePath).readAsBytes(), bytes);
+    final privatePath = (await tester.runAsync(() async {
+      await source.writeAsBytes(bytes);
+      final path = await backgrounds.importFile(source.path, 'picked.png');
+      await source.delete();
+      expect(await File(path).readAsBytes(), bytes);
+      return path;
+    }))!;
 
     await const ReaderPreferences(
           themePreset: ReaderThemePreset.parchment,
@@ -701,8 +707,7 @@ void main() {
         )
         .save();
 
-    await tester.pumpWidget(_readerApp());
-    await tester.pumpAndSettle();
+    await _pumpReaderWithBackground(tester, imagePath: privatePath);
     expect(
       find.byKey(ValueKey('reader-custom-background-$privatePath')),
       findsOneWidget,
@@ -711,8 +716,7 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
-    await tester.pumpWidget(_readerApp());
-    await tester.pumpAndSettle();
+    await _pumpReaderWithBackground(tester, imagePath: privatePath);
     expect(
       find.byKey(ValueKey('reader-custom-background-$privatePath')),
       findsOneWidget,
@@ -730,22 +734,24 @@ void main() {
   testWidgets(
     'a missing private background returns to its saved preset safely',
     (tester) async {
-      final root = await Directory.systemTemp.createTemp('reader-bg-missing-');
+      final root = (await tester.runAsync(
+        () => Directory.systemTemp.createTemp('reader-bg-missing-'),
+      ))!;
       addTearDown(() async {
         ReaderBackgroundStore.debugInstance = null;
         if (await root.exists()) await root.delete(recursive: true);
       });
-      ReaderBackgroundStore.debugInstance = ReaderBackgroundStore(
+      final backgrounds = ReaderBackgroundStore(
         rootDirectoryProvider: () async => root,
       );
+      ReaderBackgroundStore.debugInstance = backgrounds;
       await const ReaderPreferences(
         themePreset: ReaderThemePreset.parchment,
         customImagePath: '/missing/private-background.png',
         useCustomImage: true,
       ).save();
 
-      await tester.pumpWidget(_readerApp());
-      await tester.pumpAndSettle();
+      await _pumpReaderWithBackground(tester);
       expect(find.byType(ReaderCustomBackground), findsNothing);
       final restored = await ReaderPreferences.load();
       expect(restored.useCustomImage, isFalse);
@@ -822,6 +828,31 @@ RenderParagraph _paragraphRender(WidgetTester tester, Finder paragraph) =>
     tester.renderObject<RenderParagraph>(
       find.descendant(of: paragraph, matching: find.byType(RichText)),
     );
+
+Future<void> _pumpReaderWithBackground(
+  WidgetTester tester, {
+  String? imagePath,
+}) async {
+  await tester.runAsync(() async {
+    await tester.pumpWidget(_readerApp());
+    // Yield to real file I/O, then flush fake microtasks until the reader is ready.
+    final clock = Stopwatch()..start();
+    while (find.textContaining('这是 第一章 的正文。').evaluate().isEmpty) {
+      if (clock.elapsed > const Duration(seconds: 10)) {
+        throw TimeoutException('Reader did not finish loading its background');
+      }
+      await Future<void>.delayed(Duration.zero);
+      await tester.pump();
+    }
+    if (imagePath != null) {
+      await precacheImage(
+        FileImage(File(imagePath)),
+        tester.element(find.byType(ReaderPage)),
+      );
+    }
+  });
+  await tester.pumpAndSettle();
+}
 
 Widget _readerApp({
   ChapterTextLoader? chapterLoader,
