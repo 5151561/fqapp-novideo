@@ -867,11 +867,8 @@ class _DesktopVideoChromeState extends State<DesktopVideoChrome> {
                 final videoAspect = videoWidth > 0 && videoHeight > 0
                     ? videoWidth / videoHeight
                     : _windowsHongguo
-                    ? 9 / 16
+                    ? (c.currentEpisodeVertical == false ? 16 / 9 : 9 / 16)
                     : 16 / 9;
-                final portraitAspect = _windowsHongguo && videoAspect > 1
-                    ? 9 / 16
-                    : videoAspect;
                 final pictureContent = GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: _toggle,
@@ -881,7 +878,7 @@ class _DesktopVideoChromeState extends State<DesktopVideoChrome> {
                     children: [
                       Center(
                         child: AspectRatio(
-                          aspectRatio: portraitAspect,
+                          aspectRatio: videoAspect,
                           child: c.child,
                         ),
                       ),

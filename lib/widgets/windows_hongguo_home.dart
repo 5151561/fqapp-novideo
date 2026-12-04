@@ -28,6 +28,7 @@ class WindowsHongguoHome extends ConsumerStatefulWidget {
     super.key,
     required this.channels,
     required this.onChannel,
+    required this.onBrowseAll,
     required this.onSearch,
     required this.onRank,
     required this.onCategory,
@@ -35,6 +36,7 @@ class WindowsHongguoHome extends ConsumerStatefulWidget {
   });
   final List<String> channels;
   final ValueChanged<int> onChannel;
+  final VoidCallback onBrowseAll;
   final VoidCallback onSearch;
   final VoidCallback onRank;
   final VoidCallback onCategory;
@@ -237,9 +239,7 @@ class _WindowsHongguoHomeState extends ConsumerState<WindowsHongguoHome> {
                       right: 0,
                       child: Center(
                         child: TextButton(
-                          onPressed: () => widget.onChannel(
-                            1.clamp(0, widget.channels.length - 1),
-                          ),
+                          onPressed: widget.onBrowseAll,
                           child: const Text(
                             '浏览全部短剧与漫剧',
                             style: TextStyle(color: Color(0xff99909f)),

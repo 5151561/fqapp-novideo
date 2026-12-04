@@ -616,7 +616,7 @@ class _DramaPageState extends ConsumerState<DramaPage>
       // 官方不变量：只挂载选中频道的流（SeriesMallFragment.Fh/Gh 只
       // attach selectIndex 那个 fragment，Xg 在响应前一直 loading），
       // 这里对齐为"只加载选中频道的流"。
-      if (mounted) {
+      if (mounted && !(isWindowsDesktop && _windowsOrbit)) {
         final notifier = ref.read(dramaProvider.notifier);
         final tabIndex = ref.read(dramaProvider).tabIndex;
         final channel = _current;
@@ -742,7 +742,7 @@ class _DramaPageState extends ConsumerState<DramaPage>
     // 规则，不另开分支。
     final current = _channels[_channel];
     dramaLightPageNotifier.value = !current.playsInline;
-    if (current.isFeed) {
+    if (current.isFeed && !(isWindowsDesktop && _windowsOrbit)) {
       ref.read(dramaProvider.notifier).selectTab(current.tabIndex);
     }
     if (!current.playsInline) {
@@ -966,6 +966,47 @@ class _DramaPageState extends ConsumerState<DramaPage>
         unawaited(_inline.releaseAll());
       }
     });
+  }
+
+  int _browseAllChannelIndex() {
+    for (final type in [kChannelVideoEpisode, kChannelVideo]) {
+      final index = _channels.indexWhere(
+        (channel) => channel.isFeed && channel.serverType == type,
+      );
+      if (index >= 0) return index;
+    }
+    final labelled = _channels.indexWhere(
+      (channel) => channel.isFeed && channel.label == '看剧',
+    );
+    if (labelled >= 0) return labelled;
+    return _channels.indexWhere((channel) => channel.isFeed);
+  }
+
+  void _showWindowsChannel(int index) {
+    final wasOrbit = isWindowsDesktop && _windowsOrbit;
+    final channel = _channels[index];
+    if (wasOrbit) setState(() => _windowsOrbit = false);
+    if (index != _channel) {
+      _selectChannel(index);
+    }
+    if (wasOrbit && channel.isFeed) {
+      // The orbit does not load the legacy feed. Select it even when the
+      // channel strip already points at this channel; `selectTab` also starts
+      // loading when leaving the provider on a different initial tab.
+      final notifier = ref.read(dramaProvider.notifier);
+      notifier.selectTab(channel.tabIndex);
+      final state = ref.read(dramaProvider);
+      // `selectTab` is a no-op when the chosen tab already matches the
+      // provider's initial index, so start that first request if it is still
+      // an empty, not-yet-loaded state.
+      if (state.tabIndex == channel.tabIndex &&
+          state.items.isEmpty &&
+          !state.isLoading &&
+          state.hasMore &&
+          state.error == null) {
+        unawaited(notifier.load());
+      }
+    }
   }
 
   /// 排横滑切频道看门狗：从最近一次频道 pager 活动重新计时。收到 ScrollEnd
@@ -1590,9 +1631,10 @@ class _DramaPageState extends ConsumerState<DramaPage>
     if (isWindowsDesktop && _windowsOrbit) {
       return WindowsHongguoHome(
         channels: _channels.map((c) => c.label).toList(),
-        onChannel: (index) {
-          setState(() => _windowsOrbit = false);
-          _selectChannel(index);
+        onChannel: _showWindowsChannel,
+        onBrowseAll: () {
+          final index = _browseAllChannelIndex();
+          if (index >= 0) _showWindowsChannel(index);
         },
         onSearch: () => _openSearch(category: SearchCategory.general),
         onRank: () => unawaited(

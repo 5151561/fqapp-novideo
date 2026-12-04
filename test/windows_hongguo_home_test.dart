@@ -45,6 +45,7 @@ void main() {
       final boundary = GlobalKey();
       final channels = <int>[];
       final opened = <MediaItem>[];
+      var browseAll = 0;
       var searches = 0;
       var ranks = 0;
       var categories = 0;
@@ -60,6 +61,7 @@ void main() {
               child: WindowsHongguoHome(
                 channels: const ['推荐', '看剧', '漫剧', '最近', '收藏'],
                 onChannel: channels.add,
+                onBrowseAll: () => browseAll++,
                 onSearch: () => searches++,
                 onRank: () => ranks++,
                 onCategory: () => categories++,
@@ -84,6 +86,9 @@ void main() {
         await tester.tap(find.text(label));
       }
       expect(channels, [0, 1, 2, 3, 4]);
+      await tester.ensureVisible(find.text('浏览全部短剧与漫剧'));
+      await tester.tap(find.text('浏览全部短剧与漫剧'));
+      expect(browseAll, 1);
       expect(tester.takeException(), isNull);
       if (const bool.fromEnvironment('FQAPP_CAPTURE_LAYOUT')) {
         final render =
