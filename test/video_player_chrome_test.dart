@@ -11,8 +11,10 @@ import 'package:fqapp/models/audio_extra.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/playlet_comment.dart';
 import 'package:fqapp/services/episode_source_cache.dart';
+import 'package:fqapp/services/player_layout_preferences.dart';
 import 'package:fqapp/services/player_preferences.dart';
 import 'package:fqapp/services/player_style_config.dart';
+import 'package:fqapp/services/pip_service.dart';
 import 'package:fqapp/services/short_series_font_scale.dart';
 import 'package:fqapp/widgets/player/playlet_danmaku_settings.dart';
 import 'package:fqapp/widgets/player/player_cover.dart';
@@ -1522,6 +1524,73 @@ void main() {
     await player.dispose();
   });
 
+  testWidgets('PiP keeps the video and hides player controls and split panel', (
+    tester,
+  ) async {
+    const pipChannel = MethodChannel('app/pip-widget-test');
+    const codec = StandardMethodCodec();
+    final pipService = PipService.forTesting(pipChannel, isAndroid: () => true);
+    final player = FakeNativePlayer()..isPlaying = true;
+
+    Future<void> sendChanged(bool value) async {
+      ByteData? reply;
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        pipChannel.name,
+        codec.encodeMethodCall(MethodCall('changed', value)),
+        (response) => reply = response,
+      );
+      expect(reply, isNotNull);
+      expect(codec.decodeEnvelope(reply!), isNull);
+    }
+
+    try {
+      await tester.pumpWidget(
+        _app(
+          player,
+          shortSeries: true,
+          pictureInPictureMode: pipService.inPictureInPicture,
+          showPictureInPictureButton: true,
+          layoutMode: PlayerLayoutMode.split,
+          splitPanel: const ColoredBox(
+            key: ValueKey('pip-test-split-panel'),
+            color: Colors.blue,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(
+        find.byKey(const ValueKey('pip-test-split-panel')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('player-top-bar')), findsOneWidget);
+      expect(find.byKey(const ValueKey('player-pip-button')), findsOneWidget);
+
+      await sendChanged(true);
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('video-frame')), findsOneWidget);
+      expect(find.byKey(const ValueKey('player-top-bar')), findsNothing);
+      expect(find.byKey(const ValueKey('player-pip-button')), findsNothing);
+      expect(find.byKey(const ValueKey('pip-test-split-panel')), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      await sendChanged(false);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('player-top-bar')), findsOneWidget);
+      expect(find.byKey(const ValueKey('player-pip-button')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('pip-test-split-panel')),
+        findsOneWidget,
+      );
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      pipService.disposeForTesting();
+      await player.dispose();
+    }
+  });
+
   testWidgets('replacing the player disconnects its old position updates', (
     tester,
   ) async {
@@ -2275,6 +2344,10 @@ Widget _app(
   VoidCallback? onOpenOfflineCache,
   VoidCallback? onToggleDanmaku,
   ValueChanged<DanmakuSettings>? onDanmakuSettingsChanged,
+  ValueListenable<bool>? pictureInPictureMode,
+  bool showPictureInPictureButton = false,
+  PlayerLayoutMode layoutMode = PlayerLayoutMode.immersive,
+  Widget? splitPanel,
 }) => MaterialApp(
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(
@@ -2315,6 +2388,10 @@ Widget _app(
       padNewBottomStyle: padNewBottomStyle,
       reverseClearScreen: reverseClearScreen,
       landscapeLockEnabled: landscapeLockEnabled,
+      pictureInPictureMode: pictureInPictureMode,
+      showPictureInPictureButton: showPictureInPictureButton,
+      layoutMode: layoutMode,
+      splitPanel: splitPanel,
       onOpenOfflineCache: onOpenOfflineCache,
       qualityVariants: qualityVariants,
       currentQualityUrl: currentQualityUrl,

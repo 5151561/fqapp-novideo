@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart' show StandardMessageCodec;
 
 import '../models/audio_extra.dart' show RelatedWork;
 import '../models/media_item.dart';
@@ -38,6 +39,7 @@ import '../services/player_history.dart';
 import '../services/player_layout_preferences.dart';
 import '../services/player_load_diagnostics.dart';
 import '../services/player_preferences.dart';
+import '../services/pip_service.dart';
 import '../services/player_style_config.dart';
 import '../services/quality_memory.dart';
 import '../services/swipe_guide_store.dart';
@@ -155,6 +157,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   VoidCallback? _unregisterFairMemoryFlush;
   bool _initVideo = false;
   bool _paging = false;
+  final GlobalKey _pipVideoRectKey = GlobalKey();
+  bool _pipEntryPending = false;
+  ({int width, int height, bool auto, Rect? sourceRect})? _lastPipUpdate;
 
   /// 悬浮窗播放中（#24）：应用切后台后画面搬进系统悬浮窗继续播。
   /// 服务在 inactive（仍属前台过渡态）时启动，hidden 确认切后台后显示；
@@ -264,11 +269,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    PipService.instance.inPictureInPicture.addListener(
+      _onPictureInPictureChanged,
+    );
     // 小米公平运行内存：KILL 广播到达时刷一次播放进度，避免被杀丢进度。
     _unregisterFairMemoryFlush = FairMemoryService.instance
         .registerFlushHandler(_persistProgress);
     unawaited(NativePlayer.setKeepScreenOn(true).catchError((Object _) {}));
     unawaited(PlayerPreferences.loadFloatingWindow());
+    unawaited(PlayerPreferences.loadPictureInPictureAutoEnter());
     _index = widget.eps.isEmpty
         ? 0
         : widget.startIndex.clamp(0, widget.eps.length - 1);
@@ -850,6 +859,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    PipService.instance.inPictureInPicture.removeListener(
+      _onPictureInPictureChanged,
+    );
     _unregisterFairMemoryFlush?.call();
     _unregisterFairMemoryFlush = null;
     unawaited(NativePlayer.setKeepScreenOn(false).catchError((Object _) {}));
@@ -904,12 +916,23 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _updatePrefetch();
   }
 
+  void _onPictureInPictureChanged() {
+    if (PipService.instance.inPictureInPicture.value) {
+      _pipEntryPending = false;
+      if (_externalPanelOpen) unawaited(Navigator.maybePop(context));
+    }
+    if (mounted) setState(() {});
+  }
+
   /// 是否满足进悬浮窗的条件：开关开 + 正在播 + 播放器就绪。
   bool _canFloat() =>
       !isWindowsDesktop &&
       !_floating &&
       !_externalPanelOpen &&
       !_switchingSeries &&
+      !_pipEntryPending &&
+      !PipService.instance.inPictureInPicture.value &&
+      !PlayerPreferences.pictureInPictureAutoEnter.value &&
       PlayerPreferences.floatingWindow.value &&
       _player != null &&
       _playing &&
@@ -1824,6 +1847,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       listenable: Listenable.merge([
         PlayerLayoutPreferences.mode,
         PlayerLayoutPreferences.hasSavedMode,
+        PlayerPreferences.pictureInPictureAutoEnter,
       ]),
       builder: (context, _) => _chrome(PlayerLayoutPreferences.mode.value),
     );
@@ -1942,7 +1966,92 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       padNewBottomStyle: style.padNewBottomStyle,
       reverseClearScreen: style.reverseClearScreen,
       landscapeLockEnabled: style.landscapeLockEnabled,
+      pictureInPictureMode: isAndroidPlatform
+          ? PipService.instance.inPictureInPicture
+          : null,
+      showPictureInPictureButton: isAndroidPlatform,
+      onEnterPictureInPicture: isAndroidPlatform
+          ? () => unawaited(_enterPictureInPicture())
+          : null,
+      onPictureInPictureLayoutChanged: isAndroidPlatform
+          ? _schedulePictureInPictureUpdate
+          : null,
       child: _videoArea(),
+    );
+  }
+
+  Future<void> _enterPictureInPicture() async {
+    final pip = PipService.instance;
+    if (!await pip.supported()) {
+      if (mounted) PlayerToast.show(context, '此设备不支持画中画');
+      return;
+    }
+    final player = _player;
+    if (player == null || player.videoWidth <= 0 || player.videoHeight <= 0) {
+      if (mounted) PlayerToast.show(context, '视频尚未就绪，暂时无法进入小窗');
+      return;
+    }
+
+    _pipEntryPending = true;
+    await _stopFloating();
+    final entered = await pip.enter(
+      auto: PlayerPreferences.pictureInPictureAutoEnter.value,
+      width: player.videoWidth,
+      height: player.videoHeight,
+      sourceRect: _pictureInPictureSourceRect(),
+    );
+    if (!entered) {
+      _pipEntryPending = false;
+      if (mounted) PlayerToast.show(context, '无法进入画中画，请稍后重试');
+    }
+  }
+
+  void _schedulePictureInPictureUpdate() {
+    if (!isAndroidPlatform) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final player = _player;
+      if (player == null || player.videoWidth <= 0 || player.videoHeight <= 0) {
+        return;
+      }
+      final auto = PlayerPreferences.pictureInPictureAutoEnter.value;
+      final sourceRect = _pictureInPictureSourceRect();
+      final update = (
+        width: player.videoWidth,
+        height: player.videoHeight,
+        auto: auto,
+        sourceRect: sourceRect,
+      );
+      if (_lastPipUpdate == update) return;
+      _lastPipUpdate = update;
+      unawaited(
+        PipService.instance
+            .update(
+              auto: update.auto,
+              width: update.width,
+              height: update.height,
+              sourceRect: update.sourceRect,
+            )
+            .then((ok) {
+              if (!ok && _lastPipUpdate == update) _lastPipUpdate = null;
+            }),
+      );
+    });
+  }
+
+  Rect? _pictureInPictureSourceRect() {
+    final context = _pipVideoRectKey.currentContext;
+    if (context == null) return null;
+    final renderObject = context.findRenderObject();
+    if (renderObject is! RenderBox || !renderObject.hasSize) return null;
+    final logicalRect =
+        renderObject.localToGlobal(Offset.zero) & renderObject.size;
+    final scale = MediaQuery.devicePixelRatioOf(context);
+    return Rect.fromLTRB(
+      logicalRect.left * scale,
+      logicalRect.top * scale,
+      logicalRect.right * scale,
+      logicalRect.bottom * scale,
     );
   }
 
@@ -2082,6 +2191,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
     final player = _player;
     final texture = player?.textureId;
+    final inPictureInPicture = PipService.instance.inPictureInPicture.value;
+    _schedulePictureInPictureUpdate();
     // 加载期不铺封面：封面是竖图，铺进 16:9 盒里会被裁成一条，也容易让人
     // 以为盒子尺寸来自封面（实际是屏幕/解码尺寸）。这里只留黑底 + 加载圈。
     final waiting =
@@ -2091,14 +2202,23 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         !player.firstFrameRendered ||
         player.videoWidth <= 0 ||
         player.videoHeight <= 0;
+    final playerId = player?.playerId;
     return Stack(
+      key: _pipVideoRectKey,
       fit: StackFit.expand,
       children: [
         if (texture != null)
           RotatedBox(
             quarterTurns: _player!.videoRotationCorrection ~/ 90,
             // iOS 与桌面一样由进程内的 media_kit 出画,没有 Texture 可画。
-            child: isWindowsDesktop || isMacOSDesktop || isIOSPlatform
+            child: isAndroidPlatform && playerId != null
+                ? AndroidView(
+                    key: ValueKey('pip-player-surface-$playerId'),
+                    viewType: 'fqapp/native_player_surface',
+                    creationParams: {'playerId': playerId},
+                    creationParamsCodec: const StandardMessageCodec(),
+                  )
+                : isWindowsDesktop || isMacOSDesktop || isIOSPlatform
                 ? DesktopPlatform.instance.videoSurface(
                     texture,
                     key: const ValueKey('player-texture'),
@@ -2108,14 +2228,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     textureId: texture,
                   ),
           ),
-        if (_error != null)
+        if (!inPictureInPicture && _error != null)
           PlayerErrorFeedback(
             key: const ValueKey('player-error'),
             issue: _error!,
             report: _failureReport,
             onRetry: widget.eps.isEmpty || !_error!.retryable ? null : retry,
           ),
-        if (_error == null && (waiting || _player!.buffering))
+        if (!inPictureInPicture &&
+            _error == null &&
+            (waiting || _player!.buffering))
           PlayerLoadingFeedback(
             key: ValueKey('player-loading-$generation'),
             label: waiting
