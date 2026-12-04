@@ -159,6 +159,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   bool _paging = false;
   final GlobalKey _pipVideoRectKey = GlobalKey();
   bool _pipEntryPending = false;
+  bool? _pipSupported;
   ({int width, int height, bool auto, Rect? sourceRect})? _lastPipUpdate;
 
   /// 悬浮窗播放中（#24）：应用切后台后画面搬进系统悬浮窗继续播。
@@ -278,6 +279,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     unawaited(NativePlayer.setKeepScreenOn(true).catchError((Object _) {}));
     unawaited(PlayerPreferences.loadFloatingWindow());
     unawaited(PlayerPreferences.loadPictureInPictureAutoEnter());
+    if (isAndroidPlatform) unawaited(_loadPictureInPictureSupport());
     _index = widget.eps.isEmpty
         ? 0
         : widget.startIndex.clamp(0, widget.eps.length - 1);
@@ -922,6 +924,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       if (_externalPanelOpen) unawaited(Navigator.maybePop(context));
     }
     if (mounted) setState(() {});
+  }
+
+  Future<void> _loadPictureInPictureSupport() async {
+    final supported = await PipService.instance.supported();
+    if (!mounted || _pipSupported == supported) return;
+    setState(() => _pipSupported = supported);
   }
 
   /// 是否满足进悬浮窗的条件：开关开 + 正在播 + 播放器就绪。
@@ -1981,44 +1989,70 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   Future<void> _enterPictureInPicture() async {
-    final pip = PipService.instance;
-    if (!await pip.supported()) {
-      if (mounted) PlayerToast.show(context, '此设备不支持画中画');
+    if (_pipEntryPending || PipService.instance.inPictureInPicture.value) {
       return;
     }
-    final player = _player;
-    if (player == null || player.videoWidth <= 0 || player.videoHeight <= 0) {
-      if (mounted) PlayerToast.show(context, '视频尚未就绪，暂时无法进入小窗');
-      return;
-    }
-
     _pipEntryPending = true;
-    await _stopFloating();
-    final entered = await pip.enter(
-      auto: PlayerPreferences.pictureInPictureAutoEnter.value,
-      width: player.videoWidth,
-      height: player.videoHeight,
-      sourceRect: _pictureInPictureSourceRect(),
-    );
-    if (!entered) {
-      _pipEntryPending = false;
+    final pip = PipService.instance;
+    try {
+      if (!await pip.supported()) {
+        if (mounted) PlayerToast.show(context, '此设备不支持画中画');
+        return;
+      }
+      var player = _player;
+      if (player == null || player.videoWidth <= 0 || player.videoHeight <= 0) {
+        if (mounted) PlayerToast.show(context, '视频尚未就绪，暂时无法进入小窗');
+        return;
+      }
+
+      await _stopFloating();
+      if (!mounted) return;
+      player = _player;
+      if (player == null || player.videoWidth <= 0 || player.videoHeight <= 0) {
+        PlayerToast.show(context, '视频尚未就绪，暂时无法进入小窗');
+        return;
+      }
+      final dimensions = pipDisplayDimensions(
+        player.videoWidth,
+        player.videoHeight,
+        player.videoRotationCorrection,
+      );
+      final entered = await pip.enter(
+        auto: PlayerPreferences.pictureInPictureAutoEnter.value,
+        width: dimensions.width,
+        height: dimensions.height,
+        sourceRect: _pictureInPictureSourceRect(),
+      );
+      if (!entered && mounted) {
+        PlayerToast.show(context, '无法进入画中画，请稍后重试');
+      }
+    } catch (_) {
       if (mounted) PlayerToast.show(context, '无法进入画中画，请稍后重试');
+    } finally {
+      if (!PipService.instance.inPictureInPicture.value) {
+        _pipEntryPending = false;
+      }
     }
   }
 
   void _schedulePictureInPictureUpdate() {
-    if (!isAndroidPlatform) return;
+    if (!isAndroidPlatform || _pipSupported != true) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final player = _player;
       if (player == null || player.videoWidth <= 0 || player.videoHeight <= 0) {
         return;
       }
+      final dimensions = pipDisplayDimensions(
+        player.videoWidth,
+        player.videoHeight,
+        player.videoRotationCorrection,
+      );
       final auto = PlayerPreferences.pictureInPictureAutoEnter.value;
       final sourceRect = _pictureInPictureSourceRect();
       final update = (
-        width: player.videoWidth,
-        height: player.videoHeight,
+        width: dimensions.width,
+        height: dimensions.height,
         auto: auto,
         sourceRect: sourceRect,
       );
@@ -2211,7 +2245,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           RotatedBox(
             quarterTurns: _player!.videoRotationCorrection ~/ 90,
             // iOS 与桌面一样由进程内的 media_kit 出画,没有 Texture 可画。
-            child: isAndroidPlatform && playerId != null
+            child:
+                isAndroidPlatform && _pipSupported == true && playerId != null
                 ? AndroidView(
                     key: ValueKey('pip-player-surface-$playerId'),
                     viewType: 'fqapp/native_player_surface',

@@ -21,11 +21,11 @@ class PlayerPreferences {
 
   static Future<void> loadPictureInPictureAutoEnter() async {
     if (_pictureInPictureAutoEnterLoaded) return;
-    _pictureInPictureAutoEnterLoaded = true;
     try {
       final preferences = await SharedPreferences.getInstance();
       pictureInPictureAutoEnter.value =
           preferences.getBool(_pictureInPictureAutoEnterKey) ?? false;
+      _pictureInPictureAutoEnterLoaded = true;
     } catch (_) {
       // Keep PiP disabled when the saved preference cannot be read.
     }
@@ -42,6 +42,7 @@ class PlayerPreferences {
     if (!await preferences.setBool(_pictureInPictureAutoEnterKey, enabled)) {
       throw StateError('Could not save automatic picture-in-picture');
     }
+    _pictureInPictureAutoEnterLoaded = true;
     pictureInPictureAutoEnter.value = enabled;
   }
 

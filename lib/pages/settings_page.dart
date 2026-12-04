@@ -38,6 +38,7 @@ import '../services/linux_platform.dart' show isLinuxDesktop;
 import '../services/native_player.dart';
 import '../services/player_layout_preferences.dart';
 import '../services/player_preferences.dart';
+import '../services/pip_service.dart';
 import '../services/book_open_preferences.dart';
 import '../services/boss_key_preferences.dart';
 import '../services/playback_hotkey_preferences.dart';
@@ -779,15 +780,29 @@ class _SettingsPageState extends State<SettingsPage> {
   SettingsItem _pictureInPictureAutoEnterItem() => SettingsItem(
     icon: CupertinoIcons.rectangle_on_rectangle,
     title: '离开应用时自动进入小窗',
-    rowBuilder: (context) => ValueListenableBuilder<bool>(
-      valueListenable: PlayerPreferences.pictureInPictureAutoEnter,
-      builder: (context, value, _) => SettingsToggleRow(
-        icon: CupertinoIcons.rectangle_on_rectangle,
-        title: '离开应用时自动进入小窗',
-        description: '全屏播放页切到后台时进入系统画中画',
-        value: value,
-        optimistic: false,
-        onChanged: (enabled) => _setPictureInPictureAutoEnter(context, enabled),
+    rowBuilder: (context) => FutureBuilder<bool>(
+      future: PipService.instance.supported(),
+      builder: (context, support) => ValueListenableBuilder<bool>(
+        valueListenable: PlayerPreferences.pictureInPictureAutoEnter,
+        builder: (context, value, _) {
+          final supported = support.data == true;
+          final unavailableDescription =
+              support.connectionState == ConnectionState.done
+              ? '此设备不支持系统画中画'
+              : '正在检查此设备对画中画的支持情况';
+          return SettingsToggleRow(
+            icon: CupertinoIcons.rectangle_on_rectangle,
+            title: '离开应用时自动进入小窗',
+            description: supported
+                ? '全屏播放页切到后台时进入系统画中画'
+                : unavailableDescription,
+            value: value,
+            optimistic: false,
+            onChanged: supported
+                ? (enabled) => _setPictureInPictureAutoEnter(context, enabled)
+                : null,
+          );
+        },
       ),
     ),
   );

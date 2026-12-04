@@ -55,6 +55,24 @@ void main() {
     },
   );
 
+  test('supported capability is queried once', () async {
+    var calls = 0;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls++;
+      expect(call.method, 'supported');
+      return true;
+    });
+
+    expect(await service.supported(), isTrue);
+    expect(await service.supported(), isTrue);
+    expect(calls, 1);
+  });
+
+  test('display dimensions account for video rotation', () {
+    expect(pipDisplayDimensions(1920, 1080, 90), (width: 1080, height: 1920));
+    expect(pipDisplayDimensions(1920, 1080, 0), (width: 1920, height: 1080));
+  });
+
   test('enter updates parameters before requesting native PiP', () async {
     final methods = <String>[];
     messenger.setMockMethodCallHandler(channel, (call) async {

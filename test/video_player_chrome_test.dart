@@ -18,6 +18,7 @@ import 'package:fqapp/services/pip_service.dart';
 import 'package:fqapp/services/short_series_font_scale.dart';
 import 'package:fqapp/widgets/player/playlet_danmaku_settings.dart';
 import 'package:fqapp/widgets/player/player_cover.dart';
+import 'package:fqapp/widgets/player/player_toast.dart';
 import 'package:fqapp/widgets/player/story_seek_bar.dart';
 import 'package:fqapp/widgets/video_player_chrome.dart';
 
@@ -1524,7 +1525,7 @@ void main() {
     await player.dispose();
   });
 
-  testWidgets('PiP keeps the video and hides player controls and split panel', (
+  testWidgets('PiP keeps video and hides player overlays and controls', (
     tester,
   ) async {
     const pipChannel = MethodChannel('app/pip-widget-test');
@@ -1550,6 +1551,7 @@ void main() {
           shortSeries: true,
           pictureInPictureMode: pipService.inPictureInPicture,
           showPictureInPictureButton: true,
+          danmaku: const [PlayletComment(id: 'pip-danmaku', text: '弹幕')],
           layoutMode: PlayerLayoutMode.split,
           splitPanel: const ColoredBox(
             key: ValueKey('pip-test-split-panel'),
@@ -1566,6 +1568,16 @@ void main() {
       );
       expect(find.byKey(const ValueKey('player-top-bar')), findsOneWidget);
       expect(find.byKey(const ValueKey('player-pip-button')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('player-danmaku-layer')),
+        findsOneWidget,
+      );
+      PlayerToast.show(
+        tester.element(find.byKey(const ValueKey('video-frame'))),
+        '进入画中画前的提示',
+      );
+      await tester.pump();
+      expect(find.text('进入画中画前的提示'), findsOneWidget);
 
       await sendChanged(true);
       await tester.pump();
@@ -1573,7 +1585,9 @@ void main() {
       expect(find.byKey(const ValueKey('video-frame')), findsOneWidget);
       expect(find.byKey(const ValueKey('player-top-bar')), findsNothing);
       expect(find.byKey(const ValueKey('player-pip-button')), findsNothing);
+      expect(find.byKey(const ValueKey('player-danmaku-layer')), findsNothing);
       expect(find.byKey(const ValueKey('pip-test-split-panel')), findsNothing);
+      expect(find.text('进入画中画前的提示'), findsNothing);
       expect(tester.takeException(), isNull);
 
       await sendChanged(false);
@@ -1581,10 +1595,15 @@ void main() {
       expect(find.byKey(const ValueKey('player-top-bar')), findsOneWidget);
       expect(find.byKey(const ValueKey('player-pip-button')), findsOneWidget);
       expect(
+        find.byKey(const ValueKey('player-danmaku-layer')),
+        findsOneWidget,
+      );
+      expect(
         find.byKey(const ValueKey('pip-test-split-panel')),
         findsOneWidget,
       );
     } finally {
+      PlayerToast.hide();
       await tester.pumpWidget(const SizedBox.shrink());
       pipService.disposeForTesting();
       await player.dispose();
@@ -2327,6 +2346,7 @@ Widget _app(
   String title = '',
   VoidCallback? onComments,
   List<PlayletComment> hotComments = const [],
+  List<PlayletComment> danmaku = const [],
   bool showSeekHint = false,
   VoidCallback? onSeekHintConsumed,
   int currentIndex = 0,
@@ -2363,6 +2383,7 @@ Widget _app(
       title: title,
       onComments: onComments,
       hotComments: hotComments,
+      danmaku: danmaku,
       episodes:
           episodes ??
           [

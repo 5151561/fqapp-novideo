@@ -856,6 +856,7 @@ class _VideoPlayerChromeState extends State<VideoPlayerChrome>
   void _pictureInPictureChanged() {
     if (!mounted) return;
     if (_pictureInPicture) {
+      PlayerToast.hide();
       _hideTimer?.cancel();
       _endBoost();
       _cancelSeek(resume: false);

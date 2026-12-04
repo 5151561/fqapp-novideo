@@ -22,11 +22,16 @@ class PipService {
 
   final MethodChannel _channel;
   final bool Function() _isAndroid;
+  Future<bool>? _supported;
 
   final ValueNotifier<bool> inPictureInPicture = ValueNotifier<bool>(false);
 
-  Future<bool> supported() async {
-    if (!_isAndroid()) return false;
+  Future<bool> supported() {
+    if (!_isAndroid()) return Future<bool>.value(false);
+    return _supported ??= _querySupported();
+  }
+
+  Future<bool> _querySupported() async {
     try {
       return await _channel.invokeMethod<bool>('supported') ?? false;
     } on PlatformException {
@@ -109,5 +114,16 @@ class PipService {
   final ratio = width / height;
   if (ratio < 100 / 239) return (width: 100, height: 239);
   if (ratio > 239 / 100) return (width: 239, height: 100);
+  return (width: width, height: height);
+}
+
+({int width, int height}) pipDisplayDimensions(
+  int width,
+  int height,
+  int rotationCorrection,
+) {
+  if (rotationCorrection == 90 || rotationCorrection == 270) {
+    return (width: height, height: width);
+  }
   return (width: width, height: height);
 }
