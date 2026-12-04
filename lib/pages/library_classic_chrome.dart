@@ -288,7 +288,7 @@ mixin _LibraryClassicChrome on _LibraryShelfViews {
         ),
         if (tab == 0) ...[
           const SizedBox(height: 2),
-          _ShelfKindFilter(
+          ShelfKindFilter(
             selected: _shelfKindFilter,
             onChanged: (value) => setState(() => _shelfKindFilter = value),
           ),
