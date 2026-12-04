@@ -26,19 +26,23 @@ class BackendService {
     AssetBundle? assets,
     Future<Directory> Function()? supportDirectory,
     BackendTransport? transport,
+    Stopwatch Function()? createStopwatch,
     this.fallbackBaseUrl =
         'http://127.0.0.1:${RustBackendTransport.defaultPort}',
     this.startupTimeout = const Duration(seconds: 15),
     this.shutdownTimeout = const Duration(seconds: 3),
   }) : _assets = assets ?? rootBundle,
        _supportDirectory = supportDirectory ?? getApplicationSupportDirectory,
-       _transport = transport ?? RustBackendTransport();
+       _transport = transport ?? RustBackendTransport(),
+       _createStopwatch = createStopwatch ?? Stopwatch.new;
 
   static final BackendService instance = BackendService();
 
   final AssetBundle _assets;
   final Future<Directory> Function() _supportDirectory;
   final BackendTransport _transport;
+  // Tests pair elapsed-time budgets with their controlled deadline timers.
+  final Stopwatch Function() _createStopwatch;
 
   /// Used for resource URLs only when the core has not reported a port yet.
   final String fallbackBaseUrl;
@@ -205,7 +209,7 @@ class BackendService {
     if (active != null) return active;
     if (_running) return Future<void>.value();
     final generation = ++_generation;
-    final clock = Stopwatch()..start();
+    final clock = _createStopwatch()..start();
     _startupTimer?.cancel();
     final timeout = Completer<void>();
     late final Timer timer;
@@ -437,7 +441,7 @@ class BackendService {
     int generation,
     Stopwatch clock,
   ) async {
-    final elapsed = Stopwatch()..start();
+    final elapsed = _createStopwatch()..start();
     var attempted = false;
     while (!attempted || elapsed.elapsed < timeout) {
       attempted = true;
