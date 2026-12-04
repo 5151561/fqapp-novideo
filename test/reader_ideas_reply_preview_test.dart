@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/chapter_ideas.dart';
 import 'package:fqapp/models/comment_reply.dart';
+import 'package:fqapp/services/app_log.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_ideas_sheet.dart';
 
@@ -28,6 +29,7 @@ ChapterIdeas _ideas() => ChapterIdeas.fromPayload(const {
 
 void main() {
   setUp(() {
+    AppLog.instance.clear();
     SharedPreferences.setMockInitialValues({'reader_page_mode': 'paged'});
     TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(
       AppLifecycleState.resumed,
@@ -143,11 +145,21 @@ void main() {
     expect(find.text('暂无回复'), findsNothing);
     expect(find.textContaining('回复加载失败'), findsNothing);
     expect(toggle, findsOneWidget);
+    expect(
+      AppLog.instance.entries.map((entry) => entry.message),
+      contains(contains('event=error comment=a1 mode=preview')),
+    );
 
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(loads, 2);
     expect(find.textContaining('重试后返回的回复', findRichText: true), findsOneWidget);
+    expect(
+      AppLog.instance.entries.map((entry) => entry.message),
+      contains(
+        contains('event=result comment=a1 mode=manual mounted=true parsed=1'),
+      ),
+    );
   });
 
   testWidgets('超过预览条数时收在「查看全部」后面', (tester) async {
