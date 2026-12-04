@@ -176,6 +176,8 @@ class VideoPlayerChrome extends StatefulWidget {
   final ValueChanged<bool>? onDefaultMuteChanged;
 
   /// 选集面板头部的剧信息（官方 \`aa8.xml:7-15\`）。
+  /// Series identity for the Windows comment drawer; no playback behavior.
+  final String seriesId;
   final String seriesTitle;
 
   /// 作品简介。桌面宽屏停靠面板在剧名/集数下展示；空串时不出现该段。
@@ -284,6 +286,7 @@ class VideoPlayerChrome extends StatefulWidget {
     this.hotComments = const [],
     this.onHotCommentTap,
     this.seriesTitle = '',
+    this.seriesId = '',
     this.synopsis = '',
     this.onOpenSeriesDetail,
     this.onOpenRelatedSeries,
