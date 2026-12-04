@@ -64,14 +64,23 @@ class CachedLibrary {
     audio.changes,
   ]);
 
-  static Map<String, String> _savedVideoKinds() => {
-    for (final row in LibraryStore.instance.historySnapshot())
-      if (isVideoKind(row['kind']?.toString() ?? ''))
-        historyContentId(row): row['kind'] as String,
-    for (final record in ShelfStore.instance.records())
-      if (isVideoKind(record.item.kind))
-        record.item.seriesId ?? record.item.id: record.item.kind,
-  };
+  static Map<String, String> _savedVideoKinds() {
+    final evidence = <String, Set<String>>{};
+    void add(String id, String kind) {
+      if (isVideoKind(kind)) (evidence[id] ??= {}).add(kind);
+    }
+
+    for (final row in LibraryStore.instance.historySnapshot()) {
+      add(historyContentId(row), row['kind']?.toString() ?? '');
+    }
+    for (final record in ShelfStore.instance.records()) {
+      add(record.item.seriesId ?? record.item.id, record.item.kind);
+    }
+    return {
+      for (final entry in evidence.entries)
+        if (entry.value.length == 1) entry.key: entry.value.single,
+    };
+  }
 
   static MediaItem _item(String id, String title, String cover, String kind) =>
       MediaItem(

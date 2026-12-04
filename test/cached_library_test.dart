@@ -9,6 +9,7 @@ import 'package:fqapp/services/cached_library.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/drama_download_store.dart';
 import 'package:fqapp/services/secure_key_provider.dart';
+import 'package:fqapp/services/shelf_store.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -255,6 +256,30 @@ void main() {
       expect(snapshot.failedKinds, {'小说'});
     },
   );
+
+  test('conflicting legacy types remain explicitly unknown', () async {
+    await ShelfStore.instance.init();
+    for (final kind in ['video', 'manju']) {
+      await ShelfStore.instance.add(
+        MediaItem(
+          id: 'conflict',
+          title: '旧视频',
+          cover: '',
+          author: '',
+          badge: '',
+          ep: '',
+          kind: kind,
+        ),
+      );
+    }
+    await video('conflict', kind: null);
+    final snapshot = await CachedLibrary(
+      novels: novels,
+      videos: videos,
+      audio: audio,
+    ).load();
+    expect(snapshot.entries.single.typeUnknown, isTrue);
+  });
 }
 
 class _UnavailableNovels extends ChapterCacheStore {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +8,9 @@ import 'package:hive_ce/hive.dart';
 
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/library_page.dart';
+import 'package:fqapp/pages/audio_page.dart';
+import 'package:fqapp/pages/player_page.dart';
+import 'package:fqapp/services/audio_download_store.dart';
 import 'package:fqapp/pages/library_cached_view.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/app_style_tokens.dart';
@@ -30,6 +34,7 @@ void main() {
   late Directory root;
   late _WidgetChapterCache novels;
   late _WidgetCachedLibrary library;
+  late HiveAudioDownloadStore audio;
 
   setUp(() async {
     binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -48,7 +53,12 @@ void main() {
     await ShelfStore.instance.init();
     await ShelfGroupStore.instance.init();
     novels = _WidgetChapterCache();
-    library = _WidgetCachedLibrary(novels);
+    audio = HiveAudioDownloadStore(
+      keys: SecureKeyProvider(storage: InMemorySecureKeyStorage()),
+      directoryResolver: () async => root,
+    );
+    await audio.warmUp();
+    library = _WidgetCachedLibrary(novels, audio);
     ReaderUnderlineStore.hiveReady = false;
     ReaderBookmarkStore.hiveReady = false;
     DramaFeaturePreferences.instance.enabled.value = true;
@@ -117,7 +127,12 @@ void main() {
     );
   }
 
-  Widget app({required bool classic, VoidCallback? browse}) => MaterialApp(
+  Widget app({
+    required bool classic,
+    VoidCallback? browse,
+    NavigatorObserver? observer,
+  }) => MaterialApp(
+    navigatorObservers: [if (observer != null) observer],
     theme: ThemeData(
       extensions: [
         if (classic)
@@ -227,6 +242,117 @@ void main() {
     },
   );
 
+  for (final kind in ['video', 'manju']) {
+    testWidgets('$kind opens the original player at the cached episode', (
+      tester,
+    ) async {
+      final observer = _CaptureEntry();
+      library.replace(
+        CachedLibrarySnapshot([
+          CachedContent(
+            item: MediaItem(
+              id: 'series',
+              title: '离线剧集',
+              cover: '',
+              author: '',
+              badge: '',
+              ep: '',
+              kind: kind,
+            ),
+            chapters: [
+              Chapter(itemId: 'missing', title: '第一集', volumeName: ''),
+              Chapter(itemId: 'cached', title: '第二集', volumeName: ''),
+            ],
+            cachedIds: {'cached'},
+            bytes: 16,
+          ),
+        ]),
+      );
+      await tester.pumpWidget(app(classic: false, observer: observer));
+      await settle(tester);
+      await tester.tap(find.text('已缓存'));
+      await settle(tester);
+      await tester.tap(find.byKey(ValueKey('cached-$kind:series:')));
+      await settle(tester);
+      final page = observer.entry as PlayerPage;
+      expect(page.kind, kind);
+      expect(page.startIndex, 1);
+      expect(page.eps[page.startIndex].itemId, 'cached');
+      expect(page.store, same(library.videos));
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
+  testWidgets(
+    'audio opens the original player with local-only source and saved tone',
+    (tester) async {
+      final file = File('${root.path}/audio.m4a');
+      await tester.runAsync(() async {
+        await file.writeAsBytes([1, 2, 3, 4]);
+        await audio.saveChapter(
+          CachedAudioChapter(
+            bookId: 'sound',
+            itemId: 'cached-audio',
+            toneId: 'tone-a',
+            title: '第二章',
+            index: 1,
+            keyHex: '',
+            bytes: 4,
+            filePath: file.path,
+            cachedAt: 1,
+          ),
+        );
+      });
+      library.replace(
+        CachedLibrarySnapshot([
+          CachedContent(
+            item: MediaItem(
+              id: 'sound',
+              title: '离线听书',
+              cover: '',
+              author: '',
+              badge: '',
+              ep: '',
+              kind: 'audio',
+            ),
+            chapters: [
+              Chapter(itemId: 'missing', title: '第一章', volumeName: ''),
+              Chapter(itemId: 'cached-audio', title: '第二章', volumeName: ''),
+            ],
+            cachedIds: {'cached-audio'},
+            bytes: 4,
+            toneId: 'tone-a',
+          ),
+        ]),
+      );
+      final observer = _CaptureEntry();
+      await tester.pumpWidget(app(classic: false, observer: observer));
+      await settle(tester);
+      await tester.tap(find.text('已缓存'));
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('cached-audio:sound:tone-a')));
+      await settle(tester);
+      final page = observer.entry as AudioPage;
+      expect(page.startIndex, 1);
+      expect(page.initialToneId, 'tone-a');
+      expect(page.downloadStore, same(audio));
+      expect(await page.voicesLoader!(), isEmpty);
+      final source = await tester.runAsync(
+        () => page.sourceLoader!('cached-audio', toneId: 'other-tone'),
+      );
+      expect(source!.toneId, 'tone-a');
+      expect(source.url, 'file://${file.path}');
+      await tester.runAsync(() async {
+        await file.writeAsBytes([1]);
+        await expectLater(page.sourceLoader!('cached-audio'), throwsStateError);
+        await file.delete();
+        await expectLater(page.sourceLoader!('cached-audio'), throwsStateError);
+        await expectLater(page.sourceLoader!('missing'), throwsStateError);
+      });
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('cache tab stays selected when the drama feature is toggled', (
     tester,
   ) async {
@@ -270,7 +396,8 @@ void main() {
 // Storage reconciliation has real-file coverage in cached_library_test. Keep
 // widget navigation in the fake clock, without scheduling disk flushes there.
 class _WidgetCachedLibrary extends CachedLibrary {
-  _WidgetCachedLibrary(ChapterCacheStore novels) : super(novels: novels);
+  _WidgetCachedLibrary(ChapterCacheStore novels, HiveAudioDownloadStore audio)
+    : super(novels: novels, audio: audio, videos: MemoryDramaDownloadStore());
 
   CachedLibrarySnapshot snapshot = const CachedLibrarySnapshot([]);
   int loads = 0;
@@ -332,4 +459,16 @@ class _WidgetChapterCache extends ChapterCacheStore {
   @override
   Future<CachedBook?> savedCatalogue(String bookId) =>
       memory.savedCatalogue(bookId);
+}
+
+// Capture the route's real destination without starting a native media plugin
+// in this navigation fixture. Playback itself has existing player coverage.
+class _CaptureEntry extends NavigatorObserver {
+  Widget? entry;
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (previousRoute == null || route is! MaterialPageRoute) return;
+    entry = route.builder(navigator!.context);
+    scheduleMicrotask(() => navigator!.pop());
+  }
 }

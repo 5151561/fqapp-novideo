@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -192,7 +193,9 @@ class _LibraryCachedViewState extends State<LibraryCachedView>
                         id,
                         toneId: entry.toneId!,
                       );
-                      if (chapter == null) {
+                      if (chapter == null ||
+                          File(chapter.filePath).statSync().size !=
+                              chapter.bytes) {
                         throw StateError('该章节未缓存');
                       }
                       return chapter.toSource();
