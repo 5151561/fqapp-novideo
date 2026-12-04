@@ -1590,7 +1590,12 @@ void main() {
       expect(find.text('进入画中画前的提示'), findsNothing);
       expect(tester.takeException(), isNull);
 
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      expect(player.calls.where((call) => call == 'pause'), isEmpty);
+
       await sendChanged(false);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
       expect(find.byKey(const ValueKey('player-top-bar')), findsOneWidget);
       expect(find.byKey(const ValueKey('player-pip-button')), findsOneWidget);
