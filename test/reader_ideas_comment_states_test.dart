@@ -37,7 +37,6 @@ Future<void> _pumpSheet(
           loadComments: (_, _) async =>
               BookCommentPage(comments: comments, totalCount: comments.length),
           replyLoader: replies == null ? null : (_) async => replies,
-          autoPreviewReplies: replies != null,
         ),
       ),
     ),
@@ -222,6 +221,9 @@ void main() {
           totalCount: 1,
         ),
       );
+
+      await tester.tap(find.text('展开 1 条回复'));
+      await tester.pumpAndSettle();
 
       final rich = tester
           .widgetList<RichText>(find.byType(RichText))
