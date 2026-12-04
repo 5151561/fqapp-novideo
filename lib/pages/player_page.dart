@@ -1991,6 +1991,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     await DramaDownloadSheet.show(
       context,
       seriesId: widget.bookId,
+      kind: widget.kind,
       title: _seriesTitle,
       cover: widget.cover,
       episodes: widget.eps,

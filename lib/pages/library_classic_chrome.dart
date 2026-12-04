@@ -40,7 +40,7 @@ mixin _LibraryClassicChrome on _LibraryShelfViews {
                   key: const Key('library-tabs'),
                   children: [
                     for (var index = 0; index < _tabTitles.length; index++) ...[
-                      if (index > 0) const SizedBox(width: 20),
+                      if (index > 0) SizedBox(width: _classicTabGap),
                       _ClassicTabButton(
                         key: _classicTabKeys[index],
                         label: _tabTitles[index],
