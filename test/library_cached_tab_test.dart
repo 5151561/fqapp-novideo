@@ -132,7 +132,7 @@ void main() {
     VoidCallback? browse,
     NavigatorObserver? observer,
   }) => MaterialApp(
-    navigatorObservers: [if (observer != null) observer],
+    navigatorObservers: [?observer],
     theme: ThemeData(
       extensions: [
         if (classic)
