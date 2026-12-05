@@ -1533,6 +1533,24 @@ void main() {
     final pipService = PipService.forTesting(pipChannel, isAndroid: () => true);
     final player = FakeNativePlayer()..isPlaying = true;
 
+    void expectTopRightPip() {
+      final top = tester.getRect(find.byKey(const ValueKey('player-top-bar')));
+      final pip = tester.getRect(
+        find.byKey(const ValueKey('player-pip-button')),
+      );
+      final more = tester.getRect(
+        find.byKey(const ValueKey('player-more-button')),
+      );
+      expect(pip.center.dx, greaterThan(top.center.dx));
+      expect(pip.center.dy, more.center.dy);
+      expect(more.right, top.right);
+      expect(more.left - pip.right, greaterThanOrEqualTo(8));
+      for (final rect in [pip, more]) {
+        expect(rect.width, greaterThanOrEqualTo(44));
+        expect(rect.height, greaterThanOrEqualTo(44));
+      }
+    }
+
     Future<void> sendChanged(bool value) async {
       ByteData? reply;
       await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
@@ -1568,6 +1586,7 @@ void main() {
       );
       expect(find.byKey(const ValueKey('player-top-bar')), findsOneWidget);
       expect(find.byKey(const ValueKey('player-pip-button')), findsOneWidget);
+      expectTopRightPip();
       expect(
         find.byKey(const ValueKey('player-danmaku-layer')),
         findsOneWidget,
@@ -1585,6 +1604,7 @@ void main() {
       expect(find.byKey(const ValueKey('video-frame')), findsOneWidget);
       expect(find.byKey(const ValueKey('player-top-bar')), findsNothing);
       expect(find.byKey(const ValueKey('player-pip-button')), findsNothing);
+      expect(find.byKey(const ValueKey('player-more-button')), findsNothing);
       expect(find.byKey(const ValueKey('player-danmaku-layer')), findsNothing);
       expect(find.byKey(const ValueKey('pip-test-split-panel')), findsNothing);
       expect(find.text('进入画中画前的提示'), findsNothing);
@@ -1607,6 +1627,23 @@ void main() {
         find.byKey(const ValueKey('pip-test-split-panel')),
         findsOneWidget,
       );
+      await tester.tap(find.byKey(const ValueKey('compact-fullscreen')));
+      await tester.pump();
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      for (final size in [const Size(400, 888), const Size(800, 600)]) {
+        await tester.binding.setSurfaceSize(size);
+        await tester.pump();
+        expectTopRightPip();
+
+        await tester.pump(const Duration(seconds: 4));
+        expect(find.byKey(const ValueKey('player-top-bar')), findsNothing);
+        expect(find.byKey(const ValueKey('player-pip-button')), findsNothing);
+        expect(find.byKey(const ValueKey('player-more-button')), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey('video-surface')));
+        await tester.pump(const Duration(milliseconds: 350));
+        expectTopRightPip();
+      }
     } finally {
       PlayerToast.hide();
       await tester.pumpWidget(const SizedBox.shrink());

@@ -4168,7 +4168,7 @@ class _VideoPlayerChromeState extends State<VideoPlayerChrome>
   );
 
   /// 顶栏。竖屏只有「第N集」一行；横屏按 B站 排成两行——剧名｜集数 +
-  /// 「全N集 · 状态」，右侧只留更多（⋮ 打开右侧面板）。横屏评论入口已按
+  /// 「全N集 · 状态」，右侧是小窗（宿主启用时）与更多（⋮ 打开右侧面板）。横屏评论入口已按
   /// 用户要求移除（竖屏右栏的评论按钮保留）；选集入口在底条，弹幕开关与
   /// 设置都在更多面板里。
   Widget _topBar(EdgeInsets insets, {required bool landscape}) {
@@ -4236,18 +4236,25 @@ class _VideoPlayerChromeState extends State<VideoPlayerChrome>
                       ),
                     ),
             ),
-            if (widget.showPictureInPictureButton)
+            if (widget.showPictureInPictureButton) ...[
               IconButton(
                 key: const ValueKey('player-pip-button'),
                 tooltip: '小窗',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                visualDensity: VisualDensity.standard,
                 onPressed: widget.onEnterPictureInPicture,
                 icon: const Icon(
                   Icons.picture_in_picture_alt_rounded,
                   color: Colors.white,
                 ),
               ),
+              const SizedBox(width: 8),
+            ],
             IconButton(
+              key: const ValueKey('player-more-button'),
               tooltip: '更多',
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              visualDensity: VisualDensity.standard,
               onPressed: _showSettingsPanel,
               icon: const Icon(Icons.more_vert, color: Colors.white),
             ),
