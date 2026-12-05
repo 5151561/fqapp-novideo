@@ -31,6 +31,7 @@ import '../services/app_theme.dart';
 import '../services/app_theme_style.dart';
 import '../services/app_style_tokens.dart';
 import '../services/audio_preferences.dart';
+import '../services/platform_capabilities.dart';
 import '../models/audio_extra.dart';
 import '../services/drama_feature_preferences.dart';
 import '../services/desktop_platform.dart';
@@ -189,21 +190,24 @@ class _SettingsPageState extends State<SettingsPage> {
       SettingsCategory(
         icon: SettingsCategoryIcons.listening,
         title: '听书',
-        subtitle: '默认音色、默认倍速、后台播放与系统朗读',
+        subtitle: supportsSystemTts ? '默认音色、默认倍速、后台播放与系统朗读' : '默认音色、默认倍速与后台播放',
         items: [
           _defaultVoiceItem(),
           _defaultRateItem(),
           _backgroundAudioItem(),
           if (!isMediaDesktop) _audioRateEngineItem(),
-          SettingsItem(
-            icon: CupertinoIcons.mic,
-            title: '系统朗读',
-            subtitle: '选择 TTS 引擎与语速，支持本地书',
-            onTap: (context, _) => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const SystemTtsSettingsPage()),
+          if (supportsSystemTts)
+            SettingsItem(
+              icon: CupertinoIcons.mic,
+              title: '系统朗读',
+              subtitle: '选择 TTS 引擎与语速，支持本地书',
+              onTap: (context, _) => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const SystemTtsSettingsPage(),
+                ),
+              ),
             ),
-          ),
         ],
       ),
       if (!isLinuxDesktop && DramaFeaturePreferences.visible)
