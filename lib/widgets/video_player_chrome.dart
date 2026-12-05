@@ -3,7 +3,7 @@ import 'desktop_video_chrome.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/gestures.dart' show kTouchSlop;
+import 'package:flutter/gestures.dart' show DragStartBehavior, kTouchSlop;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:lottie/lottie.dart';
@@ -226,7 +226,7 @@ class VideoPlayerChrome extends StatefulWidget {
   final PlayerLoadSample? Function()? loadSample;
 
   /// 最终确定的 seek 目标（进度条拖动收尾、横滑收尾、±10s 快进/回拖、
-  /// 播完重播回零）。拖动过程中的实时 seek 不上报，只报收尾值，
+  /// 播完重播回零）。横滑期间只预览，松手提交并上报收尾值；
   /// 对齐官方 `seekTo()` 的 `ON_SEEK_FINISH` 时机（l.java:1213-1227）。
   final void Function(Duration target)? onSeeked;
 
@@ -497,6 +497,7 @@ class _VideoPlayerChromeState extends State<VideoPlayerChrome>
   /// 横滑调进度的起手位置与激活状态。null = 没有进行中的横滑；
   /// `_dragSeekActive` = 已证明是横向主导的拖动（见 [_updateDragSeek]）。
   Offset? _dragSeekOrigin;
+  Duration? _dragSeekBasePosition;
   bool _dragSeekActive = false;
 
   /// 分屏视频盒的上下滑：左半调亮度、右半调音量。档位只走原生窗口/音频
@@ -747,6 +748,7 @@ class _VideoPlayerChromeState extends State<VideoPlayerChrome>
       _resumeOnForeground = false;
       _boosting = false;
       _dragSeekOrigin = null;
+      _dragSeekBasePosition = null;
       _dragSeekActive = false;
       _doubleTapGuard?.cancel();
     }
@@ -1228,9 +1230,8 @@ class _VideoPlayerChromeState extends State<VideoPlayerChrome>
     if (!clear) _scheduleHide();
   }
 
-  /// 横滑调进度：与 feed 卡同一条官方规则——把横向拖动位置映射到整集
-  /// 时间轴（feed 的 `_CardGestures` 与播放页引导层 `o.java K6` 同源）。
-  /// 拖动中实时 seek（feed 亦如此），不进入进度条的 `_seeking` 暂停语义。
+  /// 横滑调进度：以落指时的播放位置为基准，按相对横向位移预览目标；
+  /// 拖动期间不发原生 seek，松手时由 [_endDragSeek] 提交最终位置。
   ///
   /// start 只记起点不 seek：竖直翻页不可用时（横屏、面板打开等），单击/
   /// 长按识别器会因移动放弃，竞技场可能把**纯竖直滑动**判给水平识别器
@@ -1249,6 +1250,7 @@ class _VideoPlayerChromeState extends State<VideoPlayerChrome>
     ++_interaction;
     _hideTimer?.cancel();
     _dragSeekOrigin = details.localPosition;
+    _dragSeekBasePosition = widget.player?.position ?? _position.value;
     _dragSeekActive = false;
   }
 
@@ -1262,33 +1264,24 @@ class _VideoPlayerChromeState extends State<VideoPlayerChrome>
       setState(() => _dragSeekActive = true);
       widget.onSeekHintConsumed?.call();
     }
-    final fraction = _dragFraction(details.localPosition.dx);
+    final fraction = _dragFraction(dx);
     _seekValue.value = fraction;
-    unawaited(
-      _control(
-        (player) => player.seek(
-          Duration(
-            milliseconds: (widget.duration.inMilliseconds * fraction).round(),
-          ),
-        ),
-      ),
-    );
   }
 
   void _endDragSeek(DragEndDetails details) {
+    final fraction = _dragSeekActive
+        ? (_seekValue.value ?? _dragFraction(0))
+        : null;
     _dragSeekOrigin = null;
-    if (!_dragSeekActive) return;
+    _dragSeekBasePosition = null;
+    if (fraction == null) return;
     setState(() => _dragSeekActive = false);
-    final fraction = _dragFraction(
-      // DragEnd 没有位置；沿用最后一次 update 的预览值。
-      _seekValue.value == null ? 0 : (_seekValue.value! * _stageWidth),
-    );
     unawaited(() async {
       final target = Duration(
         milliseconds: (widget.duration.inMilliseconds * fraction).round(),
       );
       await _control((player) => player.seek(target));
-      // 横滑收尾才报最终目标；拖动中的实时 seek 不上报。
+      // 横滑仅在收尾时发送并上报最终目标。
       widget.onSeeked?.call(target);
       if (mounted && !_seeking) _seekValue.value = null;
     }());
@@ -1297,8 +1290,14 @@ class _VideoPlayerChromeState extends State<VideoPlayerChrome>
 
   double _dragFraction(double dx) {
     final width = _stageWidth;
-    if (width <= 0) return 0;
-    return (dx / width).clamp(0.0, 1.0);
+    final durationMs = widget.duration.inMilliseconds;
+    if (width <= 0 || durationMs <= 0) return 0;
+    final baseMs = (_dragSeekBasePosition ?? _position.value).inMilliseconds;
+    final targetMs = (baseMs + dx / width * durationMs).round().clamp(
+      0,
+      durationMs,
+    );
+    return targetMs / durationMs;
   }
 
   void _togglePlayback() {
@@ -1386,6 +1385,7 @@ class _VideoPlayerChromeState extends State<VideoPlayerChrome>
 
   void _cancelSeek({bool resume = true}) {
     _dragSeekOrigin = null;
+    _dragSeekBasePosition = null;
     _dragSeekActive = false;
     if (!_seeking) _seekValue.value = null;
     if (!_seeking) return;
@@ -2856,6 +2856,7 @@ class _VideoPlayerChromeState extends State<VideoPlayerChrome>
         GestureDetector(
           key: const ValueKey('video-surface'),
           behavior: HitTestBehavior.opaque,
+          dragStartBehavior: DragStartBehavior.down,
           // 官方 G6()：锁定后触摸只切换锁按钮的可见性。
           onTap: () {
             if (!unobstructed) return;
