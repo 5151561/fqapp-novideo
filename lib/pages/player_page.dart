@@ -1882,6 +1882,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       onComments: widget.shortSeries ? _openComments : null,
       hotComments: _hotComments,
       onHotCommentTap: widget.shortSeries ? _openHotComment : null,
+      seriesId: isWindowsDesktop && widget.shortSeries ? widget.bookId : '',
       seriesTitle: _seriesTitle,
       synopsis: _seriesDetail?.intro ?? '',
       // 官方播放页标题行「剧名 >」（ql3/v0 `a1()`）与选集面板头部箭头

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,11 +41,51 @@ void main() {
     );
   });
   tearDown(() {
+    debugDefaultTargetPlatformOverride = null;
     PlayerStyleConfig.instance = PlayerStyleConfig.defaults;
     final view = binding.platformDispatcher.views.first;
     view.resetPhysicalSize();
     view.resetDevicePixelRatio();
   });
+
+  testWidgets('Windows Hongguo desktop preserves a landscape source aspect', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final player = FakeNativePlayer(width: 1280, height: 720);
+    await tester.pumpWidget(_app(player, shortSeries: true));
+    await tester.pumpAndSettle();
+
+    final surface = tester.getRect(find.byKey(const Key('player-frame')));
+    expect(surface.width / surface.height, closeTo(16 / 9, .02));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride = null;
+    await player.dispose();
+  });
+
+  testWidgets(
+    'Windows Hongguo desktop uses landscape episode metadata as fallback',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final player = FakeNativePlayer(width: 0, height: 0);
+      await tester.pumpWidget(
+        _app(player, shortSeries: true, currentEpisodeVertical: false),
+      );
+      await tester.pumpAndSettle();
+
+      final surface = tester.getRect(find.byKey(const Key('player-frame')));
+      expect(surface.width / surface.height, closeTo(16 / 9, .02));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      debugDefaultTargetPlatformOverride = null;
+      await player.dispose();
+    },
+  );
 
   testWidgets('paused scrubbing stays paused, seek clamps and speed is saved', (
     tester,
@@ -2240,7 +2281,7 @@ Widget _app(
       onQualitySelected: qualitySelections?.add,
       onToggleDanmaku: onToggleDanmaku,
       onDanmakuSettingsChanged: onDanmakuSettingsChanged,
-      child: const ColoredBox(color: Colors.black),
+      child: const ColoredBox(key: Key('player-frame'), color: Colors.black),
     ),
   ),
 );
