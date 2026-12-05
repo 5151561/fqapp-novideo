@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
@@ -220,7 +221,9 @@ public class NativePlayerCreationTest {
         try (Fixture f = new Fixture()) {
             f.create("");
             f.drain();
-            when(f.player.getVideoSize()).thenReturn(androidx.media3.common.VideoSize.UNKNOWN);
+            when(f.player.getVideoSize()).thenReturn(new androidx.media3.common.VideoSize(640, 360));
+            doThrow(new IllegalStateException("size delivery failed")).when(f.sink).success(argThat(
+                    value -> value instanceof Map<?, ?> event && "videoSize".equals(event.get("type"))));
             ArgumentCaptor<PlatformViewFactory> factory = ArgumentCaptor.forClass(PlatformViewFactory.class);
             verify(f.platformViews).registerViewFactory(eq("fqapp/native_player_surface"), factory.capture());
             SurfaceHolder holder = mock(SurfaceHolder.class);

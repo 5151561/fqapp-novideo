@@ -1407,7 +1407,13 @@ class NativePlayerPlugin internal constructor(
         if (!attachedToEngine) return -1L
         val instance = players[playerId] ?: return -1L
         val generation = instance.videoOutput.attachPictureInPictureSurface(surface)
-        publishVideoSize(instance, instance.player.videoSize)
+        try {
+            publishVideoSize(instance, instance.player.videoSize)
+        } catch (error: Throwable) {
+            // Delivery failure must not hide the token needed to detach the
+            // Surface that was just bound successfully.
+            Log.w(TAG, "video size delivery failed for player $playerId", error)
+        }
         return generation
     }
 
