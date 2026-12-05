@@ -218,7 +218,8 @@ public class NativePlayerCreationTest {
 
     @Test
     public void platformViewDestroyAndDisposeFinishTheHandoffWithoutDrainingMainQueue() {
-        try (Fixture f = new Fixture()) {
+        try (Fixture f = new Fixture();
+             MockedStatic<android.util.Log> logs = mockStatic(android.util.Log.class)) {
             f.create("");
             f.drain();
             when(f.player.getVideoSize()).thenReturn(new androidx.media3.common.VideoSize(640, 360));
@@ -250,6 +251,7 @@ public class NativePlayerCreationTest {
                 order.verify(f.player).setVideoSurface(pip);
                 order.verify(f.player).setVideoSurface(f.producer.getSurface());
                 verify(f.player, never()).pause();
+                logs.verify(() -> android.util.Log.w(anyString(), anyString(), any(Throwable.class)), times(2));
             }
         }
     }
