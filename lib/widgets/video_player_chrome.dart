@@ -94,6 +94,10 @@ class _SplitHintLine extends StatelessWidget {
 
 class VideoPlayerChrome extends StatefulWidget {
   final NativePlayer? player;
+
+  /// A reconstructed player resumes its actual session speed rather than the
+  /// saved default. Subsequent user speed selections still take precedence.
+  final double? restoredPlaybackRate;
   final String title;
   final List<Chapter> episodes;
   final int currentIndex;
@@ -260,6 +264,7 @@ class VideoPlayerChrome extends StatefulWidget {
   const VideoPlayerChrome({
     super.key,
     required this.player,
+    this.restoredPlaybackRate,
     this.title = '',
     required this.episodes,
     required this.currentIndex,
@@ -724,6 +729,7 @@ class _VideoPlayerChromeState extends State<VideoPlayerChrome>
       _bottomPanelCollapsed = false;
     }
     if (oldWidget.player != widget.player) {
+      ++_rateGeneration;
       oldWidget.player?.clearDesktopPlaybackHandler(this);
       IosAudioSession.cancelInterruption(_iosMediaOwner);
       widget.player?.iosMediaOwner = _iosMediaOwner;
@@ -772,7 +778,7 @@ class _VideoPlayerChromeState extends State<VideoPlayerChrome>
       _doubleTapGuard?.cancel();
     }
     if (_ready && (oldWidget.player != widget.player || !oldWidget.enabled)) {
-      unawaited(_control((player) => player.setRate(_rate)));
+      unawaited(_loadRate());
       if (_fullScreen) unawaited(_applySystemUi());
     }
     if (oldWidget.currentIndex != widget.currentIndex) {
@@ -1063,7 +1069,9 @@ class _VideoPlayerChromeState extends State<VideoPlayerChrome>
   Future<void> _loadRate() async {
     final generation = _rateGeneration;
     try {
-      final rate = await PlayerPreferences.loadPlaybackRate();
+      final rate =
+          widget.restoredPlaybackRate ??
+          await PlayerPreferences.loadPlaybackRate();
       if (!mounted || generation != _rateGeneration) return;
       setState(() => _rate = rate);
       await _control((player) => player.setRate(_boosting ? 2 : rate));
