@@ -2832,6 +2832,7 @@ class _VideoPlayerChromeState extends State<VideoPlayerChrome>
     // jq3/x.q 的 B4()/G6() 早退），只留锁按钮本身。
     final showChrome = unobstructed && !_clearScreen && !_locked;
     final controls = _visible && showChrome && !_seeking;
+    final portraitSeries = widget.shortSeries && !compact && !landscape;
     // 「竖屏浏览态」= 竖窗口 + 未进全屏（见 [_portraitBrowse]）。所有竖屏
     // 常驻件统一读这一个判据，不再各自拼 `!landscape && !_fullScreen`。
     final portraitBrowse = _portraitBrowse;
@@ -2931,36 +2932,25 @@ class _VideoPlayerChromeState extends State<VideoPlayerChrome>
             if (!unobstructed) return;
             if (_locked) {
               _refreshLockVisibility();
-            } else if (!_windowLandscape) {
+            } else if (portraitSeries) {
               // DoubleTapGestureRecognizer 已吞掉这两次单击；竖屏不再额外
               // 屏蔽 800ms，否则双击后的正常单击会无法唤出/收起控制条。
               if (!_ready || _seeking || _paging) return;
               final position = _doubleTapDownPosition;
               if (position == null || window.width <= 0) return;
               final third = window.width / 3;
-              if (position.dx < third || position.dx > window.width - third) {
-                if (widget.duration <= Duration.zero) return;
-                final seconds = position.dx < third ? -10 : 10;
-                _seekBy(seconds);
-                PlayerToast.show(
-                  context,
-                  seconds < 0 ? '快退10秒' : '快进10秒',
-                  // 根 Overlay 按整窗定位，内嵌视频的提示要留在视频盒内。
-                  bottom: compact
-                      ? _viewportSize.height - window.height + 84
-                      : null,
-                );
-              } else {
+              // 未分屏竖屏仅中间双击切播放，左右双击按产品决定不做。
+              if (position.dx >= third && position.dx <= window.width - third) {
                 _togglePlayback();
               }
             } else if (!widget.shortSeries) {
               _togglePlayback();
             } else {
-              // 短剧横屏双击：中间三分之一切播放，左/右三分之一 ±10s。
+              // 分屏与短剧横屏保留原有三区双击：中间切播放，左/右 ±10s。
               // 官方 jq3/x$q.onDoubleTap 只在中带隐藏控制条、从不切
               // 播放；实测反馈要求双击能暂停/快进快退，这里按通用
               // 播放器手势处理。
-              _guardDoubleTap();
+              if (_windowLandscape) _guardDoubleTap();
               final position = _doubleTapDownPosition;
               final width = window.width;
               if (_clearScreen || position == null || width <= 0) return;

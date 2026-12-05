@@ -1030,7 +1030,8 @@ void main() {
           find.byKey(const ValueKey('player-like-animation')),
           findsNothing,
         );
-        if (zone == 0) {
+        expect(find.byKey(const ValueKey('player-toast')), findsNothing);
+        if (zone == 0 || !configuration.shortSeries) {
           expect(player.calls, ['pause']);
           expect(player.isPlaying, isFalse);
           expect(seeked, isEmpty);
@@ -1042,19 +1043,12 @@ void main() {
           expect(player.calls, ['pause', 'play']);
           expect(player.isPlaying, isTrue);
           expect(pauseOverlay, findsNothing);
-        } else {
+        } else if (configuration.split) {
           final target = Duration(seconds: 30 + zone * 10);
           expect(player.calls, ['seek:${target.inSeconds}']);
           expect(player.currentPosition, target);
           expect(player.isPlaying, isTrue);
           expect(seeked, [target]);
-          expect(find.text(zone < 0 ? '快退10秒' : '快进10秒'), findsOneWidget);
-          expect(
-            surface.contains(
-              tester.getCenter(find.byKey(const ValueKey('player-toast'))),
-            ),
-            isTrue,
-          );
           expect(
             tester
                 .widget<StorySeekBar>(
@@ -1070,61 +1064,80 @@ void main() {
               .001,
             ),
           );
+        } else {
+          await tester.pump(const Duration(milliseconds: 301));
+          expect(player.calls, isEmpty);
+          expect(player.currentPosition, const Duration(seconds: 30));
+          expect(player.isPlaying, isTrue);
+          expect(seeked, isEmpty);
+          expect(
+            tester
+                .widget<StorySeekBar>(find.byKey(const ValueKey('video-seek')))
+                .value,
+            closeTo(.25, .001),
+          );
+          expect(
+            find.byWidgetPredicate(
+              (widget) => widget is Icon && widget.size == 86,
+            ),
+            findsNothing,
+          );
         }
         await tester.pumpWidget(const SizedBox.shrink());
         await player.dispose();
       });
     }
 
-    if (!configuration.split && configuration.shortSeries) continue;
-    testWidgets(
-      'portrait ${configuration.name} single tap only toggles controls',
-      (tester) async {
-        final player = FakeNativePlayer()..isPlaying = true;
-        await tester.pumpWidget(
-          _app(
-            player,
-            shortSeries: configuration.shortSeries,
-            layoutMode: configuration.split
-                ? PlayerLayoutMode.split
-                : PlayerLayoutMode.immersive,
-            splitPanel: configuration.split ? const SizedBox.expand() : null,
-          ),
-        );
-        await tester.pumpAndSettle();
-        final controls = find.byKey(
-          ValueKey(configuration.split ? 'compact-play' : 'video-controls'),
-        );
-        final center = tester.getCenter(
-          find.byKey(const ValueKey('video-surface')),
-        );
-        expect(controls, findsOneWidget);
-        await tester.tapAt(center);
-        await tester.pump(const Duration(milliseconds: 301));
-        expect(controls, findsNothing);
-        await tester.tapAt(center);
-        await tester.pump(const Duration(milliseconds: 301));
-        expect(controls, findsOneWidget);
-        expect(
-          player.calls.where(
-            (call) =>
-                call == 'pause' || call == 'play' || call.startsWith('seek:'),
-          ),
-          isEmpty,
-        );
+    if (configuration.split || !configuration.shortSeries) {
+      testWidgets(
+        'portrait ${configuration.name} single tap only toggles controls',
+        (tester) async {
+          final player = FakeNativePlayer()..isPlaying = true;
+          await tester.pumpWidget(
+            _app(
+              player,
+              shortSeries: configuration.shortSeries,
+              layoutMode: configuration.split
+                  ? PlayerLayoutMode.split
+                  : PlayerLayoutMode.immersive,
+              splitPanel: configuration.split ? const SizedBox.expand() : null,
+            ),
+          );
+          await tester.pumpAndSettle();
+          final controls = find.byKey(
+            ValueKey(configuration.split ? 'compact-play' : 'video-controls'),
+          );
+          final center = tester.getCenter(
+            find.byKey(const ValueKey('video-surface')),
+          );
+          expect(controls, findsOneWidget);
+          await tester.tapAt(center);
+          await tester.pump(const Duration(milliseconds: 301));
+          expect(controls, findsNothing);
+          await tester.tapAt(center);
+          await tester.pump(const Duration(milliseconds: 301));
+          expect(controls, findsOneWidget);
+          expect(
+            player.calls.where(
+              (call) =>
+                  call == 'pause' || call == 'play' || call.startsWith('seek:'),
+            ),
+            isEmpty,
+          );
 
-        // A single tap after the recognizer window must not wait for an 800ms guard.
-        await _doubleTapAt(tester, center);
-        await tester.pump(const Duration(milliseconds: 301));
-        player.calls.clear();
-        await tester.tapAt(center);
-        await tester.pump(const Duration(milliseconds: 301));
-        expect(controls, findsNothing);
-        expect(player.calls, isEmpty);
-        await tester.pumpWidget(const SizedBox.shrink());
-        await player.dispose();
-      },
-    );
+          // A single tap after the recognizer window must not wait for an 800ms guard.
+          await _doubleTapAt(tester, center);
+          await tester.pump(const Duration(milliseconds: 301));
+          player.calls.clear();
+          await tester.tapAt(center);
+          await tester.pump(const Duration(milliseconds: 301));
+          expect(controls, findsNothing);
+          expect(player.calls, isEmpty);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await player.dispose();
+        },
+      );
+    }
 
     testWidgets(
       'portrait ${configuration.name} surface drag seeks relatively',
