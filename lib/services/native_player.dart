@@ -56,6 +56,8 @@ Map<String, Object> _safeDecoderDiagnostics(Object? value) {
       'codecErrorCode',
       'nativeTimestampMs',
       'elapsedRealtimeMs',
+      'generation',
+      'requestedGeneration',
     ])
       if (value[key] case final int number) key: number,
     if (value['fallbackDecoders'] case final List fallbacks)

@@ -704,6 +704,8 @@ void main() {
           'phase': 'destroyed',
           'reason': 'player_dispose',
           'surfaceId': '1234',
+          'generation': 8,
+          'requestedGeneration': 7,
           'nativeTimestampMs': 1796453798001,
         },
       });
@@ -718,6 +720,8 @@ void main() {
       expect(logs.first.message, contains('1796453798000'));
       expect(logs.last.message, contains('"phase":"destroyed"'));
       expect(logs.last.message, contains('"surfaceId":"1234"'));
+      expect(logs.last.message, contains('"generation":8'));
+      expect(logs.last.message, contains('"requestedGeneration":7'));
     },
   );
 
