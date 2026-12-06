@@ -671,8 +671,6 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
   /// 首页头部是普通 sliver（不是折叠 AppBar），把 offset 归零即等价，吸顶的
   /// 分类栏会自己重新吸住。
   void _selectTab(int index) {
-    // 槽位 1 原是短剧页，已移除；保留编号让底栏/平板/桌面导航的下标不变。
-    if (index == 1) return;
     // 切 tab 是「回到入口」的明确动作：dock 收起时用户够不到它，必须在
     // 这类操作里无条件露出（与 DockAutoHide.reveal 的约定一致）。
     _dockAutoHide.reveal();
@@ -755,8 +753,6 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
           cueLoader: ApiClient.instance.searchCue,
         );
       case 1:
-        return const SizedBox.shrink();
-      case 2:
         // 空书架上的「去书城找书」切回首页 tab。
         return LibraryPage(onBrowse: () => _selectTab(0));
       default:
@@ -916,7 +912,7 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
                             key: const ValueKey('root-page-stack'),
                             fit: StackFit.expand,
                             children: [
-                              for (var i = 0; i < 4; i++)
+                              for (var i = 0; i < 3; i++)
                                 if (_visitedTabs.contains(i))
                                   KeyedSubtree(
                                     key: ValueKey('root-tab-$i'),

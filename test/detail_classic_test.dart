@@ -759,7 +759,6 @@ Future<AppThemeStyleStore> _pumpClassic(
   DetailExtras? extras,
   Future<String> Function(Chapter chapter)? chapterLoader,
   int chapters = 30,
-  bool catalogueComplete = true,
   Map<String, dynamic>? detailData,
 }) async {
   final store = AppThemeStyleStore();
@@ -808,7 +807,6 @@ Future<AppThemeStyleStore> _pumpClassic(
                 itemId: 'chapter-${index + 1}',
                 title: '第${index + 1}章 故事的另一种可能',
                 volumeName: '',
-                hasKnownIndex: catalogueComplete,
               ),
             ),
           ];

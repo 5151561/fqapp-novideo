@@ -315,12 +315,12 @@ maven { url = uri("https://maven.aliyun.com/repository/public") }
 原有地址和账号只读预填；重新连接 HTTPS WebDAV、选择目录并预览合并结果后，
 才能保存启用。预览后本机记录或云端版本变化时必须重新预览，取消或失败不覆盖本机进度。
 
-当前多端同步范围仅包含番茄收藏、阅读播放记录和已看剧集。各设备使用同一目录；
+当前多端同步范围仅包含番茄收藏和阅读记录。各设备使用同一目录；
 WebDAV 维护公开备份 `fqapp-sync.json` 和条件写入合并日志
 `fqapp-webdav-state.json`。较新的进度按记录时间合并，包括主动回到前面章节后的新进度；
 本机独有收藏会参与合并。已观察的删除通过日志传播，空白新设备不推断删除。
 原 WebDAV 文件中的书旗、分组和 AI 数据会保留，不参与多端同步，也不会自动恢复到本机。
-本地 TXT/EPUB、正文、视频、缓存、外观和登录凭据不参与同步。
+本地 TXT/EPUB、正文、缓存、外观和登录凭据不参与同步。
 
 成功启用后，启动、返回应用、收藏和进度变化会触发同步；前台 WebDAV 每两分钟检查，
 离线失败保留本机记录并重试，系统终止或挂起期间不保证执行。应用合并结果时重新核对
@@ -764,7 +764,8 @@ App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `
 **小说插图**：`ApiClient.chapterContent` 优先读取 v1 图文接口，失败时回退原纯文字正文。完整插图支持由 Rust 核心 `rust/src/endpoints/base.rs` 的解密实现提供，核心实现改动由私仓构建并通过成品更新交付；上游的 `c=1` 是加密标志，密文来自 JSON `data.content`。核心没有解密成功标记时，客户端回退文字。核心侧黄金向量验证在私仓执行。批量缓存保留已有插图并同步阅读器内存，纯文字回退会明确提示插图未更新。
 
 **搜索分类与分页**：搜索页使用 `/api/v1/search` 请求所选分类，先选取对应的上游 tab，
-再按条目实际 `kind` 筛选。分类为综合、小说、漫画；上游返回的短剧、漫剧、听书条目一律丢弃。
+分类为综合、小说、漫画。上游返回的短剧、漫剧、听书条目和以它们命名的 tab 在解析入口
+（`MediaItem.tryFromRaw` / `SupportedMedia`）统一丢弃，页面层不再过滤。
 每个分类独立保存结果、错误和 `next_offset`，空页或重复页有前进游标时可继续加载，失败重试保留原偏移量。
 旧桥接的 `normalizeSearchTabs` 会将综合结果复制到空分类，且按页码换算偏移量，因此搜索页直接使用 v1 接口。
 
@@ -779,7 +780,7 @@ App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `
 | 字段 | 来源优先级 |
 |---|---|
 | `id` | 小说/漫画使用内容 ID |
-| `kind` | `book`/`video`/`manju`/`manga`/`audio`；合法显式类型优先，缺失时按结构化标识推断，否则为小说 |
+| `kind` | `book`/`manga`；合法显式类型优先，缺失时按结构化标识推断，否则为小说。识别为短剧、漫剧、听书的条目归为 `MediaItem.unsupportedKind`，由 `MediaItem.tryFromRaw` 丢弃 |
 | `title` | 高亮标题 → 外层标题 → 嵌套标题/书名 → `cell_name` |
 | `cover` | `thumb_url` → `cover`/`cover_url`/`poster` |
 | `author` | `author`/`author_name` |
@@ -790,12 +791,12 @@ App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `
 
 `chapterListWithVolume` 格式 → `itemId`/`title`/`volume_name`，按卷分组。
 
-短剧和漫剧上游的 `data.episodes`、`item_data_list` 和 `lists` 也会统一转换为同一模型，客户端因此可以兼容新旧响应结构。
+`item_data_list`、`lists` 和 `item_list` 也会统一转换为同一模型，客户端因此可以兼容新旧响应结构。
 
 ### `SearchTab`（搜索 tab）
 
-`title` + `items[]`，支持嵌套 `video_data`、`book_data` 展开，并保留可选 `hasMore` / `nextOffset`。
-漫剧根据 `genre=205` 或明确的类型标签识别，标题、简介和作者提到“漫剧”不会改变作品类型。
+`title` + `items[]`，支持嵌套 `book_data` 展开，并保留可选 `hasMore` / `nextOffset`。
+标题含「短剧」「漫剧」「听书」等已移除媒介的 tab 整个丢弃；标题、简介和作者提到这些词不会改变作品类型。
 
 ---
 

@@ -114,17 +114,6 @@ void main() {
       expect(store.records(), isEmpty);
     });
 
-    test('短剧用剧集 ID 作为书架 key，同一部剧只存一条', () async {
-      final store = ShelfStore.instance;
-      await store.add(_item('episode-1', kind: 'video', seriesId: 'series-9'));
-      await store.add(_item('episode-2', kind: 'video', seriesId: 'series-9'));
-      expect(store.records(), hasLength(1));
-      expect(
-        ShelfStore.keyOf(_item('x', kind: 'video', seriesId: 'series-9')),
-        ShelfStore.keyFor('video', 'series-9'),
-      );
-    });
-
     test('损坏的记录不会带崩书架', () async {
       final box = Hive.box<dynamic>(ShelfStore.boxName);
       await box.put('broken', 'not a record');
@@ -1109,7 +1098,6 @@ MediaItem _item(
   String id, {
   String? title,
   String kind = 'book',
-  String? seriesId,
 }) => MediaItem(
   id: id,
   title: title ?? id,
@@ -1118,7 +1106,6 @@ MediaItem _item(
   badge: '',
   ep: '120',
   kind: kind,
-  seriesId: seriesId,
 );
 
 /// A `ChapterCacheStore` whose catalogue scan the test controls, so the page's

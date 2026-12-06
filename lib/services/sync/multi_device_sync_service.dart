@@ -229,7 +229,6 @@ class MultiDeviceSyncService extends ChangeNotifier
       _historySubscription = LibraryStore.instance.historyChanges.listen(
         _historyChanged,
       );
-      LibraryStore.instance.watchedListenable.addListener(_changed);
       ShelfStore.instance.listenable.addListener(_changed);
       WidgetsBinding.instance.addObserver(this);
       notifyListeners();
@@ -636,15 +635,11 @@ class MultiDeviceSyncService extends ChangeNotifier
   }
 
   Future<SyncSnapshot> _current() async {
-    final library = await LibraryStore.instance.backupSnapshot();
+    final history = await LibraryStore.instance.backupSnapshot();
     final shelf = ShelfStore.instance.records();
     return Isolate.run(
       () => SyncSnapshot.fromBackup(
-        LibraryBackup.capture(
-          shelf: shelf,
-          history: library.history,
-          watched: library.watched,
-        ),
+        LibraryBackup.capture(shelf: shelf, history: history),
       ),
     );
   }
@@ -727,13 +722,10 @@ class MultiDeviceSyncService extends ChangeNotifier
           .toString(),
       cloudShelf: remoteBackup?.shelf.length ?? 0,
       cloudHistory: remoteBackup?.history.length ?? 0,
-      cloudEpisodes: remoteBackup?.episodeCount ?? 0,
       localShelf: localBackup.shelf.length,
       localHistory: localBackup.history.length,
-      localEpisodes: localBackup.episodeCount,
       mergedShelf: backup.shelf.length,
       mergedHistory: backup.history.length,
-      mergedEpisodes: backup.episodeCount,
       localRemovals: current.values.keys
           .where((key) => !desired.values.containsKey(key))
           .length,
@@ -818,25 +810,17 @@ class MultiDeviceSyncService extends ChangeNotifier
     final shelfApplied = await ShelfStore.instance.applySyncedRecords(
       incoming: backup.shelf,
       acceptsCurrent: (shelf) => SyncSnapshot.fromBackup(
-        LibraryBackup.capture(shelf: shelf, history: [], watched: {}),
+        LibraryBackup.capture(shelf: shelf, history: []),
       ).sameDomain(_baseline, 's|'),
     );
     if (shelfApplied) _baseline.replaceDomain(desired, 's|');
     final libraryApplied = await LibraryStore.instance.applySyncedRecords(
       history: backup.history,
-      watched: backup.watched,
-      acceptsCurrent: (history, watched) {
-        final current = SyncSnapshot.fromBackup(
-          LibraryBackup.capture(shelf: [], history: history, watched: watched),
-        );
-        return current.sameDomain(_baseline, 'h|') &&
-            current.sameDomain(_baseline, 'w|');
-      },
+      acceptsCurrent: (history) => SyncSnapshot.fromBackup(
+        LibraryBackup.capture(shelf: [], history: history),
+      ).sameDomain(_baseline, 'h|'),
     );
-    if (libraryApplied) {
-      _baseline.replaceDomain(desired, 'h|');
-      _baseline.replaceDomain(desired, 'w|');
-    }
+    if (libraryApplied) _baseline.replaceDomain(desired, 'h|');
     _pendingRecovery = null;
     await _persist();
     await _capture(); // Capture user writes that raced the conditional apply.
@@ -972,7 +956,6 @@ class MultiDeviceSyncService extends ChangeNotifier
     if (_box == null) return;
     await _historySubscription?.cancel();
     _historySubscription = null;
-    LibraryStore.instance.watchedListenable.removeListener(_changed);
     ShelfStore.instance.listenable.removeListener(_changed);
     WidgetsBinding.instance.removeObserver(this);
     if (enabled) await _serial(_capture);

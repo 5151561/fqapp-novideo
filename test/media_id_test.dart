@@ -42,10 +42,7 @@ void main() {
 
   for (final sample in [
     (kind: 'book', genre: '0', genreType: '0'),
-    (kind: 'video', genre: '203', genreType: '2130'),
-    (kind: 'manju', genre: '205', genreType: '2150'),
     (kind: 'manga', genre: '1', genreType: '110'),
-    (kind: 'audio', genre: '4', genreType: '1'),
   ]) {
     test('real detail metadata identifies ${sample.kind} by ID', () {
       final metadata = {
@@ -80,12 +77,27 @@ void main() {
         expect(item.title, '作品名称');
         expect(item.author, '作者');
         expect(item.ep, '63');
-        expect(
-          item.seriesId,
-          ['video', 'manju'].contains(sample.kind) ? id : null,
-        );
-        expect(item.episodeId, isNull);
       }
+    });
+  }
+
+  // 短剧 / 漫剧 / 听书的 ID 能查到元数据，但这些媒介已移除：查询结果直接为空。
+  for (final sample in [
+    (name: '短剧', genre: '203', genreType: '2130'),
+    (name: '漫剧', genre: '205', genreType: '2150'),
+    (name: '听书', genre: '4', genreType: '1'),
+  ]) {
+    test('${sample.name} 的 ID 查不到结果', () {
+      final payload = {
+        'code': 0,
+        'data': {
+          'book_id': id,
+          'book_name': '作品名称',
+          'genre': sample.genre,
+          'genre_type': sample.genreType,
+        },
+      };
+      expect(parseMediaIdResult(payload, id), isNull);
     });
   }
 

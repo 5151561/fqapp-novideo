@@ -59,14 +59,12 @@ MediaItem item(
 LibraryBackup backup({
   List<ShelfRecord> shelf = const [],
   List<Map<String, dynamic>> history = const [],
-  Map<String, Map<String, int>> watched = const {},
   String? aiData,
   Map<String, dynamic> groups = const {},
   DateTime? createdAt,
 }) => LibraryBackup.capture(
   shelf: shelf,
   history: history,
-  watched: watched,
   aiData: aiData,
   groups: groups,
   createdAt: createdAt,
@@ -131,7 +129,6 @@ void main() {
               'chapterId': 's2',
               'time': 201,
             },
-            {'id': 'book2', 'kind': 'audio', 'position': 38.5, 'time': 201},
           ],
         ),
       );
@@ -149,7 +146,7 @@ void main() {
           )['chapterId'],
           's2',
         );
-        expect(decoded.backup.history, hasLength(3));
+        expect(decoded.backup.history, hasLength(2));
       }
     },
   );
@@ -159,7 +156,6 @@ void main() {
       LibraryBackup.capture(
         shelf: const [],
         history: const [],
-        watched: const {},
         aiData: 'local-ai',
       ),
     );
@@ -167,7 +163,6 @@ void main() {
       LibraryBackup.capture(
         shelf: const [],
         history: const [],
-        watched: const {},
         aiData: 'remote-ai',
       ),
     );
@@ -685,9 +680,6 @@ void main() {
                   'time': 20,
                 },
               ],
-              watched: {
-                'show': {'ep1': 30},
-              },
             ),
           ).encode(),
         );
@@ -697,7 +689,6 @@ void main() {
 
         expect(scoped.shelf.single.item.id, 'fanqie');
         expect(scoped.history.single['id'], 'fanqie');
-        expect(scoped.episodeCount, 1);
         final merged = SyncSnapshot.fromDocument(preview.document).values;
         expect(merged.keys, contains('s|book|fanqie'));
         expect(merged.keys, isNot(contains('s|book|123')));
@@ -1189,34 +1180,6 @@ void main() {
     );
 
     test(
-      'forgetting watched episodes does not delete unrelated history',
-      () async {
-        dav.seed(
-          WebDavSyncDocument(
-            backup(
-              history: [
-                {'id': 'show', 'kind': 'video', 'time': 1},
-              ],
-              watched: {
-                'show': {'ep1': 1},
-              },
-            ),
-          ).encode(),
-        );
-        await local.sync(exchange);
-        expect(await LibraryStore.instance.watchedEpisodeIds('show'), {'ep1'});
-
-        await LibraryStore.instance.forgetWatchedEpisodes('show');
-        await local.sync(exchange);
-
-        final remote = WebDavSyncDocument.decode(dav.public.bytes!);
-        expect(remote.backup.watched, isEmpty);
-        expect(remote.backup.history.single['id'], 'show');
-        expect(await LibraryStore.instance.historyEntry('show'), isNotNull);
-      },
-    );
-
-    test(
       'a vanished established cloud file is not recreated from stale state',
       () async {
         dav.seed(
@@ -1298,7 +1261,7 @@ void main() {
         final applied = await ShelfStore.instance.applySyncedRecords(
           incoming: incoming.shelf,
           acceptsCurrent: (shelf) => SyncSnapshot.fromBackup(
-            LibraryBackup.capture(shelf: shelf, history: [], watched: {}),
+            LibraryBackup.capture(shelf: shelf, history: []),
           ).sameDomain(baseline, 's|'),
         );
 
@@ -1444,12 +1407,11 @@ class _LocalWebDav {
   int _nextWall = 10000;
 
   Future<SyncSnapshot> current() async {
-    final library = await LibraryStore.instance.backupSnapshot();
+    final history = await LibraryStore.instance.backupSnapshot();
     return SyncSnapshot.fromBackup(
       LibraryBackup.capture(
         shelf: ShelfStore.instance.records(),
-        history: library.history,
-        watched: library.watched,
+        history: history,
       ),
     );
   }
@@ -1498,20 +1460,15 @@ class _LocalWebDav {
     final shelfApplied = await ShelfStore.instance.applySyncedRecords(
       incoming: backup.shelf,
       acceptsCurrent: (shelf) => SyncSnapshot.fromBackup(
-        LibraryBackup.capture(shelf: shelf, history: [], watched: {}),
+        LibraryBackup.capture(shelf: shelf, history: []),
       ).sameDomain(baseline, 's|'),
     );
     if (shelfApplied) baseline.replaceDomain(desired, 's|');
     final libraryApplied = await LibraryStore.instance.applySyncedRecords(
       history: backup.history,
-      watched: backup.watched,
-      acceptsCurrent: (history, watched) {
-        final current = SyncSnapshot.fromBackup(
-          LibraryBackup.capture(shelf: [], history: history, watched: watched),
-        );
-        return current.sameDomain(baseline, 'h|') &&
-            current.sameDomain(baseline, 'w|');
-      },
+      acceptsCurrent: (history) => SyncSnapshot.fromBackup(
+        LibraryBackup.capture(shelf: [], history: history),
+      ).sameDomain(baseline, 'h|'),
     );
     if (libraryApplied) {
       baseline.replaceDomain(desired, 'h|');

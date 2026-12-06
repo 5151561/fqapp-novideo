@@ -39,7 +39,7 @@ void main() {
 
   for (final style in AppThemeStyle.values) {
     testWidgets(
-      'hidden drama keeps the library and profile destinations in $style',
+      'dock reports the shell index of each destination in $style',
       (tester) async {
         var selected = -1;
         await tester.pumpWidget(
@@ -47,7 +47,7 @@ void main() {
             theme: AppTheme.createTheme(Brightness.light, style: style),
             home: Scaffold(
               bottomNavigationBar: ShellDock(
-                selectedIndex: 2,
+                selectedIndex: 1,
                 onSelected: (index) => selected = index,
                 staticMaterial: false,
               ),
@@ -55,11 +55,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('短剧'), findsNothing);
         await tester.tap(find.text('书架'));
-        expect(selected, 2);
+        expect(selected, 1);
         await tester.tap(find.text('我的'));
-        expect(selected, 3);
+        expect(selected, 2);
       },
     );
   }
@@ -149,7 +148,7 @@ void main() {
       find.descendant(of: find.byType(GlassDock), matching: find.text('书架')),
     );
     await tester.pumpAndSettle();
-    expect(selected, 2);
+    expect(selected, 1);
 
     // staticMaterial 单独成立时（视频流 / OLED）同样没有 underlay，
     // 与 animating 无关——既有契约不被本次改动破坏。

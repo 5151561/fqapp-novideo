@@ -23,7 +23,6 @@ import 'package:material_ui/material_ui.dart';
 import '../models/media_item.dart';
 import '../models/reading_stats.dart';
 import '../services/book_open_preferences.dart';
-import '../services/supported_media.dart';
 import '../services/library_store.dart';
 import '../services/media_history_store.dart';
 import '../services/shelf_store.dart';
@@ -65,11 +64,7 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
   bool _storeDirty = true;
   int _rhythmSelected = _rhythmDays - 1;
 
-  List<ReadingRankItem> get _visibleRank => _stats.rank
-      .where(
-        (item) => SupportedMedia.allowsKind(item.entry['kind']?.toString()),
-      )
-      .toList();
+  List<ReadingRankItem> get _visibleRank => _stats.rank;
 
   @override
   void initState() {
@@ -142,8 +137,6 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
         ep: '',
         kind: '${entry['kind'] ?? 'book'}',
         source: historySource(entry),
-        seriesId: entry['seriesId']?.toString(),
-        episodeId: entry['episodeId']?.toString(),
       ),
       entry: BookOpenEntry.shelf,
     );

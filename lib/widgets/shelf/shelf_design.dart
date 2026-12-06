@@ -156,10 +156,7 @@ const _kindLabels = {'book': '小说', 'manga': '漫画'};
 /// 是「数据真实存在」的类型标识色，不属于主题色，明暗两套同值。
 const _kindColors = {
   'book': Color(0xFF4A90D9),
-  'video': Color(0xFFE8532D),
-  'manju': Color(0xFFAA5A92),
   'manga': Color(0xFF34A853),
-  'audio': Color(0xFF9C6ADE),
 };
 
 String bookshelfKindLabel(String kind) => _kindLabels[kind] ?? kind;

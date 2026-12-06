@@ -439,7 +439,6 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
   }
 
   void _tap(_ShelfEntry entry) {
-    if (!SupportedMedia.allowsKind(entry.item.kind)) return;
     if (_editing) {
       _toggleSelected(entry);
     } else {

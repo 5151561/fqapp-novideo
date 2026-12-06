@@ -12,7 +12,6 @@ import '../services/app_style_tokens.dart';
 import '../services/app_theme_style.dart';
 import '../services/book_open_preferences.dart';
 import '../services/chapter_cache_store.dart';
-import '../services/supported_media.dart';
 import '../services/frame_stats.dart';
 import '../services/shell_visibility.dart';
 import '../services/home_continue_preferences.dart';
@@ -358,32 +357,18 @@ class _HomePageState extends ConsumerState<HomePage> {
     return owner == state.tabIndex ? cells : const [];
   }
 
-  /// 顶栏分类：固定用本地七分类（推荐/小说/短剧/漫剧/漫画/听书/短篇）。
-  ///
-  /// 2026-10-24 用户决定回退服务端 11 项方案——服务端表没有「短剧/漫剧」，
-  /// 跨媒介入口只能本地给；点击身份由 `homeProvider` 的 `usesLocalTabs`
-  /// 本地表驱动，与这里的下标一一对应。
-  List<HomeCategory> _categoriesOf(HomeState state) => homeCategories;
-
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(homeProvider);
     _tabStates[state.tabIndex] = state;
     _scheduleExternalSync();
     final palette = HomePalette.of(context);
-    final allCategories = _categoriesOf(state);
-    final visibleTabs = [
-      for (var i = 0; i < allCategories.length; i++)
-        if (SupportedMedia.allowsLabel(allCategories[i].label)) i,
-    ];
-    final categories = [for (final index in visibleTabs) allCategories[index]];
-    final selected = visibleTabs
-        .indexOf(state.tabIndex)
-        .clamp(0, visibleTabs.length - 1);
+    // 顶栏分类固定用本地表（推荐/小说/漫画/短篇），下标与 `homeProvider` 的
+    // 本地表（`usesLocalTabs`）一一对应。
+    const categories = homeCategories;
+    final selected = state.tabIndex.clamp(0, categories.length - 1);
     void selectVisible(int index) {
-      if (index >= 0 && index < visibleTabs.length) {
-        _selectTab(visibleTabs[index]);
-      }
+      if (index >= 0 && index < categories.length) _selectTab(index);
     }
 
     final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
@@ -453,11 +438,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                               _tabProgress.value = value;
                             }
                           },
-                          pageBuilder: (context, target) => _buildTabPage(
-                            visibleTabs[target],
-                            gridWidth,
-                            textScale,
-                          ),
+                          pageBuilder: (context, target) =>
+                              _buildTabPage(target, gridWidth, textScale),
                         ),
                       );
                     },
@@ -710,9 +692,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final entries = <MediaItem>[];
     final seen = <String>{};
     var rendered = false;
-    for (final original in cells) {
-      final cell = _visibleCell(original);
-      if (cell == null) continue;
+    for (final cell in cells) {
       // 只有真拿到 widget 才算处理过。handles() 为真但 build() 返回 null 时
       // 要落到 card 分支，否则这个块会被静默跳过。
       final custom = HomeCellRenderers.handles(cell.showType)
@@ -943,34 +923,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     ];
   }
 
-  HomeCell? _visibleCell(HomeCell cell) {
-    if (!SupportedMedia.allowsLabel(cell.name)) return null;
-    final items = cell.items
-        .where((item) => SupportedMedia.allowsKind(item.kind))
-        .toList();
-    final children = [for (final child in cell.children) ?_visibleCell(child)];
-    if (cell.showType != kHomeCellRank &&
-        !cell.isEmpty &&
-        items.isEmpty &&
-        children.every((child) => child.isEmpty)) {
-      return null;
-    }
-    return HomeCell(
-      id: cell.id,
-      name: cell.name,
-      showType: cell.showType,
-      style: cell.style,
-      extra: cell.extra,
-      items: items,
-      children: children,
-      url: cell.url,
-    );
-  }
-
-  void _openItem(MediaItem item) {
-    if (!SupportedMedia.allowsKind(item.kind)) return;
-    openBookDetail(context, item);
-  }
+  void _openItem(MediaItem item) => openBookDetail(context, item);
 
   Future<void> _resumeItem(MediaItem item) async {
     if (await openRecentBook(

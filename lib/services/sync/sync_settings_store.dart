@@ -5,20 +5,17 @@ class WebDavSyncPreview {
     required this.revision,
     required this.cloudShelf,
     required this.cloudHistory,
-    required this.cloudEpisodes,
     required this.localShelf,
     required this.localHistory,
-    required this.localEpisodes,
     required this.mergedShelf,
     required this.mergedHistory,
-    required this.mergedEpisodes,
     required this.localRemovals,
   });
 
   final String revision;
-  final int cloudShelf, cloudHistory, cloudEpisodes;
-  final int localShelf, localHistory, localEpisodes;
-  final int mergedShelf, mergedHistory, mergedEpisodes;
+  final int cloudShelf, cloudHistory;
+  final int localShelf, localHistory;
+  final int mergedShelf, mergedHistory;
   final int localRemovals;
 }
 

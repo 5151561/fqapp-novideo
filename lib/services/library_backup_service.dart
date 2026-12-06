@@ -66,8 +66,7 @@ class LibraryBackupService {
     ) => Isolate.run(() {
       final backup = LibraryBackup.capture(
         shelf: shelf,
-        history: snapshot.history,
-        watched: snapshot.watched,
+        history: snapshot,
         aiData: data,
         groups: groups,
       );
@@ -129,7 +128,7 @@ class LibraryBackupService {
         : Isolate.run(() => LibraryBackup.decode(bytes));
   }
 
-  Future<({int shelf, int history, int episodes, int groups, int assignments})>
+  Future<({int shelf, int history, int groups, int assignments})>
   restore(LibraryBackup backup) async {
     if (!LibraryStore.instance.isInitialized || !ShelfStore.instance.isReady) {
       throw StateError('本机数据尚未初始化');
@@ -155,17 +154,13 @@ class LibraryBackupService {
         ? (groups: 0, assignments: 0)
         : await groupStore.mergeBackup(backup.groups);
     final shelf = await ShelfStore.instance.mergeBackup(backup.shelf);
-    final library = await LibraryStore.instance.mergeBackup(
-      history: backup.history,
-      watched: backup.watched,
-    );
+    final history = await LibraryStore.instance.mergeBackup(backup.history);
     lastAiRestore = aiPlan == null
         ? null
         : await AiBackupService.instance.commit(aiPlan);
     return (
       shelf: shelf,
-      history: library.history,
-      episodes: library.episodes,
+      history: history,
       groups: merge.groups,
       assignments: merge.assignments,
     );

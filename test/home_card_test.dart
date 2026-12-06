@@ -136,21 +136,6 @@ void main() {
       },
     );
 
-    testWidgets('shows the episode count on a video cover', (tester) async {
-      await pump(
-        tester,
-        SizedBox(
-          width: 160,
-          child: HomeMediaCard(
-            item: book(kind: 'video', ep: '第12集'),
-            onTap: () {},
-          ),
-        ),
-      );
-
-      expect(find.text('第12集'), findsOneWidget);
-    });
-
     testWidgets('drops the score when the payload has none', (tester) async {
       await pump(
         tester,

@@ -11,8 +11,7 @@ import 'wenku/wenku_ui.dart';
 /// 主壳层底部导航：上游 Wenku8 `HomeShell` 的 `GlassDock` + `DockUnderlay`，
 /// 入口换成 fqapp 的首页 / 书架 / 我的。
 ///
-/// 壳层下标仍按 0 首页 / 2 书架 / 3 我的 编号（1 是已移除的短剧槽位），
-/// 这里把它映射到 dock 的连续下标。
+/// 壳层下标：0 首页 / 1 书架 / 2 我的，与 dock 的下标一致。
 class ShellDock extends StatelessWidget {
   const ShellDock({
     super.key,
@@ -29,10 +28,6 @@ class ShellDock extends StatelessWidget {
   final bool staticMaterial;
 
   final bool animating;
-
-  int get _displayIndex => selectedIndex > 0 ? selectedIndex - 1 : 0;
-
-  void _selectDisplayIndex(int index) => onSelected(index > 0 ? index + 1 : 0);
 
   static const _items = [
     GlassDockItem(CupertinoIcons.house, '首页'),
@@ -66,8 +61,8 @@ class ShellDock extends StatelessWidget {
   Widget _buildShell(BuildContext context) {
     if (AppStyleTokens.of(context).isClassic) {
       return ClassicShellDock(
-        selectedIndex: _displayIndex,
-        onSelected: _selectDisplayIndex,
+        selectedIndex: selectedIndex,
+        onSelected: onSelected,
       );
     }
     return WenkuScope(
@@ -154,10 +149,10 @@ class ShellDock extends StatelessWidget {
               ),
               child: GlassDock(
                 key: const ValueKey('liquid-dock'),
-                selectedIndex: _displayIndex,
+                selectedIndex: selectedIndex,
                 reduceMotion: eink,
-                onSelected: _selectDisplayIndex,
-                onReselected: _selectDisplayIndex,
+                onSelected: onSelected,
+                onReselected: onSelected,
                 items: _items,
               ),
             ),

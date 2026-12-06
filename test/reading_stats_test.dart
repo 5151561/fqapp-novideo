@@ -86,22 +86,6 @@ void main() {
     expect(stats.rank.map((item) => item.title), ['第一次', '另一本']);
   });
 
-  test('read time without history keeps its content id and kind', () {
-    final stats = ReadingStats.from(
-      history: const [],
-      readTime: {
-        'audio:42': {'2026-3-4': 120},
-        'orphan': {'2026-3-4': 60},
-      },
-      readTimeKinds: {'orphan': 'video'},
-    );
-    final audio = stats.rank.first.entry;
-    expect(audio['contentId'], '42');
-    expect(audio['kind'], 'audio');
-    expect(audio['title'], '听书 42');
-    expect(stats.rank.last.entry['kind'], 'video');
-  });
-
   test('durations read as days, hours and minutes', () {
     expect(formatReadingDuration(0), '0分钟');
     expect(formatReadingDuration(59.6), '1小时');

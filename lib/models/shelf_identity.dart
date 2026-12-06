@@ -1,10 +1,9 @@
 // 书架条目的稳定身份键。
 //
 // 身份格式来自本仓库既有的 `ShelfStore.keyFor`（`shelf_v1:<kind>:<id>`），
-// 并按书架移植设计扩展到能同时容纳多个数据源（番茄 / 书旗 / 本地导入 /
-// 短剧 / 漫剧）：
+// 并按书架移植设计扩展到能同时容纳多个数据源（番茄 / 书旗 / 本地导入）：
 //
-//   contentKey = [source/]kind:<seriesId ?? id>
+//   contentKey = [source/]kind:<id>
 //   storageKey = 'shelf_v1:' + contentKey
 //
 // 书旗与番茄的 bookId 同为纯数字，去掉来源就会把两本书串成一本，因此来源
@@ -22,7 +21,7 @@ import 'media_item.dart';
 /// Parses and formats the durable identity of one shelf entry.
 abstract final class ShelfIdentity {
   /// Kinds the shelf stores. Mirrors the `MediaItem.kind` values the app emits.
-  static const Set<String> kinds = {'book', 'audio', 'manga', 'video', 'manju'};
+  static const Set<String> kinds = {'book', 'manga'};
 
   /// A data-source id: lowercase, 1–32 characters, `[a-z0-9_-]`, starting with
   /// a letter. `fanqie` and `shuqi` are the current values.
@@ -52,7 +51,7 @@ abstract final class ShelfIdentity {
   static String normalizeSource(String source) =>
       isValidSource(source) ? source : fanqie;
 
-  /// `[source/]kind:<seriesId ?? id>`; the fanqie prefix is omitted.
+  /// `[source/]kind:<id>`; the fanqie prefix is omitted.
   static String contentKeyFor(
     String kind,
     String contentId, {
@@ -65,7 +64,7 @@ abstract final class ShelfIdentity {
   }
 
   static String contentKeyOf(MediaItem item) =>
-      contentKeyFor(item.kind, item.seriesId ?? item.id, source: item.source);
+      contentKeyFor(item.kind, item.id, source: item.source);
 
   /// `shelf_v1:` + [contentKeyFor].
   static String storageKeyFor(

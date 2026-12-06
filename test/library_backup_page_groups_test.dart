@@ -197,7 +197,6 @@ Uint8List _groupedBackupBytes() {
     history: [
       {'id': '1', 'kind': 'book'},
     ],
-    watched: {},
     groups: {
       'version': 1,
       'groups': {

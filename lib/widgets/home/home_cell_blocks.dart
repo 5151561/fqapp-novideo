@@ -2,9 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/home_cell.dart';
 import '../../models/media_item.dart';
-import '../../models/rank.dart';
 import '../../services/app_style_tokens.dart';
-import '../../services/supported_media.dart';
+import '../../models/supported_media.dart';
 import 'classic_home_rank_rail.dart';
 import 'home_archive.dart';
 import 'home_design.dart';
@@ -162,13 +161,11 @@ class _HomeRankCellState extends State<HomeRankCell> {
     final allNames = homeRankNames(cell);
     final visibleBoards = [
       for (final (index, name) in allNames.indexed)
-        if (!RankTab.isUnsupportedName(name)) index,
+        if (SupportedMedia.allowsBoardName(name)) index,
     ];
     final names = [for (final index in visibleBoards) allNames[index]];
     final selected = visibleBoards.indexOf(_index);
-    final books = ((selected < 0 ? null : _loaded) ?? cell.flatten())
-        .where((item) => SupportedMedia.allowsKind(item.kind))
-        .toList();
+    final books = (selected < 0 ? null : _loaded) ?? cell.flatten();
     if (books.isEmpty && names.length <= 1) return const SizedBox.shrink();
     final loading = _loading && selected >= 0;
     void selectVisible(int index) => _select(visibleBoards[index]);

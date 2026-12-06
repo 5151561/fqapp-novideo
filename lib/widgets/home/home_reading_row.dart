@@ -62,8 +62,6 @@ class ReadingNow {
         ep: entry['ep']?.toString() ?? '',
         kind: entry['kind']?.toString() ?? 'book',
         source: historySource(entry),
-        seriesId: entry['seriesId']?.toString(),
-        episodeId: entry['episodeId']?.toString(),
       ),
       verb: '继续阅读',
       detail: detail,

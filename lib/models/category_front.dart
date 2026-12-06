@@ -7,6 +7,8 @@
 /// one fetch renders one channel; switching channels refetches.
 library;
 
+import 'supported_media.dart';
+
 /// One left-rail dimension, e.g. 全部 / 主题 / 角色 / 情节.
 class CategoryDim {
   const CategoryDim({required this.name, required this.value});
@@ -100,13 +102,14 @@ class CategoryFront {
     final rule = data['rule'];
     if (rule is! Map) return empty;
 
-    // 顶部频道：rule.tab[]（按 value 数值排序 → 男生/女生/有声书/出版）。
+    // 顶部频道：rule.tab[]（按 value 数值排序 → 男生/女生/出版）。上游还会给
+    // 有声书、短剧这类已移除媒介的频道，按名字在这里丢掉。
     final tabs = <CategoryTab>[];
     final rawTabs = rule['tab'];
     if (rawTabs is List) {
       for (final raw in rawTabs) {
         final tab = CategoryTab.fromRaw(raw);
-        if (tab != null) tabs.add(tab);
+        if (tab != null && SupportedMedia.allowsBoardName(tab.name)) tabs.add(tab);
       }
       tabs.sort(
         (a, b) => (int.tryParse(a.value) ?? 99) - (int.tryParse(b.value) ?? 99),

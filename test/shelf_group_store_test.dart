@@ -109,29 +109,6 @@ void main() {
   });
 
   group('assignments', () {
-    test('a batch writes once, dedupes series ids and can unfile', () async {
-      final id = await store.addGroup('剧集');
-      var notifications = 0;
-      void listener() => notifications++;
-      store.listenable.addListener(listener);
-      addTearDown(() => store.listenable.removeListener(listener));
-
-      await store.assignMany([
-        _item('episode-1', kind: 'video', seriesId: '9'),
-        _item('episode-2', kind: 'video', seriesId: '9'),
-      ], id);
-      expect(notifications, 1);
-      expect(store.groupOfKey('video:9'), id);
-      expect(
-        (store.exportOrganization()['assignments'] as Map<String, dynamic>),
-        hasLength(1),
-      );
-
-      await store.unassignMany([
-        _item('episode-1', kind: 'video', seriesId: '9'),
-      ]);
-      expect(store.groupOfKey('video:9'), ShelfGroupStore.unfiled);
-    });
 
     test('the same numeric id from two sources cannot collide', () async {
       final id = await store.addGroup('G');
@@ -508,7 +485,6 @@ void main() {
 MediaItem _item(
   String id, {
   String kind = 'book',
-  String? seriesId,
   String source = 'fanqie',
   String author = '作者',
 }) => MediaItem(
@@ -519,6 +495,5 @@ MediaItem _item(
   badge: '',
   ep: '',
   kind: kind,
-  seriesId: seriesId,
   source: source,
 );

@@ -12,7 +12,6 @@ import '../models/media_item.dart';
 import '../models/media_id.dart';
 import '../models/search_discovery.dart';
 import '../services/api_client.dart';
-import '../services/supported_media.dart';
 import '../services/app_theme_style.dart';
 import '../services/backend_transport.dart';
 import '../services/search_filters.dart';
@@ -172,8 +171,7 @@ class SearchPage extends StatefulWidget {
   final Future<MediaItem?> Function(String id)? idSearchLoader;
   final SearchHistoryRepository? historyStore;
 
-  /// 打开时选中的分类页签。分区入口把语境带进来：短剧分区从漫剧频道进
-  /// 搜索落「漫剧」，其余频道落「短剧」；缺省仍是「综合」。
+  /// 打开时选中的分类页签。分区入口把语境带进来；缺省是「综合」。
   final SearchCategory initialCategory;
 
   /// Optional discovery sources. Leaving them null fetches from the backend
@@ -317,7 +315,7 @@ class _SearchPageState extends State<SearchPage> {
   @override
   void initState() {
     super.initState();
-    // 首帧就停在该页签：分区入口（短剧/漫剧）进来的搜索不该先闪「综合」。
+    // 首帧就停在该页签：分区入口进来的搜索不该先闪「综合」。
     _tabIndex = _categories
         .indexOf(widget.initialCategory)
         .clamp(0, _categories.length - 1);
@@ -439,7 +437,6 @@ class _SearchPageState extends State<SearchPage> {
 
   /// 当前结果视口的完整过滤:评分 + 只对番茄关键词结果生效的二次筛选。
   bool _matchesFilters(MediaItem item) =>
-      SupportedMedia.allowsKind(item.kind) &&
       _matchesScore(item) &&
       (!_filtersEnabled || _filters.matches(item));
 
@@ -996,7 +993,7 @@ class _SearchPageState extends State<SearchPage> {
                 tab.title == category.title,
           )
           .toList();
-      final page = separateManjuSearchTabs(sources).firstWhere(
+      final page = sources.firstWhere(
         (tab) =>
             tab.title == category.title ||
             (category == SearchCategory.book &&

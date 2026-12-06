@@ -44,44 +44,6 @@ void main() {
     }
   });
 
-  testWidgets('分组作用于书架 / 浏览历史两个 tab，已移除的短剧不再出现', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(400, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    late String group;
-    await tester.runAsync(() async {
-      await ShelfStore.instance.add(_item('shelf-book', title: '书架的书'));
-      await ShelfStore.instance.add(
-        _item('video-book', title: '收藏的短剧', kind: 'video'),
-      );
-      await LibraryStore.instance.addHistory({
-        'id': 'history-book',
-        'kind': 'book',
-        'title': '历史的书',
-        'time': DateTime.now().millisecondsSinceEpoch,
-      });
-      group = await ShelfGroupStore.instance.addGroup('想读');
-      await ShelfGroupStore.instance.assignKeys([
-        'book:shelf-book',
-        'book:history-book',
-        'video:video-book',
-      ], group);
-    });
-    await tester.pumpWidget(_app());
-    await tester.pumpAndSettle();
-
-    await _chooseCategory(tester, '想读');
-    // 旧版本留在书架里的短剧已不再展示，分组下只剩书。
-    expect(_rowKeys(tester), ['shelf-book-book:shelf-book']);
-
-    await tester.tap(find.text('浏览历史'));
-    await tester.pumpAndSettle();
-    await _chooseCategory(tester, '想读');
-    expect(_rowKeys(tester), ['shelf-book-book:history-book']);
-
-    expect(find.text('收藏'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('按作者自动分类', (tester) async {
     await tester.binding.setSurfaceSize(const Size(400, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -224,13 +186,6 @@ List<String> _rowKeys(WidgetTester tester) {
     });
   }
   return keys.toList();
-}
-
-Future<void> _chooseCategory(WidgetTester tester, String name) async {
-  await tester.tap(find.byKey(const Key('shelf-category')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(name));
-  await tester.pumpAndSettle();
 }
 
 Widget _app() => const MaterialApp(home: LibraryPage());

@@ -44,11 +44,6 @@ void main() {
         ShelfStore.keyOf(_item('123', source: 'shuqi')),
         'shelf_v1:shuqi/book:123',
       );
-      // The series id wins for episode items.
-      expect(
-        ShelfStore.keyOf(_item('episode-1', kind: 'video', seriesId: '9')),
-        'shelf_v1:video:9',
-      );
     });
   });
 
@@ -181,7 +176,6 @@ MediaItem _item(
   String id, {
   String title = 'T',
   String kind = 'book',
-  String? seriesId,
   String source = 'fanqie',
   String intro = '',
   List<String> categories = const [],
@@ -195,7 +189,6 @@ MediaItem _item(
   badge: '',
   ep: '',
   kind: kind,
-  seriesId: seriesId,
   source: source,
   intro: intro,
   categories: categories,

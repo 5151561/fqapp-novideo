@@ -660,36 +660,6 @@ void main() {
     expect(find.text('第2章 · 共9章'), findsOneWidget);
   });
 
-  testWidgets('视频条目显示来源徽标与集数说明', (tester) async {
-    await _setSurface(tester, const Size(400, 800));
-    await tester.pumpWidget(
-      _app(
-        ArchiveFileCarousel(
-          entries: [
-            ArchiveShelfEntry(
-              item: MediaItem(
-                id: 'v1',
-                title: '短剧一',
-                cover: '',
-                author: '作者a',
-                badge: '',
-                ep: '20',
-                kind: 'video',
-              ),
-              sourceLabel: '短剧',
-            ),
-          ],
-          directReading: false,
-          onOpen: (_) {},
-          repeatFill: false,
-        ),
-        disableAnimations: true,
-      ),
-    );
-    expect(find.text('短剧'), findsOneWidget);
-    expect(find.text('作者a · 全20集'), findsOneWidget);
-  });
-
   testWidgets('宽屏 880dp 显示信息栏与整书进度', (tester) async {
     await _setSurface(tester, const Size(1000, 800));
     await tester.pumpWidget(

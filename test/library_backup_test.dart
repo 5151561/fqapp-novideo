@@ -49,13 +49,6 @@ void main() {
         'cover': '/private/cover.jpg',
         'unexpectedSecret': 'never-export',
       });
-      await scopedHistoryStore(library, 'audio').addHistory({
-        'id': '123',
-        'chapterId': 'audio-1',
-        'position': 38.5,
-        'toneId': 'voice-1',
-        'rate': 1.5,
-      });
       await scopedHistoryStore(library, 'manga').addHistory({
         'id': '123',
         'chapterId': 'comic-1',
@@ -69,7 +62,7 @@ void main() {
       final restored = LibraryBackup.decode(bytes);
       expect(restored.excludedLocalRecords, 2);
       expect(restored.shelf, isEmpty);
-      expect(restored.history, hasLength(3));
+      expect(restored.history, hasLength(2));
       expect(utf8.decode(bytes), isNot(contains('never-export')));
       expect(utf8.decode(bytes), isNot(contains('/private/')));
       final novel = restored.history.singleWhere((e) => e['kind'] == 'book');
@@ -84,13 +77,6 @@ void main() {
       expect(
         (await scopedHistoryStore(
           library,
-          'audio',
-        ).historyEntry('123'))?['position'],
-        38.5,
-      );
-      expect(
-        (await scopedHistoryStore(
-          library,
           'manga',
         ).historyEntry('123'))?['position'],
         4.25,
@@ -99,12 +85,11 @@ void main() {
   );
 
   test(
-    'merge keeps current records, unions legacy watched data, and can retry',
+    'merge keeps current records and can retry',
     () async {
       await library.addHistory({'id': 'same', 'kind': 'book', 'episode': 9});
       await shelf.add(_item('same', title: '本机标题'));
       final localAddedAt = shelf.records().single.addedAt;
-      await Hive.box('watched_episodes').put('series-1', ['ep-1']);
       final backup = LibraryBackup.capture(
         shelf: [
           ShelfRecord(
@@ -117,28 +102,22 @@ void main() {
           {'id': 'same', 'kind': 'book', 'episode': 1},
           for (var i = 0; i < 110; i++) {'id': 'new-$i', 'kind': 'book'},
         ],
-        watched: {
-          'series-1': {'ep-1': 100, 'ep-2': 200},
-        },
       );
       final service = LibraryBackupService();
       expect(await service.restore(backup), (
         shelf: 1,
         history: 110,
-        episodes: 1,
         groups: 0,
         assignments: 0,
       ));
       expect(library.historySnapshot(), hasLength(111));
       expect((await library.historyEntry('same'))?['episode'], 9);
-      expect(await library.watchedEpisodeIds('series-1'), {'ep-1', 'ep-2'});
       final current = shelf.records().singleWhere((e) => e.item.id == 'same');
       expect(current.item.title, '本机标题');
       expect(current.addedAt, localAddedAt);
       expect(await service.restore(backup), (
         shelf: 0,
         history: 0,
-        episodes: 0,
         groups: 0,
         assignments: 0,
       ));
@@ -192,7 +171,6 @@ void main() {
             'time': 200,
           },
         ],
-        watched: {},
       );
       final encoded = backup.encode();
       final portable = jsonDecode(utf8.decode(encoded)) as Map<String, dynamic>;
@@ -264,7 +242,6 @@ void main() {
                   history: [
                     {'id': 'valid', 'kind': 'book'},
                   ],
-                  watched: {},
                 ).encodeAsText(),
               )
               as Map<String, dynamic>;

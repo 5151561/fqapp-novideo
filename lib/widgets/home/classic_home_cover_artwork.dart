@@ -11,10 +11,7 @@ class ClassicHomeCoverArtwork extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final colors = switch (kind) {
-      'video' => [const Color(0xFF734740), const Color(0xFF242428)],
-      'manju' => [const Color(0xFF8B557E), const Color(0xFF35283D)],
       'manga' => [const Color(0xFF6F6887), const Color(0xFF343349)],
-      'audio' => [const Color(0xFF426C78), const Color(0xFF233B42)],
       _ => [const Color(0xFF6A7964), const Color(0xFF293C35)],
     };
     canvas.drawRect(

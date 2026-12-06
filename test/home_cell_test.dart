@@ -112,30 +112,6 @@ void main() {
       expect(parseHomeCells(payload), isEmpty);
     });
 
-    test('reads the second-stage video flow one cell_view deeper', () {
-      final payload = {
-        'data': {
-          'cell_view': {
-            'cell_data': [
-              {
-                'show_type': 155,
-                'cell_name': '短剧',
-                'cell_data': [
-                  {
-                    'show_type': 339,
-                    'cell_data': [book('v1', '剧一')],
-                  },
-                ],
-              },
-            ],
-          },
-        },
-      };
-      final cells = parseHomeCells(payload);
-      expect(cells.single.name, '短剧');
-      expect(cells.single.flatten().map((i) => i.id), ['v1']);
-    });
-
     test('accepts a single tab object, which is what the client passes', () {
       // api_client 挑出 tab_type 匹配的那一项后，把「单个 tab 对象」交给解析
       // 器——没有外层 data / tab_item。真机上首页曾经因此拿到 0 个区块，

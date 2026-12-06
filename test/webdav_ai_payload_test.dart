@@ -22,7 +22,6 @@ void main() {
             history: [
               {'id': 'remote', 'kind': 'book', 'time': 1},
             ],
-            watched: const {},
             aiData: opaque,
           ),
         ).encode(),

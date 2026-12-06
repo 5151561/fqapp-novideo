@@ -123,37 +123,6 @@ void main() {
     },
   );
 
-  test('overlapping allocation days keep their seconds', () async {
-    final store = LibraryStore.instance;
-    store.readTimeRetentionDays = 30;
-    await store.addHistory({'id': 'shared', 'kind': 'audio', 'position': 1});
-    await store.accumulateReadTime(
-      'shared',
-      'audio',
-      5,
-      at: DateTime(2026, 1, 2),
-    );
-    await store.init();
-    await store.accumulateReadTime(
-      'audio:shared',
-      'audio',
-      10,
-      at: DateTime(2026, 1, 2),
-    );
-    await store.accumulateReadTime(
-      'audio:shared',
-      'audio',
-      10,
-      at: DateTime(2026, 1, 3),
-    );
-
-    final days = store.readTimeSnapshot()['audio:shared'];
-    expect(days, isNotNull);
-    // The allocation's 5s on the same day must merge with the 10s, not vanish.
-    expect(days!['2026-1-2'], 15.0);
-    expect(days['2026-1-3'], 10.0);
-  });
-
   test('the snapshot window is capped for a migrated identity', () async {
     final store = LibraryStore.instance;
     store.readTimeRetentionDays = 3;

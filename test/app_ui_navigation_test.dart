@@ -32,7 +32,7 @@ import 'support/fakes.dart';
 /// 移动端壳层的页面容器是 Stack + Offstage：当前 tab 是唯一 offstage=false
 /// 的页（替代原 LazyIndexedStack.index / PageController.page）。
 int rootTab(WidgetTester tester, {bool skipOffstage = true}) {
-  for (var i = 0; i < 4; i++) {
+  for (var i = 0; i < 3; i++) {
     final finder = find.byKey(
       ValueKey('root-tab-offstage-$i'),
       skipOffstage: skipOffstage,
@@ -101,14 +101,14 @@ void main() {
     expect(rail, findsOneWidget);
     await tester.tap(find.descendant(of: rail, matching: find.text('书架')));
     await tester.pumpAndSettle();
-    expect(rootTab(tester), 2);
+    expect(rootTab(tester), 1);
     expect(tester.takeException(), isNull);
 
     tester.view.physicalSize = const Size(500, 768);
     await tester.pumpAndSettle();
     expect(rail, findsNothing);
     expect(find.byType(ShellDock), findsOneWidget);
-    expect(rootTab(tester), 2);
+    expect(rootTab(tester), 1);
     expect(identical(tester.state(find.byType(RootShell)), shell), isTrue);
     expect(tester.takeException(), isNull);
   });
@@ -164,7 +164,7 @@ void main() {
     expect(find.byType(MinePage), findsOneWidget);
     final mineState = tester.state(find.byType(MinePage));
     final currentTab = rootTab(tester);
-    expect(currentTab, 3);
+    expect(currentTab, 2);
 
     final chapterLoads = <String>[];
     Future<String> loadChapter(Chapter chapter) async {

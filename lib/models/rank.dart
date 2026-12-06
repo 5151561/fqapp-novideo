@@ -10,6 +10,7 @@
 library;
 
 import 'media_item.dart';
+import 'supported_media.dart';
 
 /// One rank in the catalogue, e.g. 巅峰榜.
 class RankTab {
@@ -26,14 +27,6 @@ class RankTab {
   final List<RankCategory> subCategories;
 
   bool get isEmpty => name.isEmpty;
-
-  /// Drama and audio boards (短剧榜 / 漫剧榜 / 听书榜) arrive in the same
-  /// catalogue, but the catalogue carries no kind field, so this follows the
-  /// upstream rank naming. The app no longer shows those media kinds.
-  bool get isUnsupported => isUnsupportedName(name);
-
-  static bool isUnsupportedName(String name) =>
-      const ['短剧', '漫剧', '听书', '有声'].any(name.contains);
 }
 
 /// A rank sub-category, e.g. 全部 / 穿越 / 系统.
@@ -59,8 +52,6 @@ class RankEntry {
     this.creationStatus = -1,
     this.wordNumber = 0,
     this.readCount = '',
-    this.kind = 'book',
-    this.seriesId = '',
     this.tags = const [],
   });
 
@@ -75,13 +66,6 @@ class RankEntry {
   final int creationStatus;
   final int wordNumber;
   final String readCount;
-
-  /// 'book' | 'video' | 'manju' — mirrors MediaItem.kind. Drama-board
-  /// entries open the series detail instead of the book detail.
-  final String kind;
-
-  /// Series id for drama entries; the id DetailPage resolves content with.
-  final String seriesId;
 
   /// 行副标题（`secondary_info_list` 的 content），与 [MediaItem.rankTags]
   /// 同源——榜单响应的行里同样带「多人二刷 / 9320万热度」。
@@ -110,8 +94,7 @@ class RankEntry {
     author: author,
     badge: category,
     ep: '',
-    kind: kind,
-    seriesId: seriesId.isEmpty ? null : seriesId,
+    kind: 'book',
     readCount: readCount,
     creationStatus: creationStatus,
     rankTags: tags,
@@ -128,8 +111,6 @@ class RankEntry {
     'creationStatus': creationStatus,
     'wordNumber': wordNumber,
     'readCount': readCount,
-    'kind': kind,
-    'seriesId': seriesId,
     if (tags.isNotEmpty) 'tags': tags,
   };
 
@@ -146,8 +127,6 @@ class RankEntry {
         : -1,
     wordNumber: map['wordNumber'] is int ? map['wordNumber'] as int : 0,
     readCount: map['readCount'] is String ? map['readCount'] as String : '',
-    kind: map['kind'] is String ? map['kind'] as String : 'book',
-    seriesId: map['seriesId'] is String ? map['seriesId'] as String : '',
     tags: map['tags'] is List
         ? List.unmodifiable((map['tags'] as List).map((e) => '$e'))
         : const [],
@@ -250,7 +229,11 @@ class RankCatalog {
             );
           }
         }
-        tabs.add(RankTab(name: name, algo: algo, subCategories: subs));
+        // Drama and audio boards (短剧榜 / 漫剧榜 / 听书榜) arrive in the
+        // same catalogue with no kind field, so they are dropped by name.
+        if (SupportedMedia.allowsBoardName(name)) {
+          tabs.add(RankTab(name: name, algo: algo, subCategories: subs));
+        }
       }
     }
     final categories = <RankCategory>[];
@@ -296,6 +279,7 @@ class RankCatalog {
         final name = _string(entry['rank_name']);
         final algo = _int(entry['rank_algo'], fallback: -1);
         if (name.isEmpty || algo < 0) continue;
+        if (!SupportedMedia.allowsBoardName(name)) continue;
         tabs.add(RankTab(name: name, algo: algo));
       }
     }
@@ -346,39 +330,19 @@ class RankCatalog {
       entries.add(entry);
     }
 
-    void addVideo(Map<String, dynamic> videoCell) {
-      final entry = _videoEntry(videoCell, startAt + entries.length);
-      if (entry == null) return;
-      final key = entry.id.isEmpty ? 't:${entry.title}' : entry.id;
-      if (!seenIds.add(key)) return;
-      entries.add(entry);
-    }
-
     for (final cell in cells) {
       if (cell is! Map) continue;
       // The board's cells are GROUP cells (月榜 / 男生榜 / …) whose own
       // `cell_data` holds the ranked works one level down. A work may also
       // arrive directly under the group, so try both shapes for every cell.
       final book = _firstBook(cell);
-      if (book != null) {
-        addBook(book);
-      } else {
-        // Drama-board entries arrive in video-shaped cells the book path
-        // cannot read; the feed's parser knows their field conventions.
-        final video = _firstVideo(cell);
-        if (video != null) addVideo(video);
-      }
+      if (book != null) addBook(book);
       final nested = cell['cell_data'];
       if (nested is! List) continue;
       for (final sub in nested) {
         if (sub is! Map) continue;
         final subBook = _firstBook(sub);
-        if (subBook != null) {
-          addBook(subBook);
-        } else {
-          final subVideo = _firstVideo(sub);
-          if (subVideo != null) addVideo(subVideo);
-        }
+        if (subBook != null) addBook(subBook);
       }
     }
     return RankBoard(
@@ -421,46 +385,6 @@ class RankCatalog {
       wordNumber: _int(book['word_number']),
       readCount: _string(book['read_count']),
       tags: parseRankTags(book['secondary_info_list']),
-    );
-  }
-
-  /// A drama-board cell: it carries `video_data`, or the series identifiers
-  /// inline. Book cells carry none of these keys, so a video candidate here
-  /// is never a misread book cell. The cell itself (not the unwrapped
-  /// `video_data` entry) is returned, because the feed parser reads the
-  /// series identity off the cell.
-  static Map<String, dynamic>? _firstVideo(Map<dynamic, dynamic> cell) {
-    final raw = cell['video_data'];
-    if (raw is List || raw is Map) {
-      return Map<String, dynamic>.from(cell);
-    }
-    for (final key in const ['series_id_str', 'pseries_id', 'video_id']) {
-      final value = cell[key];
-      if (value != null && '$value'.trim().isNotEmpty) {
-        return Map<String, dynamic>.from(cell);
-      }
-    }
-    return null;
-  }
-
-  /// Builds a drama-board entry from a video-shaped cell via the same parser
-  /// the feed uses, so drama cells follow the feed's verified field
-  /// conventions. Returns null when the cell carries no usable series
-  /// identity — a bare episode without its series is not openable.
-  static RankEntry? _videoEntry(Map<String, dynamic> cell, int position) {
-    final item = MediaItem.fromRaw(cell);
-    if (!isVideoKind(item.kind)) return null;
-    final seriesId = item.seriesId ?? '';
-    if (seriesId.isEmpty) return null;
-    return RankEntry(
-      position: position,
-      id: item.id,
-      title: item.title,
-      cover: item.cover,
-      author: item.author,
-      category: item.categories.isNotEmpty ? item.categories.first : '',
-      kind: item.kind,
-      seriesId: seriesId,
     );
   }
 

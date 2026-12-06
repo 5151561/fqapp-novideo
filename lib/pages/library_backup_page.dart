@@ -185,7 +185,7 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
     final titles = {
       for (final record in ShelfStore.instance.records())
         if (record.item.kind == 'book')
-          record.item.seriesId ?? record.item.id: record.item.title,
+          record.item.id: record.item.title,
     };
     final selected = await showAiChoiceDialog(
       context,
@@ -239,8 +239,7 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
             : '';
         final ai = _service.lastAiRestore;
         _message =
-            '恢复完成：新增 ${result.shelf} 条收藏、${result.history} 条进度、'
-            '${result.episodes} 集已看标记$groups。\n'
+            '恢复完成：新增 ${result.shelf} 条收藏、${result.history} 条进度$groups。\n'
             '保留本机已有收藏/进度 '
             '${backup.shelf.length + backup.history.length - result.shelf - result.history} 条。'
             '${ai == null ? '' : '\n${ai.summary}'}';
@@ -249,8 +248,7 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
   }
 
   static String _counts(LibraryBackup backup) =>
-      '${backup.shelf.length} 条收藏、${backup.history.length} 条进度、'
-      '${backup.episodeCount} 集已看标记'
+      '${backup.shelf.length} 条收藏、${backup.history.length} 条进度'
       '${backup.groupsIncluded ? '、${backup.groupCount} 个分组（${backup.assignmentCount} 条分类归属）' : ''}';
 
   @override

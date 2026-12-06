@@ -127,19 +127,6 @@ void main() {
     },
   );
 
-  for (final kind in ['video', 'manju', 'audio']) {
-    testWidgets('an ID that resolves to removed $kind content shows nothing', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        _app(idLoader: (id) async => _item(id, '已移除类型', kind)),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('已移除类型'), findsNothing);
-      expect(searchGridTiles, findsNothing);
-    });
-  }
-
   testWidgets('a failed ID lookup retries once from the selected category', (
     tester,
   ) async {
@@ -281,7 +268,6 @@ MediaItem _item(String id, String title, String kind) => MediaItem(
   author: '',
   badge: '',
   ep: '',
-  seriesId: kind == 'manga' ? id : null,
 );
 
 class _History implements SearchHistoryRepository {

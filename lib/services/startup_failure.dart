@@ -4,7 +4,6 @@ enum StartupStage {
   hive('Hive', '无法打开本地数据目录，请稍后重试。'),
   history('历史记录', '无法读取历史记录，请重试；若仍失败，请提供应用日志。'),
   readingStatistics('阅读统计', '无法读取阅读统计，请重试；若仍失败，请提供应用日志。'),
-  watchedEpisodes('已看集记录', '无法读取已看集记录，请重试；若仍失败，请提供应用日志。'),
   shelf('书架', '无法读取书架，请重试；若仍失败，请提供应用日志。'),
   sharedPreferences('SharedPreferences', '无法读取应用设置，请重试；若仍失败，请提供应用日志。');
 

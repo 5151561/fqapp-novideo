@@ -1,4 +1,3 @@
-import '../services/supported_media.dart';
 import '../widgets/tablet_layout.dart';
 import 'dart:async';
 
@@ -137,7 +136,7 @@ class LibraryPage extends StatefulWidget {
     this.directoryLoader,
     this.chapterCountLoader,
     this.updateCheckInterval = const Duration(minutes: 10),
-    this.shellIndex = 2,
+    this.shellIndex = 1,
   });
 
   @override
@@ -546,16 +545,10 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
     };
     setState(() {
       final records = ShelfStore.instance.records();
-      // 书架 tab 收全部支持的条目(小说 / 漫画),媒介区分交给
-      // `_shelfKindFilter`。旧版本存下的短剧 / 漫剧 / 听书在这里滤掉。
-      _shelf = _shelfEntries([
-        for (final record in records)
-          if (SupportedMedia.allowsKind(record.item.kind)) record,
-      ], byIdentity);
+      // 书架 tab 收全部条目(小说 / 漫画),媒介区分交给 `_shelfKindFilter`。
+      _shelf = _shelfEntries(records, byIdentity);
       _browseHistory = [
-        for (final entry in history)
-          if (SupportedMedia.allowsKind(entry['kind']?.toString() ?? 'book'))
-            _ShelfEntry.fromHistory(entry),
+        for (final entry in history) _ShelfEntry.fromHistory(entry),
       ];
       // 选中集合随数据回真：条目在别处被移出 / 删除后，它的键不该继续占着
       // 「已选择 N 本」，也不该把全选判定带偏。

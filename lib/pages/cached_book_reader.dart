@@ -9,7 +9,7 @@ import '../services/chapter_cache_store.dart';
 import '../services/connectivity_status.dart';
 import '../services/library_store.dart';
 import '../services/media_history_store.dart';
-import '../services/player_history.dart';
+import '../services/reading_resume.dart';
 import '../services/reader_history.dart';
 import '../services/shuqi_reader_source.dart';
 import 'comic_reader_page.dart';
@@ -55,7 +55,7 @@ Future<bool> openRecentBook(
         ? await store.savedCatalogue(readerId)
         : await store.cachedBook(readerId);
     if (book == null) return false;
-    index = resumeEpisodeIndex({
+    index = resumeChapterIndex({
       ...saved,
       if (saved['chapterId'] != null)
         'chapterId': saved['chapterId'].toString(),

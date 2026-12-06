@@ -10,7 +10,7 @@ class _ShelfEntry implements ShelfProjectable {
 
   /// 历史 / 删除 API 用的内容标识（`kind:contentId` 的 contentId 部分）：
   /// 历史条目取存储记录的 `contentId ?? id`（与 LibraryStore 的
-  /// _historyIdentity 一致），书架条目取 `seriesId ?? id`。
+  /// _historyIdentity 一致），书架条目取 `id`。
   @override
   final String contentId;
 
@@ -36,8 +36,7 @@ class _ShelfEntry implements ShelfProjectable {
   final bool cached;
 
   /// 历史条目的身份以 `LibraryStore._historyIdentity`（contentId ?? id）为准；
-  /// 书架条目直接由 [MediaItem] 推导。两者在短剧 seriesId 与 contentId
-  /// 不一致时可能不同，历史侧必须与历史索引保持同一把键。
+  /// 书架条目直接由 [MediaItem] 推导。历史侧必须与历史索引保持同一把键。
   final String? contentKeyOverride;
 
   const _ShelfEntry({
@@ -62,7 +61,7 @@ class _ShelfEntry implements ShelfProjectable {
     bool cached = false,
   }) => _ShelfEntry(
     item: record.item,
-    contentId: record.item.seriesId ?? record.item.id,
+    contentId: record.item.id,
     addedAt: record.addedAt.millisecondsSinceEpoch,
     readTime: _timeOf(history),
     progress: _progressOf(history),
@@ -87,8 +86,6 @@ class _ShelfEntry implements ShelfProjectable {
       ep: history['ep']?.toString() ?? '',
       kind: history['kind']?.toString() ?? 'book',
       source: historySource(history),
-      seriesId: history['seriesId']?.toString(),
-      episodeId: history['episodeId']?.toString(),
     );
     return _ShelfEntry(
       item: item,

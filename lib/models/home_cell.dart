@@ -1,4 +1,5 @@
 import 'media_item.dart';
+import 'supported_media.dart';
 
 /// One block of the bookstore feed, kept as the upstream shaped it.
 ///
@@ -136,14 +137,12 @@ List<MediaItem> homeCellEntries(HomeCell cell) => cell.flatten();
 
 /// 书城推荐（`tab_type=2`）独有的区块：`RankCellV3`「排行榜」。
 ///
-/// 实测推荐/听书/看剧/视频/漫剧五个分类，**只有推荐**下发 511；其余分别是
-/// 337（听书）/506（看剧）/407（视频）/385（漫剧）。所以它出现在别的分类的
-/// 响应里，就是「这一页不是我们的」的直接证据。
+/// 实测**只有推荐**下发 511，所以它出现在别的分类的响应里，就是「这一页
+/// 不是我们的」的直接证据。
 const int kHomeCellRankShowType = 511;
 
 /// 卡片流区块：`MultiTabMixedUnlimitedV2`(384)「猜你喜欢」包着
-/// `DoubleRowMixedUnlimitedWithFilter`(385)。实测只属于推荐（`tab_type=2`）
-/// 与漫剧（`tab_type=24`）。
+/// `DoubleRowMixedUnlimitedWithFilter`(385)。实测属于推荐（`tab_type=2`）。
 const int kHomeCellMixedFeedShowType = 384;
 const int kHomeCellDoubleRowFeedShowType = 385;
 
@@ -152,8 +151,7 @@ const int kHomeCellDoubleRowFeedShowType = 385;
 /// Starts at `data.tab_item[data.tab_index].cell_data[]` when the payload
 /// declares which tab it answered — that is where
 /// `/api/v1/recommend/homepage` keeps the rows — and falls back to
-/// `data.cell_data[]` for the second-stage video flow
-/// (`bookmall/cell/change`), which nests one `cell_view` deeper.
+/// `data.cell_data[]`, or one `cell_view` deeper.
 ///
 /// A payload with a tab table but no usable `tab_index` yields no blocks:
 /// only the answered entry carries `cell_data`, so guessing would hand the
@@ -193,14 +191,15 @@ List<HomeCell> parseHomeCells(Map<String, dynamic> payload) {
 }
 
 List<HomeCell> _parseCellList(dynamic value, [int depth = 0]) {
-  // The audio feed nests book_data four cell_data levels deep; stay generous
-  // enough to reach it without risking unbounded recursion on a hostile body.
+  // Bounded so a hostile body cannot recurse without limit.
   if (depth > 12 || value is! List) return const [];
   final out = <HomeCell>[];
   for (final entry in value) {
     if (entry is! Map) continue;
     final cell = _parseCell(Map<String, dynamic>.from(entry), depth);
-    if (!cell.isEmpty) out.add(cell);
+    // A block named after a removed media kind (短剧 / 听书 …) is dropped along
+    // with the cards [MediaItem.tryFromRaw] already refused.
+    if (!cell.isEmpty && SupportedMedia.allowsLabel(cell.name)) out.add(cell);
   }
   return out;
 }
@@ -280,8 +279,7 @@ bool _hasIdentity(Map<String, dynamic> map) {
 
 MediaItem? _itemFrom(dynamic value) {
   if (value is! Map) return null;
-  final item = MediaItem.fromRaw(Map<String, dynamic>.from(value));
-  return item.id.isEmpty ? null : item;
+  return MediaItem.tryFromRaw(Map<String, dynamic>.from(value));
 }
 
 int? _intOf(dynamic value) {

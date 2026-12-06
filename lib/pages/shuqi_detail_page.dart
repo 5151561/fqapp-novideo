@@ -8,7 +8,7 @@ import '../services/api_client.dart';
 import '../services/app_style_tokens.dart';
 import '../services/app_theme_style.dart';
 import '../services/library_store.dart';
-import '../services/player_history.dart';
+import '../services/reading_resume.dart';
 import '../services/reader_history.dart';
 import '../services/shuqi_reader_source.dart';
 import '../services/user_facing_error.dart';
@@ -78,7 +78,7 @@ class _ShuqiDetailPageState extends State<ShuqiDetailPage> {
   ReaderStore get _readerStore => widget.readerStore ?? LibraryStore.instance;
 
   int? get _resumeIndex =>
-      resumeEpisodeIndex(_savedHistory, _toc?.toReaderChapters() ?? const []);
+      resumeChapterIndex(_savedHistory, _toc?.toReaderChapters() ?? const []);
 
   String get _readLabel => _resumeIndex == null ? '开始阅读' : '继续阅读';
 

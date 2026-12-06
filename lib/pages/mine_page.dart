@@ -9,7 +9,6 @@ import '../models/media_item.dart';
 import '../models/reading_stats.dart';
 import '../services/app_style_tokens.dart';
 import '../services/book_open_preferences.dart';
-import '../services/supported_media.dart';
 import '../services/library_store.dart';
 import '../services/media_history_store.dart';
 import '../widgets/home/home_design.dart';
@@ -116,8 +115,6 @@ class _MinePageState extends State<MinePage> {
       ep: '',
       kind: '${entry['kind'] ?? 'book'}',
       source: historySource(entry),
-      seriesId: entry['seriesId']?.toString(),
-      episodeId: entry['episodeId']?.toString(),
     ),
     entry: BookOpenEntry.shelf,
   );
@@ -128,11 +125,7 @@ class _MinePageState extends State<MinePage> {
     if (style.isClassic) {
       final palette = HomePalette.of(context);
       final today = DateUtils.dateOnly(DateTime.now());
-      final rank = _stats.rank
-          .where(
-            (item) => SupportedMedia.allowsKind(item.entry['kind']?.toString()),
-          )
-          .toList();
+      final rank = _stats.rank;
       if (TabletLayout.activeOf(context)) {
         return Scaffold(
           backgroundColor: palette.canvas,

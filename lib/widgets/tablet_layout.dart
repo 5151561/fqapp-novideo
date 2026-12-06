@@ -41,7 +41,7 @@ class TabletNavigation extends StatelessWidget {
     required this.onSelected,
   });
 
-  /// 壳层下标：0 首页 / 2 书架 / 3 我的（1 是已移除的短剧槽位）。
+  /// 壳层下标：0 首页 / 1 书架 / 2 我的。
   final int selected;
   final ValueChanged<int> onSelected;
 
@@ -49,11 +49,9 @@ class TabletNavigation extends StatelessWidget {
   Widget build(BuildContext context) {
     const destinations = [
       (Icons.home_outlined, Icons.home, '首页'),
-      (Icons.movie_outlined, Icons.movie, ''),
       (Icons.local_library, Icons.local_library, '书架'),
       (Icons.person_outline, Icons.person, '我的'),
     ];
-    const indexes = [0, 2, 3];
     return SafeArea(
       right: false,
       child: NavigationRail(
@@ -61,14 +59,14 @@ class TabletNavigation extends StatelessWidget {
         minWidth: 72,
         labelType: NavigationRailLabelType.all,
         scrollable: true,
-        selectedIndex: indexes.indexOf(selected).clamp(0, indexes.length - 1),
-        onDestinationSelected: (index) => onSelected(indexes[index]),
+        selectedIndex: selected.clamp(0, destinations.length - 1),
+        onDestinationSelected: onSelected,
         destinations: [
-          for (final index in indexes)
+          for (final (icon, selectedIcon, label) in destinations)
             NavigationRailDestination(
-              icon: Icon(destinations[index].$1),
-              selectedIcon: Icon(destinations[index].$2),
-              label: Text(destinations[index].$3),
+              icon: Icon(icon),
+              selectedIcon: Icon(selectedIcon),
+              label: Text(label),
             ),
         ],
       ),

@@ -141,7 +141,6 @@ void main() {
           {'id': 'kept', 'kind': 'book', 'time': 2, 'position': 42},
           {'id': 'local_123_abcd', 'kind': 'book', 'time': 1},
         ],
-        watched: {},
       );
       final result = await prepareLocalSyncCapture(backup, old, null);
       expect(result.changes['h|book|removed'], isNull);
@@ -165,7 +164,6 @@ void main() {
           for (var i = 0; i < 10000; i++)
             {'id': 'book-$i', 'kind': 'book', 'time': i, 'position': i},
         ],
-        watched: {},
       );
       var heartbeats = 0;
       final timer = Timer.periodic(
@@ -194,7 +192,7 @@ void main() {
         'h|book|removed': {'id': 'removed', 'kind': 'book', 'time': 1},
       });
       final result = await prepareLocalSyncCapture(
-        LibraryBackup.capture(shelf: [], history: [], watched: {}),
+        LibraryBackup.capture(shelf: [], history: []),
         old,
         {},
       );

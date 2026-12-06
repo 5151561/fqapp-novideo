@@ -19,18 +19,11 @@ class HomeFeedSnapshot {
   final bool hasMore;
   final DateTime savedAt;
 
-  /// The card the user was last on, if the page reported it. Officially the
-  /// short-drama landing cache stores a single video plus its position
-  /// (`recordNextVideoData` → `dm3.f.a.i(video, position)`), consumed once on
-  /// the first network response; restoring from this vid keeps that intent.
-  final String? lastVid;
-
   const HomeFeedSnapshot({
     required this.items,
     this.cells = const [],
     required this.hasMore,
     required this.savedAt,
-    this.lastVid,
   });
 }
 
@@ -39,26 +32,22 @@ class HomeFeedSnapshot {
 /// Cold start and first visits of a tab render the stored snapshot immediately
 /// while the network refresh runs; a failed refresh keeps the snapshot visible
 /// instead of an empty error page. This is display state only — pagination
-/// cursors are never restored, so every refresh starts at page one. Grids then
-/// replace the snapshot; playback video feeds may append that page after their
-/// reported current card.
+/// cursors are never restored, so every refresh starts at page one and
+/// replaces the snapshot.
 class HomeFeedCache {
   HomeFeedCache({HiveInterface? hive}) : _hive = hive ?? Hive;
 
   static final HomeFeedCache instance = HomeFeedCache();
   static const _boxName = 'home_feed_cache_v1';
 
-  /// Bumped when a stored card classification is no longer trustworthy.
-  ///
-  /// Older builds could rewrite a book recommendation card to `video`; keeping
-  /// that snapshot would make the player stream a book id before the refreshed
-  /// feed arrives.
-  static const _recordVersion = 2;
+  /// Bumped when a stored card classification is no longer trustworthy, so
+  /// older snapshots are discarded instead of rendered.
+  static const _recordVersion = 3;
 
   /// Version of the stream-cell layout written since appended pages moved to
   /// a single trailing block. Existing v2 records have no marker: their flat
   /// `items` list is still in chronological order, so loading can discard only
-  /// the affected cells and keep both that data and any video resume point.
+  /// the affected cells and keep that data.
   static const _streamLayoutVersion = 1;
 
   /// Snapshots older than this are not restored. The bound stops a long-absent
@@ -133,7 +122,6 @@ class HomeFeedCache {
       }
     }
     if (items.isEmpty) return null;
-    final lastVid = raw['lastVid'];
     // Records written before cells were cached have no `cells` key; they
     // restore with an empty list and the feed falls back to the flat items,
     // exactly as it did before cells were stored.
@@ -159,7 +147,6 @@ class HomeFeedCache {
       cells: cells,
       hasMore: raw['hasMore'] != false,
       savedAt: DateTime.fromMillisecondsSinceEpoch(savedAt),
-      lastVid: lastVid is String && lastVid.isNotEmpty ? lastVid : null,
     );
   }
 
@@ -168,7 +155,6 @@ class HomeFeedCache {
     int tabIndex,
     List<MediaItem> items, {
     required bool hasMore,
-    String? lastVid,
     List<HomeCell> cells = const [],
   }) async {
     if (!hiveReady || items.isEmpty) return;
@@ -178,7 +164,6 @@ class HomeFeedCache {
         'v': _recordVersion,
         'savedAt': DateTime.now().millisecondsSinceEpoch,
         'hasMore': hasMore,
-        if (lastVid != null && lastVid.isNotEmpty) 'lastVid': lastVid,
         'items': items.take(maxItems).map((item) => item.toJson()).toList(),
         // The block structure rides along so a cold start renders the block
         // layout on the first frame instead of the legacy flat grid. Written

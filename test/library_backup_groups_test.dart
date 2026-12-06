@@ -57,7 +57,6 @@ void main() {
     final backup = LibraryBackup.capture(
       shelf: [ShelfRecord(item: _item('123'), addedAt: DateTime(2020))],
       history: [],
-      watched: {},
       groups: organization,
     );
     expect(backup.groupsIncluded, isTrue);
@@ -68,7 +67,7 @@ void main() {
     expect(restored.groupsIncluded, isTrue);
     expect(restored.groups, organization);
 
-    final empty = LibraryBackup.capture(shelf: [], history: [], watched: {});
+    final empty = LibraryBackup.capture(shelf: [], history: []);
     expect(empty.groupsIncluded, isFalse);
     expect(utf8.decode(empty.encode()), isNot(contains('"groups"')));
   });
@@ -77,7 +76,6 @@ void main() {
     final bytes = LibraryBackup.capture(
       shelf: [],
       history: [],
-      watched: {},
     ).encode();
     final restored = LibraryBackup.decode(bytes);
     expect(restored.groups, isEmpty);
@@ -100,7 +98,6 @@ void main() {
         ShelfRecord(item: _item('local_1_ab'), addedAt: DateTime(2020)),
       ],
       history: [],
-      watched: {},
       groups: organization,
     );
     expect(backup.groupsIncluded, isTrue);
@@ -174,7 +171,6 @@ void main() {
         history: [
           {'id': '1', 'kind': 'book'},
         ],
-        watched: {},
         groups: _organization(
           groups: {'g1-a': _group('想读'), 'g2-b': _group('在读')},
           assignments: {
@@ -187,7 +183,6 @@ void main() {
       expect(await service.restore(backup), (
         shelf: 1,
         history: 1,
-        episodes: 0,
         groups: 2,
         assignments: 2,
       ));
@@ -198,7 +193,6 @@ void main() {
       expect(await service.restore(backup), (
         shelf: 0,
         history: 0,
-        episodes: 0,
         groups: 0,
         assignments: 0,
       ));
@@ -213,7 +207,6 @@ void main() {
     final backup = LibraryBackup.capture(
       shelf: [],
       history: [],
-      watched: {},
       groups: _organization(
         groups: {'g9-zz': _group('想读')},
         assignments: {
@@ -251,7 +244,6 @@ void main() {
       expect(await LibraryBackupService().restore(backup), (
         shelf: 0,
         history: 0,
-        episodes: 0,
         groups: 0,
         assignments: 0,
       ));
@@ -264,20 +256,15 @@ void main() {
         ShelfRecord(item: _item('local_foo'), addedAt: DateTime(2020)),
         ShelfRecord(item: _item('local_123'), addedAt: DateTime(2020)),
         ShelfRecord(item: _item('local_1_XYZ'), addedAt: DateTime(2020)),
-        ShelfRecord(
-          item: _item('1', seriesId: 'local_foo'),
-          addedAt: DateTime(2020),
-        ),
         ShelfRecord(item: _item('123'), addedAt: DateTime(2020)),
       ],
       history: [],
-      watched: {},
     );
     // The pre-migration rule excluded every `local_`-prefixed id; malformed
     // ids must not slip into the file and make `_id` reject the whole export.
     expect(backup.shelf, hasLength(1));
     expect(backup.shelf.single.item.id, '123');
-    expect(backup.excludedLocalRecords, 4);
+    expect(backup.excludedLocalRecords, 3);
     expect(() => LibraryBackup.decode(backup.encode()), returnsNormally);
   });
 
@@ -303,7 +290,6 @@ void main() {
         history: [
           {'id': '1', 'kind': 'book'},
         ],
-        watched: {},
         groups: _organization(
           groups: {'g1-a': _group('想读')},
           assignments: {'book:1': _assignment('g1-a')},
@@ -330,12 +316,10 @@ void main() {
       history: [
         {'id': '1', 'kind': 'book'},
       ],
-      watched: {},
     );
     expect(await LibraryBackupService().restore(backup), (
       shelf: 1,
       history: 1,
-      episodes: 0,
       groups: 0,
       assignments: 0,
     ));
@@ -366,7 +350,6 @@ Uint8List _bytesWithGroups(Object? groups) {
               LibraryBackup.capture(
                 shelf: [],
                 history: [],
-                watched: {},
               ).encode(),
             ),
           )
@@ -375,7 +358,7 @@ Uint8List _bytesWithGroups(Object? groups) {
   return Uint8List.fromList(utf8.encode(jsonEncode(base)));
 }
 
-MediaItem _item(String id, {String? seriesId}) => MediaItem(
+MediaItem _item(String id) => MediaItem(
   id: id,
   title: '作品',
   cover: '',
@@ -383,5 +366,4 @@ MediaItem _item(String id, {String? seriesId}) => MediaItem(
   badge: '',
   ep: '',
   kind: 'book',
-  seriesId: seriesId,
 );

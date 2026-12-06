@@ -3,7 +3,6 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../models/category_front.dart';
 import '../services/api_client.dart';
-import '../services/supported_media.dart';
 import '../services/user_facing_error.dart';
 import '../widgets/category/category_dim_rail.dart';
 import '../widgets/home/home_design.dart';
@@ -108,16 +107,13 @@ class _CategoryPageState extends State<CategoryPage> {
       widget.loader?.call(tab: tab) ??
       ApiClient.instance.categoryFront(tab: tab);
 
+  /// The channel to show for [target]: itself while the front still lists it,
+  /// otherwise the first listed one (the parser drops removed channels).
   int? _visibleChannel(List<CategoryTab> tabs, int target) {
-    final selected = tabs.where((tab) => int.tryParse(tab.value) == target);
-    if (selected.isEmpty || SupportedMedia.allowsLabel(selected.first.name)) {
+    if (tabs.isEmpty || tabs.any((tab) => int.tryParse(tab.value) == target)) {
       return target;
     }
-    return tabs
-        .where((tab) => SupportedMedia.allowsLabel(tab.name))
-        .map((tab) => int.tryParse(tab.value))
-        .nonNulls
-        .firstOrNull;
+    return tabs.map((tab) => int.tryParse(tab.value)).nonNulls.firstOrNull;
   }
 
   Future<void> _load({int? tab}) async {
@@ -259,10 +255,7 @@ class _CategoryPageState extends State<CategoryPage> {
         child: Column(
           children: [
             _TopBar(
-              tabs: [
-                for (final tab in front?.tabs ?? const <CategoryTab>[])
-                  if (SupportedMedia.allowsLabel(tab.name)) tab,
-              ],
+              tabs: front?.tabs ?? const <CategoryTab>[],
               selected: _tabValue,
               onSelect: (v) => _load(tab: int.tryParse(v) ?? 1),
               onSearch: _openSearch,

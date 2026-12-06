@@ -304,11 +304,9 @@ class UpstreamWebDavExchange {
             a,
           ).compareTo(LibraryBackup.historyIdentity(b)),
         );
-    final watchedIds = desired.watched.keys.toList()..sort();
     final backup = LibraryBackup.capture(
       shelf: shelf,
       history: history,
-      watched: {for (final id in watchedIds) id: desired.watched[id]!},
       createdAt: old?.createdAt,
       aiData: old?.aiData,
       groups: old?.groups ?? const {},

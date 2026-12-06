@@ -753,18 +753,6 @@ class _ComicStore implements ReaderStore {
   }) async {
     readSeconds += seconds;
   }
-
-  @override
-  Future<Set<String>> watchedEpisodeIds(String id) async => <String>{};
-
-  @override
-  Future<void> markEpisodeWatched(
-    String id,
-    Iterable<String> episodeIds,
-  ) async {}
-
-  @override
-  Future<void> forgetWatchedEpisodes(String id) async {}
 }
 
 /// Minimal in-memory HTTP stack for the default comic provider test:

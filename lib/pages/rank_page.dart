@@ -7,7 +7,6 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../models/rank.dart';
 import '../services/api_client.dart';
-import '../services/supported_media.dart';
 import '../services/rank_cache.dart';
 import '../services/user_facing_error.dart';
 import '../widgets/home/home_back_button.dart';
@@ -89,8 +88,6 @@ class _RankPageState extends State<RankPage> {
     super.dispose();
   }
 
-  bool _showsRank(RankTab tab) => !tab.isUnsupported;
-
   Future<void> _bootstrap() async {
     final generation = ++_generation;
     setState(() {
@@ -121,10 +118,7 @@ class _RankPageState extends State<RankPage> {
     }
     setState(() {
       _catalog = catalog;
-      final rank = _rank;
-      if (rank == null || !_showsRank(rank)) {
-        _rankIndex = catalog.tabs.indexWhere(_showsRank);
-      }
+      if (_rank == null) _rankIndex = catalog.tabs.isEmpty ? -1 : 0;
     });
     await _loadFirst(generation);
   }
@@ -260,10 +254,6 @@ class _RankPageState extends State<RankPage> {
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
-    final visibleRanks = [
-      for (final (index, tab) in _catalog.tabs.indexed)
-        if (_showsRank(tab)) index,
-    ];
     return Scaffold(
       backgroundColor: palette.canvas,
       appBar: AppBar(
@@ -290,13 +280,11 @@ class _RankPageState extends State<RankPage> {
           ),
           child: Column(
             children: [
-              if (visibleRanks.isNotEmpty)
+              if (_catalog.tabs.isNotEmpty)
                 RankBoardTabs(
-                  tabs: [
-                    for (final index in visibleRanks) _catalog.tabs[index],
-                  ],
-                  selectedIndex: visibleRanks.indexOf(_rankIndex),
-                  onSelect: (index) => _selectRank(visibleRanks[index]),
+                  tabs: _catalog.tabs,
+                  selectedIndex: _rankIndex,
+                  onSelect: _selectRank,
                 ),
               if (_rank != null && _catalog.categories.isNotEmpty)
                 _categoryChips(palette),
@@ -348,9 +336,7 @@ class _RankPageState extends State<RankPage> {
         onAction: () => unawaited(_bootstrap()),
       );
     }
-    final entries = _page.entries
-        .where((entry) => SupportedMedia.allowsKind(entry.kind))
-        .toList();
+    final entries = _page.entries;
     if (_empty || (entries.isEmpty && !_page.hasMore)) {
       return RankStateView(
         key: const Key('rank_empty'),

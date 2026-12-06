@@ -504,9 +504,7 @@ void main() {
               homeProvider.overrideWith(
                 () => HomeNotifier(
                   usesLocalTabs: true,
-                  // 本地分类表下标 2/3/5/7（短剧/漫剧/听书/视频）已隐藏：
-                  // 第三个可见页签是下标 4 的「漫画」。
-                  initialTabIndex: initial == 2 ? 4 : initial,
+                  initialTabIndex: initial,
                   homepageLoader:
                       ({
                         int tabType = 2,

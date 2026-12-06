@@ -148,12 +148,6 @@ class ApiClient {
   /// which shares the same Rust dispatcher.
   final BackendTransport _transport;
 
-  /// 视频 tab（短剧 feed）的 cell id，按 tab_type 缓存：官方第二段
-  /// `bookmall/cell/change` 必须带这个 tab 的 cell，而它只出现在第一段的响应里。
-  /// 每个 tab 一个值，几天内都不会变；取不到时按老路径走，所以缓存过期只会
-  /// 退化成第一段的结果。
-  final Map<int, String> _seriesCellIds = {};
-
   /// Raw detail payload [audioVoices] just fetched, offered to [bookDetail].
   ///
   /// The listening page resolves voices and its decorations through two
@@ -1047,12 +1041,6 @@ class ApiClient {
 
   /// Homepage variant that combines envelope decoding, recursive card
   /// extraction and cursor scanning in a single isolate hop.
-  ///
-  /// 官方短剧 feed 是**两段**：`/reading/bookapi/bookmall/tab` 只给出这个 tab 的
-  /// cell（`cell_id_str`）和 session，视频流本身由
-  /// `/reading/bookapi/bookmall/cell/change` 返回
-  /// （`com/dragon/read/shortvideo/common/c.java`）。所以视频 tab 在第一段之后
-  /// 追加第二段；第二段拿不到就退回第一段的结果，老后端没有第二段时行为不变。
   Future<HomepagePage> homepagePage({
     int tabType = 2,
     int offset = 0,
@@ -1060,22 +1048,6 @@ class ApiClient {
     int? tabIndex,
     int? lastTabIndex,
   }) async {
-    // 翻页时第一段只是用来开 cell 的：它的游标和视频流不是一回事，而且把第二段
-    // 的 session 再传给 tab 接口会被上游拒掉（客户端表现为 SERVICE_ERROR）。所以
-    // 已经知道 cell 的翻页直接打第二段。
-    final cachedCellId = _seriesCellIds[tabType];
-    if (offset > 0 &&
-        cachedCellId != null &&
-        cachedCellId.isNotEmpty &&
-        _seriesFlowTabs.contains(tabType)) {
-      final flow = await _seriesFlowPage(
-        tabType: tabType,
-        cellId: cachedCellId,
-        offset: offset,
-        sessionId: sessionId,
-      );
-      if (flow != null) return flow;
-    }
     final r = await _get(
       _homepageUrl(
         tabType,
@@ -1087,7 +1059,7 @@ class ApiClient {
     );
     final statusCode = r.statusCode;
     final bodyBytes = r.bodyBytes;
-    final tab = await Isolate.run(() {
+    return Isolate.run(() {
       final payload = _decodeEnvelope(statusCode, bodyBytes);
       int? nextOffset;
       String? nextSessionId;
@@ -1127,122 +1099,17 @@ class ApiClient {
           }
         }
       }
-      final items = parseMediaItems(
-        selectedPayload,
-        kind: tabType == 24 ? 'manju' : null,
-      );
-      final cells = parseHomeCells(selectedPayload);
-      return (
-        page: HomepagePage(
-          items: items,
-          cells: cells,
-          tabs: tabs,
-          nextOffset: nextOffset,
-          sessionId: nextSessionId,
-          answeredTabType: answeredTabType,
-          tabScoped: tabScoped,
-        ),
-        // 数字型 `cell_id` 在 JSON 里是 double，会被精度截断成上游认不出的值，
-        // 必须取 `cell_id_str`。
-        cellId: _firstStringField(payload, 'cell_id_str'),
+      return HomepagePage(
+        items: parseMediaItems(selectedPayload),
+        cells: parseHomeCells(selectedPayload),
+        tabs: tabs,
+        nextOffset: nextOffset,
+        sessionId: nextSessionId,
+        answeredTabType: answeredTabType,
+        tabScoped: tabScoped,
       );
     });
-    if (!_seriesFlowTabs.contains(tabType)) return tab.page;
-    // 翻页时上面已经拿第二段试过一次（同一个参数），失败就别再打一遍。
-    if (offset > 0 && cachedCellId != null && cachedCellId.isNotEmpty) {
-      return tab.page;
-    }
-    final cellId = tab.cellId ?? _seriesCellIds[tabType];
-    if (cellId == null || cellId.isEmpty) return tab.page;
-    _seriesCellIds[tabType] = cellId;
-    final flow = await _seriesFlowPage(
-      tabType: tabType,
-      cellId: cellId,
-      offset: offset,
-      // 第一段刚开的 session 一并带上：后端据此把第二段钉在同一台设备上
-      // （上游否则回 101116）。
-      sessionId: sessionId ?? tab.page.sessionId,
-    );
-    return flow ?? tab.page;
   }
-
-  /// 走官方第二段（`bookmall/cell/change`）拉视频流；任何失败都返回 null，
-  /// 由调用方退回第一段。
-  Future<HomepagePage?> _seriesFlowPage({
-    required int tabType,
-    required String cellId,
-    required int offset,
-    String? sessionId,
-  }) async {
-    try {
-      final url = _seriesFlowUrl(
-        tabType: tabType,
-        cellId: cellId,
-        offset: offset,
-        sessionId: sessionId,
-      );
-      final r = await _get(url);
-      final statusCode = r.statusCode;
-      final bodyBytes = r.bodyBytes;
-      return await Isolate.run(() {
-        final payload = _decodeEnvelope(statusCode, bodyBytes);
-        final items = parseMediaItems(
-          payload,
-          // The second segment is a mixed recommendation stream. Let the card
-          // metadata decide whether each item is a video, book, audio book,
-          // manga or manju; forcing `video` here turns a book card into a
-          // request for `/api/v1/videos/<book-id>`.
-          kind: tabType == 24 ? 'manju' : null,
-        );
-        if (items.isEmpty) return null;
-        final cells = parseHomeCells(payload);
-        int? nextOffset;
-        String? nextSessionId;
-        final data = payload['data'];
-        if (data is Map) {
-          final candidate = data['next_offset'];
-          if (candidate is num && candidate.toInt() > offset) {
-            nextOffset = candidate.toInt();
-          }
-          final candidateSession = data['session_id'];
-          if (candidateSession is String && candidateSession.isNotEmpty) {
-            nextSessionId = candidateSession;
-          }
-        }
-        return HomepagePage(
-          items: items,
-          cells: cells,
-          nextOffset: nextOffset,
-          sessionId: nextSessionId,
-          // 第二段本来就是我们拿着这个分类的 `cell_id` 换来的流，归属由
-          // 请求本身确定，不需要响应再声明一遍。
-          answeredTabType: tabType,
-          tabScoped: true,
-        );
-      });
-    } catch (error) {
-      // 第二段是可选增强：失败就退回第一段。但静默吞掉异常会让「为什么没生效」
-      // 变成谜案，所以写进应用日志（设置 → 服务 → 日志 可见），不再只靠断言。
-      AppLog.w('series-feed', '第二段拉取失败，已回退第一段: $error');
-      return null;
-    }
-  }
-
-  String _seriesFlowUrl({
-    required int tabType,
-    required String cellId,
-    required int offset,
-    String? sessionId,
-  }) => _url('/api/v1/recommend/series-feed', {
-    'cell_id': cellId,
-    'tab_type': '$tabType',
-    'client_template': '2',
-    'client_req_type': '2',
-    'offset': '$offset',
-    // 首屏 ChangeFilter(2)，翻页 GetMore(1)：官方 `c.java` 的 q()/m() 两个分支。
-    'unlimited_selector_change_type': offset > 0 ? '1' : '2',
-    if (sessionId != null && sessionId.isNotEmpty) 'session_id': sessionId,
-  });
 
   String _homepageUrl(
     int tabType,
@@ -1254,7 +1121,7 @@ class ApiClient {
     'tab_type': '$tabType',
     'offset': '$offset',
     // 上游按 `tab_index` 决定回哪个 tab 的 `cell_data`；只带 `tab_type` 时
-    // 后端补 0，等于永远要推荐流的区块（「听书」会显示推荐榜）。官方请求
+    // 后端补 0，等于永远要推荐流的区块。官方请求
     // 模型里 `tabIndex`/`lastTabIndex` 都是正式字段
     // （J:rpc/model/BookstoreTabRequest.java:130,182）。
     if (tabIndex != null) 'tab_index': '$tabIndex',
@@ -1365,33 +1232,4 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// 递归找第一个非空的字符串字段。官方 feed 的 cell id 藏在深层 cell 里，且
-/// 数字写法会丢精度，只能按名字取字符串值。
-String? _firstStringField(dynamic node, String key, [int depth = 0]) {
-  if (depth > 16 || node == null) return null;
-  if (node is Iterable) {
-    for (final child in node) {
-      final found = _firstStringField(child, key, depth + 1);
-      if (found != null) return found;
-    }
-    return null;
-  }
-  if (node is! Map) return null;
-  final value = node[key];
-  if (value is String && value.isNotEmpty) return value;
-  if (value != null && value is num) return value.toString();
-  for (final child in node.values) {
-    final found = _firstStringField(child, key, depth + 1);
-    if (found != null) return found;
-  }
-  return null;
-}
 
-/// 短剧 feed 里走官方第二段（`bookmall/cell/change`）的频道：推荐 16 / 看剧 8 / 漫剧 24。
-///
-/// 推荐频道尤其需要第二段：第一段只回 2 张卡且没有翻页游标，第二段回 5 张并给出游标
-/// （实测 `series_title`/`video_data` 计数 2→5）。它的卡是模板卡（`show_type=407`），
-/// 标题/封面走 `series_title`/`series_cover` 而不是 `title`/`cover`，且精确的系列 id
-/// 在 `series_id_str`（数字型 `series_id` 已被上游截断）—— 这三处映射在
-/// `models/media_item.dart` 的 `MediaItem.fromRaw` 里处理。
-const _seriesFlowTabs = {8, 16, 24};

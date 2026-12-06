@@ -1024,10 +1024,7 @@ class _Volume {
   )..layout(maxWidth: maxWidth);
 
   static List<Color> _fallbackGradient(String kind) => switch (kind) {
-    'video' => const [Color(0xFF734740), Color(0xFF242428)],
-    'manju' => const [Color(0xFF8B557E), Color(0xFF35283D)],
     'manga' => const [Color(0xFF6F6887), Color(0xFF343349)],
-    'audio' => const [Color(0xFF426C78), Color(0xFF233B42)],
     _ => const [Color(0xFF6A7964), Color(0xFF293C35)],
   };
 }

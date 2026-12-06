@@ -81,9 +81,7 @@ class ShelfStore {
       if (id is! String || key != keyFor('book', id)) continue;
       final bookId = readerId.firstMatch(id)?.group(1);
       if (bookId == null || !ShelfIdentity.isValidContentId(bookId)) continue;
-      if ((raw['source'] != null && raw['source'] != ShelfIdentity.fanqie) ||
-          raw['seriesId'] != null ||
-          raw['episodeId'] != null) {
+      if (raw['source'] != null && raw['source'] != ShelfIdentity.fanqie) {
         continue;
       }
       final target = keyFor('book', bookId, source: shuqiSourceId);
@@ -95,9 +93,7 @@ class ShelfStore {
         if (item == null ||
             item.id != bookId ||
             item.kind != 'book' ||
-            !isShuqiItem(item) ||
-            item.seriesId != null ||
-            item.episodeId != null) {
+            !isShuqiItem(item)) {
           continue;
         }
       } else {
@@ -269,7 +265,7 @@ class ShelfStore {
     };
     for (final record in current) {
       if (record.item.source != ShelfIdentity.fanqie ||
-          (record.item.seriesId ?? record.item.id).startsWith('local_')) {
+          record.item.id.startsWith('local_')) {
         continue;
       }
       writes.putIfAbsent(keyOf(record.item), () => null);
@@ -294,8 +290,6 @@ class ShelfStore {
     if (item.categories.isNotEmpty) 'categories': item.categories,
     if (item.creationStatus >= 0) 'creationStatus': item.creationStatus,
     if (item.wordNumber > 0) 'wordNumber': item.wordNumber,
-    'seriesId': item.seriesId,
-    'episodeId': item.episodeId,
     'addedAt': addedAt.millisecondsSinceEpoch,
   };
 
@@ -347,8 +341,6 @@ class ShelfStore {
       wordNumber: raw['wordNumber'] is num
           ? (raw['wordNumber'] as num).toInt()
           : 0,
-      seriesId: raw['seriesId']?.toString(),
-      episodeId: raw['episodeId']?.toString(),
     );
   }
 

@@ -96,7 +96,5 @@ void main() {
 
     expect(homeFileCode(book('7123456')), 'NOV-23456');
     expect(homeFileCode(book('42')), 'NOV-00042');
-    expect(homeFileCode(book('x9001y', kind: 'video')), 'VID-09001');
-    expect(homeFileCode(book('88', kind: 'audio')), 'AUD-00088');
   });
 }

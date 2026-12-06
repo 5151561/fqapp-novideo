@@ -1,4 +1,3 @@
-import '../services/supported_media.dart';
 import '../widgets/tablet_layout.dart';
 import '../widgets/desktop_chapter_sidebar.dart';
 import '../services/fanqie_sync_service.dart';
@@ -23,7 +22,7 @@ import '../services/chapter_download.dart';
 import '../services/connectivity_status.dart';
 import '../services/library_store.dart';
 import '../services/media_history_store.dart';
-import '../services/player_history.dart';
+import '../services/reading_resume.dart';
 import '../services/reader_history.dart';
 import '../services/shelf_store.dart';
 import '../services/user_facing_error.dart';
@@ -215,7 +214,7 @@ class _DetailPageState extends State<DetailPage> {
   bool get _supported => kindLabels.containsKey(widget.item.kind);
   bool get _isManga => widget.item.kind == 'manga';
   bool get _isBook => widget.item.kind == 'book';
-  String get _contentId => widget.item.seriesId ?? widget.item.id;
+  String get _contentId => widget.item.id;
   String get _chapterUnit => _isManga ? '话' : '章';
 
   /// Archives header title per content kind; follows the kind labels (小说详情,
@@ -308,7 +307,7 @@ class _DetailPageState extends State<DetailPage> {
         active.addListener(_onDownloadChanged);
       }
     }
-    if (SupportedMedia.allowsKind(widget.item.kind)) _load();
+    _load();
     unawaited(_loadCatalogueOrder());
   }
 
@@ -598,12 +597,6 @@ class _DetailPageState extends State<DetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (!SupportedMedia.allowsKind(widget.item.kind)) {
-      return Scaffold(
-        appBar: AppBar(),
-        body: const Center(child: Text('暂不支持该类型内容')),
-      );
-    }
     final palette = HomePalette.of(context);
     final style = AppUiScope.of(context);
     _anchors.noteLayoutStyle(style);
@@ -972,7 +965,7 @@ class _DetailPageState extends State<DetailPage> {
       key: contentAnchorKey('directory/chapter:${chapter.itemId}'),
       child: DetailArchiveChapterRow(
         key: ValueKey('detail-directory-entry-$index'),
-        index: chapter.hasKnownIndex ? index : null,
+        index: index,
         title: chapter.title,
         current: _resumeIndex == index,
         cached: _cachedChapterIds.contains(chapter.itemId),
@@ -2056,7 +2049,7 @@ class _DetailPageState extends State<DetailPage> {
   }
 
   int? _savedIndex(Map<String, dynamic>? saved) =>
-      resumeEpisodeIndex(saved, _allChapters);
+      resumeChapterIndex(saved, _allChapters);
 
   Future<void> _refreshResume() async {
     final generation = ++_historyGeneration;
@@ -2193,7 +2186,6 @@ class _DetailPageState extends State<DetailPage> {
   }
 
   Future<void> _openChapter(Chapter chapter, {bool replace = false}) async {
-    if (!SupportedMedia.allowsKind(widget.item.kind)) return;
     // An explicit chapter selection supersedes any pending resume lookup.
     ++_openGeneration;
     ++_historyGeneration;
@@ -2208,7 +2200,7 @@ class _DetailPageState extends State<DetailPage> {
         readerStore: widget.readerStore,
         chapters: _allChapters,
         startIndex: startIndex,
-        // 阅读器内「加入书架」沿用它：书架 key 需要 seriesId/kind 一致（#103）。
+        // 阅读器内「加入书架」沿用它：书架 key 需要 id/kind 一致（#103）。
         shelfItem: widget.item,
       ),
       _ => ReaderPage(
@@ -2296,7 +2288,6 @@ Future<void> openBookDetail(
   MediaItem item, {
   BookOpenEntry entry = BookOpenEntry.discover,
 }) async {
-  if (!SupportedMedia.allowsKind(item.kind)) return;
   // 书旗条目走自己的详情页：它的 bookId 是另一套命名空间，番茄的 DetailPage
   // 会拿这个 id 去查番茄接口，必然查不到。
   if (isShuqiItem(item)) {
@@ -2314,9 +2305,7 @@ Future<void> openBookDetail(
   }
   final preferences = BookOpenPreferences.instance;
   await preferences.load();
-  if (!context.mounted || !SupportedMedia.allowsKind(item.kind)) {
-    return;
-  }
+  if (!context.mounted) return;
   await Navigator.push(
     context,
     MaterialPageRoute<void>(

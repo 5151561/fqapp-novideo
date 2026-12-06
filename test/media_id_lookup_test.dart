@@ -9,9 +9,9 @@ void main() {
   const id = '7677801492920667198';
   const metadata = {
     'book_id': id,
-    'book_name': '漫剧作品',
-    'genre': '205',
-    'genre_type': '2150',
+    'book_name': '漫画作品',
+    'genre': '1',
+    'genre_type': '110',
   };
   http.Response json(Object payload, [int status = 200]) =>
       http.Response.bytes(utf8.encode(jsonEncode(payload)), status);
@@ -33,8 +33,7 @@ void main() {
       expect(requests.single.path, '/api/v1/books/$id/detail');
       expect(requests.single.queryParameters, isEmpty);
       expect(item.id, id);
-      expect(item.seriesId, id);
-      expect(item.kind, 'manju');
+      expect(item.kind, 'manga');
     },
   );
 

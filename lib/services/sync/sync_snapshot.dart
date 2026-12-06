@@ -18,17 +18,12 @@ class SyncSnapshot {
     for (final item in raw['shelf'] as List) {
       final v = Map<String, dynamic>.from(item as Map);
       if (!_legacySource(v)) continue;
-      values['s|${v['kind']}|${v['seriesId'] ?? v['id']}'] = v;
+      values['s|${v['kind']}|${v['id']}'] = v;
     }
     for (final item in raw['history'] as List) {
       final v = Map<String, dynamic>.from(item as Map);
       if (!_legacySource(v)) continue;
       values['h|${v['kind']}|${v['id']}'] = v;
-    }
-    for (final item in raw['watched'] as List) {
-      for (final e in (item['episodes'] as Map).entries) {
-        values['w|${item['id']}|${e.key}'] = {'at': e.value};
-      }
     }
     return SyncSnapshot(values);
   }
@@ -46,24 +41,14 @@ class SyncSnapshot {
   static void validateKey(String key, Map<String, dynamic>? value) {
     final parts = key.split('|');
     final id = RegExp(r'^[a-zA-Z0-9_-]{1,128}$');
-    const kinds = {'book', 'audio', 'video', 'manju', 'manga'};
     if (parts.length != 3 ||
-        !{'s', 'h', 'w'}.contains(parts[0]) ||
+        !{'s', 'h'}.contains(parts[0]) ||
         !id.hasMatch(parts[2]) ||
-        (parts[0] == 'w'
-            ? !id.hasMatch(parts[1])
-            : !kinds.contains(parts[1]))) {
+        !ShelfIdentity.kinds.contains(parts[1])) {
       throw const FormatException('同步记录标识无效');
     }
     if (value == null) return;
-    if (parts[0] == 'w') {
-      final at = value['at'];
-      if (at is! int || at < 0 || at > 8640000000000000) {
-        throw const FormatException('已看记录时间无效');
-      }
-    } else if (value['kind'] != parts[1] ||
-        (parts[0] == 's' ? value['seriesId'] ?? value['id'] : value['id']) !=
-            parts[2]) {
+    if (value['kind'] != parts[1] || value['id'] != parts[2]) {
       throw const FormatException('同步记录内容与标识不一致');
     }
   }
@@ -82,20 +67,12 @@ class SyncSnapshot {
     return SyncSnapshot.fromBackup(result.toBackup());
   }
   LibraryBackup toBackup() {
-    final watched = <String, Map<String, int>>{};
-    for (final e in values.entries.where((e) => e.key.startsWith('w|'))) {
-      final p = e.key.split('|');
-      (watched[p[1]] ??= {})[p[2]] = e.value['at'] as int;
-    }
     final raw = {
       'format': 'fqapp.library-backup',
       'version': 1,
       'createdAt': 0,
       'shelf': domain('s|').values.toList(),
       'history': domain('h|').values.toList(),
-      'watched': [
-        for (final e in watched.entries) {'id': e.key, 'episodes': e.value},
-      ],
       'excludedLocalRecords': 0,
     };
     return LibraryBackup.decode(

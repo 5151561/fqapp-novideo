@@ -12,9 +12,6 @@ import 'package:fqapp/widgets/home/classic_home_tab_bar.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  // 单项宽 46（选中样式 17 × 两字 + 2×6 padding）。
-  const itemWidth = 46.0;
-
   Widget host({
     required int selected,
     required Size size,
@@ -42,62 +39,6 @@ void main() {
       .widget<SingleChildScrollView>(find.byType(SingleChildScrollView))
       .controller!;
 
-  testWidgets('选中屏外标签时自动居中滚进视野', (tester) async {
-    // 200 宽 < 自然总宽 402 → 溢出 202，可滚动。
-    const size = Size(200, 600);
-    await tester.binding.setSurfaceSize(size);
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    await tester.pumpWidget(host(selected: 0, size: size));
-    await tester.pumpAndSettle();
-    final controller = controllerOf(tester);
-    expect(controller.offset, 0);
-    expect(
-      controller.position.maxScrollExtent,
-      moreOrLessEquals(202, epsilon: 0.5),
-    );
-
-    // 切到第 4 项（index 3）：中心 = 16 + 3×(46+8) + 23 = 201，
-    // 居中目标 = 201 − 200/2 = 101，落在 [0,148] 内。
-    await tester.pumpWidget(host(selected: 3, size: size));
-    await tester.pumpAndSettle();
-    expect(controller.offset, moreOrLessEquals(101, epsilon: 0.5));
-
-    // 选中标签真的居中且完整可见。
-    final tabRect = tester.getRect(
-      find.byKey(const ValueKey('home_category_3')),
-    );
-    expect(tabRect.center.dx, moreOrLessEquals(100, epsilon: 1));
-    expect(tabRect.left, greaterThanOrEqualTo(0));
-    expect(tabRect.right, lessThanOrEqualTo(200));
-  });
-
-  testWidgets('减弱动态效果下选中即跳变居中，不做滚动动画', (tester) async {
-    const size = Size(200, 600);
-    await tester.binding.setSurfaceSize(size);
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    await tester.pumpWidget(
-      host(selected: 3, size: size, disableAnimations: true),
-    );
-    // 仅一帧：jumpTo 在帧后同步落位，动画路径此时还停在起点附近。
-    await tester.pump();
-    final controller = controllerOf(tester);
-    expect(controller.offset, moreOrLessEquals(101, epsilon: 0.5));
-  });
-
-  testWidgets('eink 同样跳变居中', (tester) async {
-    einkModeNotifier.value = true;
-    addTearDown(() => einkModeNotifier.value = false);
-    const size = Size(200, 600);
-    await tester.binding.setSurfaceSize(size);
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    await tester.pumpWidget(host(selected: 3, size: size));
-    await tester.pump();
-    expect(controllerOf(tester).offset, moreOrLessEquals(101, epsilon: 0.5));
-  });
-
   testWidgets('溢出条中已完整可见的标签切换时不额外居中', (tester) async {
     const size = Size(240, 600);
     await tester.binding.setSurfaceSize(size);
@@ -118,29 +59,6 @@ void main() {
       tester.getCenter(find.byKey(const ValueKey('home_tab_indicator'))).dx,
       closeTo(target.center.dx, 0.1),
     );
-  });
-
-  testWidgets('标签不足一屏时整组居中且不滚动', (tester) async {
-    // 800 宽：间距被撑到上限 8+12=20，自然总宽 442 < 800 → 整组居中。
-    const size = Size(800, 600);
-    await tester.binding.setSurfaceSize(size);
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    await tester.pumpWidget(host(selected: 0, size: size));
-    await tester.pumpAndSettle();
-    final controller = controllerOf(tester);
-    expect(controller.offset, 0);
-    expect(controller.position.maxScrollExtent, 0);
-
-    // 首项左 = (800 − 442)/2 = 179，末项右 = 179 + 442 = 621，
-    // 组中心 = 400 = 视口中心。
-    final first = tester.getRect(find.byKey(const ValueKey('home_category_0')));
-    final last = tester.getRect(find.byKey(const ValueKey('home_category_6')));
-    expect(first.left, moreOrLessEquals(179, epsilon: 1));
-    expect(last.right, moreOrLessEquals(621, epsilon: 1));
-    expect((first.left + last.right) / 2, moreOrLessEquals(400, epsilon: 1));
-    // 单项宽仍是预留的 46。
-    expect(first.width, moreOrLessEquals(itemWidth, epsilon: 0.5));
   });
 
   testWidgets('切换标签时下划线在标签中心之间滑动', (tester) async {

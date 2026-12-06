@@ -36,7 +36,6 @@ void main() {
         await ShelfGroupStore.instance.init();
         await Hive.openBox<dynamic>('home_feed_cache_v1');
         await Hive.openBox<dynamic>('rank_cache_v1');
-        await Hive.openBox<dynamic>('watched_episodes');
         await AiReadingController.instance.init();
       });
       const channel = MethodChannel('plugins.flutter.io/path_provider');

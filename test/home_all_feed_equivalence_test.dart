@@ -6,11 +6,10 @@ import 'package:fqapp/services/api_client.dart';
 
 /// 「全部」页的来源基线：推荐流为主，漫画搜索是降级与翻页时的补充来源。
 /// 首次页（推荐流不可用）与翻页共用同一份组装实现，这组测试锁定结果
-/// 顺序、跨页去重、分页游标与错误透传，并确认不再请求短剧/漫剧/听书。
+/// 顺序、跨页去重、分页游标与错误透传。
 void main() {
-  test('首屏与翻页都不再请求短剧、漫剧、听书', () async {
+  test('首屏与翻页只请求推荐流和小说/漫画搜索', () async {
     final queries = <String>[];
-    final removedLoaders = <String>[];
     final tabTypes = <int>{};
     final provider = NotifierProvider<HomeNotifier, HomeState>(
       () => HomeNotifier(
@@ -27,14 +26,6 @@ void main() {
           queries.add(query);
           return const <SearchTab>[];
         },
-        audioSearchLoader: ({int offset = 0}) async {
-          removedLoaders.add('听书');
-          return const <SearchTab>[];
-        },
-        manjuSearchLoader: ({int offset = 0}) async {
-          removedLoaders.add('漫剧');
-          return const <SearchTab>[];
-        },
       ),
     );
     final container = ProviderContainer();
@@ -46,7 +37,6 @@ void main() {
     await notifier.loadMore();
 
     expect(container.read(provider).items.map((item) => item.id), ['b0', 'b5']);
-    expect(removedLoaders, isEmpty);
     expect(queries.toSet().difference({'小说', '漫画'}), isEmpty);
     expect(tabTypes, {2});
     expect(container.read(provider).hasMore, isFalse);

@@ -195,7 +195,6 @@ void main() {
             title: '综合',
             items: [
               _item('novel', '长篇小说', wordNumber: 2000000, score: 9.1),
-              _item('drama', '短剧作品', kind: 'video', ep: '103'),
             ],
             hasMore: false,
           ),
@@ -204,14 +203,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('200万字'), findsWidgets);
-    // 短剧已移除：上游仍可能返回，结果里不再展示。
-    expect(find.text('短剧作品'), findsNothing);
-    expect(find.textContaining('共103集'), findsNothing);
 
     await tester.tap(find.byKey(const Key('search-layout-toggle')));
     await tester.pumpAndSettle();
     expect(find.text('小说 · 200万字 · 9.1分'), findsOneWidget);
-    expect(find.textContaining('共103集'), findsNothing);
   });
 
   testWidgets(
@@ -219,7 +214,7 @@ void main() {
     (tester) async {
       final requests = <(String, int, int)>[];
       final mixed = [
-        for (final kind in ['book', 'video', 'manju', 'manga', 'audio'])
+        for (final kind in ['book', 'manga'])
           _item('shared-id', '$kind 作品', kind: kind),
       ];
       await tester.pumpWidget(
@@ -252,7 +247,7 @@ void main() {
       for (final label in ['综合', '小说', '漫画']) {
         expect(searchSegment(label), findsOneWidget);
       }
-      // 短剧 / 漫剧 / 听书已移除：没有分类页签，综合里也不展示这些命中。
+      // 短剧 / 漫剧 / 听书已移除：没有分类页签。
       for (final label in ['短剧', '漫剧', '听书']) {
         expect(searchSegment(label), findsNothing);
       }

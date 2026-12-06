@@ -17,7 +17,6 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
-import '../../models/media_item.dart';
 import '../../models/reading_stats.dart';
 import '../../services/poster_cache.dart';
 import '../home/home_media_card.dart';
@@ -196,8 +195,7 @@ String _meta(Map<String, dynamic> entry) {
   final opened = DateTime.fromMillisecondsSinceEpoch(time);
   return [
     homeKindLabel(kind),
-    if (episode != null)
-      isVideoKind(kind) ? '看到第${episode + 1}集' : '读到第${episode + 1}章',
+    if (episode != null) '读到第${episode + 1}章',
     if (time > 0) '最近 ${opened.month}月${opened.day}日',
   ].join(' · ');
 }

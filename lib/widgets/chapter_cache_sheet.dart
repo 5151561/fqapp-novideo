@@ -12,7 +12,7 @@ import 'home/home_sheet.dart';
 import 'reader/reader_theme.dart';
 import 'reader/settings/reader_settings_widgets.dart';
 
-/// 章节缓存面板的外壳：听书页用通用 HomeSheetFrame，阅读器用阅读设置面板
+/// 章节缓存面板的外壳：通用 HomeSheetFrame，或阅读器的阅读设置面板
 /// 那套 ReaderSettingsSheetFrame（配色跟随阅读背景 preset）。
 enum ChapterCacheShell { home, reader }
 
@@ -26,13 +26,7 @@ class ChapterCacheSheet extends StatefulWidget {
   final Future<String> Function(Chapter) loader;
   final void Function(Chapter chapter, String text)? onContentAvailable;
 
-  /// 听书页传入的「离线音频」区块。
-  ///
-  /// 文本缓存与音频缓存是两件事（见 issue #81），所以由调用方组装；阅读器和
-  /// 详情页不传这个参数时，面板保持原来的纯文本缓存形态。
-  final Widget? extraSection;
-
-  /// 外壳样式；默认听书页的 HomeSheetFrame。
+  /// 外壳样式；默认通用的 HomeSheetFrame。
   final ChapterCacheShell shell;
 
   /// [ChapterCacheShell.reader] 时使用的阅读配色。
@@ -45,7 +39,6 @@ class ChapterCacheSheet extends StatefulWidget {
     this.includeCurrentChapter = false,
     required this.cache,
     required this.loader,
-    this.extraSection,
     this.onContentAvailable,
     this.shell = ChapterCacheShell.home,
     this.readerPreset = ReaderThemePreset.light,
@@ -241,7 +234,6 @@ class _ChapterCacheSheetState extends State<ChapterCacheSheet> {
         '$capacity 章或 80 MB，超出后清理较久未读的。',
         style: Theme.of(context).textTheme.bodySmall,
       ),
-      if (widget.extraSection != null) widget.extraSection!,
     ];
   }
 
@@ -417,7 +409,6 @@ class _ChapterCacheSheetState extends State<ChapterCacheSheet> {
                 '$capacity 章或 80 MB，超出后清理较久未读的。',
                 style: secondary,
               ),
-              if (widget.extraSection != null) widget.extraSection!,
             ],
           ),
         );
