@@ -10,7 +10,7 @@ import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/reader_device.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_appearance_sheet.dart';
-import 'package:fqapp/widgets/reader/reader_controls.dart';
+import 'package:fqapp/widgets/reader/reader_classic_chrome.dart';
 import 'package:fqapp/widgets/reader/settings/reader_settings_widgets.dart';
 
 import 'support/fakes.dart';
@@ -84,7 +84,7 @@ void main() {
       await _openMenu(tester);
       await tester.tap(find.byKey(const ValueKey('reader-settings')));
       await tester.pumpAndSettle();
-      expect(find.byType(ReaderControls), findsOneWidget);
+      expect(find.byType(ReaderClassicControls), findsOneWidget);
 
       await closeReaderSettingsSheet(tester);
 
@@ -92,7 +92,7 @@ void main() {
         find.byKey(const ValueKey('reader-settings-category-grid')),
         findsNothing,
       );
-      expect(find.byType(ReaderControls), findsOneWidget);
+      expect(find.byType(ReaderClassicControls), findsOneWidget);
       expect(find.byKey(const ValueKey('reader-controls')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

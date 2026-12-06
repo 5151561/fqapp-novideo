@@ -41,7 +41,6 @@ import '../widgets/tab_swipe_area.dart';
 import '../widgets/sliding_tab_indicator.dart';
 import '../widgets/wenku/shelf_options_sheet.dart';
 import '../widgets/wenku/src/app_text.dart';
-import '../widgets/wenku/src/archive_shelf_entry.dart';
 import '../widgets/wenku/wenku_overlay.dart';
 import 'cached_book_reader.dart';
 import 'library_cached_view.dart';

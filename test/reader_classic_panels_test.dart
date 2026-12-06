@@ -22,7 +22,6 @@ import 'package:fqapp/widgets/reader/reader_appearance_sheet.dart';
 import 'package:fqapp/widgets/reader/reader_bookmarks_panel.dart';
 import 'package:fqapp/widgets/reader/reader_classic_chrome.dart';
 import 'package:fqapp/widgets/reader/reader_directory_sheet.dart';
-import 'package:fqapp/widgets/reader/reader_find_panel.dart';
 import 'package:fqapp/widgets/reader/reader_theme.dart';
 import 'package:fqapp/widgets/reader/settings/reader_settings_widgets.dart';
 
@@ -632,87 +631,6 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
-  });
-
-  group('章内查找', () {
-    testWidgets(
-      'classic result list keeps UTF-16 offsets and returns a match',
-      (tester) async {
-        final launched = await _launch<ReaderFindMatch>(
-          tester,
-          const ReaderFindPanel(
-            paragraphs: [ReaderFindParagraph(start: 40, text: '😀 中文内容中文')],
-            preset: ReaderThemePreset.light,
-          ),
-          size: const Size(390, 844),
-        );
-
-        expect(find.byType(ReaderSettingsSheetFrame), findsOneWidget);
-        expect(find.text('章内查找'), findsOneWidget);
-        final field = find.byKey(const ValueKey('reader-find-field'));
-        expect(tester.widget<TextField>(field).autofocus, isTrue);
-
-        await tester.enterText(field, '中文');
-        await tester.pump(const Duration(milliseconds: 200));
-        await tester.pump();
-        expect(find.text('2 处匹配'), findsOneWidget);
-        expect(
-          find.byKey(const ValueKey('reader-find-result-0')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey('reader-find-results')),
-          findsOneWidget,
-        );
-
-        // Tap the second hit: display offsets stay exact (surrogate pairs count
-        // two UTF-16 units, exactly like the reader engine's mapping).
-        await tester.tap(find.byKey(const ValueKey('reader-find-result-1')));
-        await tester.pumpAndSettle();
-        final match = launched.value!;
-        expect((match.start, match.end), (47, 49));
-      },
-    );
-
-    testWidgets('classic re-runs the query when the body updates', (
-      tester,
-    ) async {
-      final paragraphs = ValueNotifier<List<ReaderFindParagraph>>([
-        const ReaderFindParagraph(start: 0, text: '原文 山中 内容'),
-      ]);
-      addTearDown(paragraphs.dispose);
-      await _launch<ReaderFindMatch>(
-        tester,
-        ValueListenableBuilder<List<ReaderFindParagraph>>(
-          valueListenable: paragraphs,
-          builder: (_, value, _) => ReaderFindPanel(
-            // A new list identity is what the page hands over after AI or a
-            // text replacement rewrote the body.
-            paragraphs: value,
-            preset: ReaderThemePreset.light,
-          ),
-        ),
-      );
-      await tester.enterText(
-        find.byKey(const ValueKey('reader-find-field')),
-        '山中',
-      );
-      await tester.pump(const Duration(milliseconds: 200));
-      await tester.pump();
-      expect(find.text('1 处匹配'), findsOneWidget);
-
-      paragraphs.value = const [
-        ReaderFindParagraph(start: 0, text: '更新后的正文 山中 又一处 山中'),
-      ];
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      await tester.pumpAndSettle();
-      expect(find.text('2 处匹配'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('reader-find-result-1')));
-      await tester.pumpAndSettle();
-      expect((tester.takeException()), isNull);
-      expect(find.text('3 处匹配'), findsNothing);
-    });
   });
 
   group('书签', () {

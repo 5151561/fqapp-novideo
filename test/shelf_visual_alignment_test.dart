@@ -8,7 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/widgets/shelf/shelf_empty.dart';
-import 'package:fqapp/widgets/wenku/shelf_toolbar.dart';
 import 'package:fqapp/widgets/wenku/wenku_icons.dart';
 import 'package:fqapp/widgets/wenku/wenku_theme.dart';
 
@@ -75,23 +74,5 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('shelf-clear-filters')), findsOneWidget);
-  });
-
-  testWidgets('今日已读胶囊在墨水屏下使用纯黑描边', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: WenkuTheme.create(Brightness.light),
-        home: const Scaffold(body: ShelfTodayReadingPill(minutes: 0)),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final pill = tester.widget<Container>(
-      find
-          .ancestor(of: find.text('今日已读0分钟'), matching: find.byType(Container))
-          .first,
-    );
-    final border = (pill.decoration! as BoxDecoration).border;
-    expect(border, isNotNull);
-    expect((border! as Border).top.color, Colors.black);
   });
 }

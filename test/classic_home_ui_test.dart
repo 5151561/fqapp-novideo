@@ -23,9 +23,7 @@ import 'package:fqapp/widgets/home/home_archive.dart';
 import 'package:fqapp/widgets/home/home_cell_blocks.dart';
 import 'package:fqapp/widgets/home/home_design.dart';
 import 'package:fqapp/widgets/home/home_hero.dart';
-import 'package:fqapp/widgets/home/home_masthead.dart';
 import 'package:fqapp/widgets/home/home_media_card.dart';
-import 'package:fqapp/widgets/home/home_rank_shelf.dart';
 import 'package:fqapp/widgets/home/home_reading_row.dart';
 import 'package:fqapp/widgets/home/home_shelf.dart';
 import 'package:fqapp/widgets/home/home_tab_bar.dart';
@@ -324,7 +322,6 @@ void main() {
           ),
         ),
       );
-      expect(find.byType(HomeRankShelf), findsNothing);
       expect(find.byType(HomeSectionHeader), findsOneWidget);
       expect(find.byType(HomeSectionLabel), findsNothing);
       expect(find.byType(HomeCode), findsNothing);
@@ -397,7 +394,6 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(HomeRankShelf), findsNothing);
     final cellState = tester.state(find.byType(HomeRankCell));
     await tester.tap(find.text('完本榜'));
     await tester.pump();
@@ -564,7 +560,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.state(find.byType(HomePage)), same(pageState));
     expect(loads, before);
-    expect(find.byType(HomeMasthead), findsNothing);
     expect(find.byType(HomeHero), findsOneWidget);
     expect(find.byType(HomeSectionLabel), findsNothing);
     expect(find.byType(ClassicHomeSkeleton), findsNothing);

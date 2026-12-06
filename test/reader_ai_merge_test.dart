@@ -12,11 +12,10 @@ import 'package:fqapp/services/ai_reading/ai_settings.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_bookmark_store.dart';
 import 'package:fqapp/services/reader_device.dart';
-import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/services/text_replacement_engine.dart';
 import 'package:fqapp/services/text_replacement_store.dart';
 import 'package:fqapp/widgets/reader/reader_chapter_layout.dart';
-import 'package:fqapp/widgets/reader/reader_controls.dart';
+import 'package:fqapp/widgets/reader/reader_classic_chrome.dart';
 import 'package:fqapp/widgets/reader/reader_joined_scroll.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
 import 'package:fqapp/widgets/reader/reader_paragraph_menu.dart';
@@ -153,73 +152,6 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
-
-  testWidgets('six Wenku dock callbacks survive with and without optional AI', (
-    tester,
-  ) async {
-    await _prepare(tester, size: const Size(280, 560));
-    final calls = <String>[];
-    for (final withAi in [false, true]) {
-      calls.clear();
-      await tester.pumpWidget(
-        _app(
-          Scaffold(
-            body: ReaderControls(
-              preferences: const ReaderPreferences(),
-              chapterIndex: 0,
-              chapterTitle: '甲章',
-              fraction: .25,
-              animation: const AlwaysStoppedAnimation(1.0),
-              previewing: false,
-              onPrevious: null,
-              onNext: () {},
-              onPreview: (_) {},
-              onCommitted: (_) {},
-              onPreviewChanged: (_) {},
-              onDirectory: () => calls.add('catalogue'),
-              onBookmarks: () => calls.add('bookmarks'),
-              onAppearance: () => calls.add('settings'),
-              onOperations: () => calls.add('operations'),
-              onFind: () => calls.add('find'),
-              onNight: () => calls.add('night'),
-              onAi: withAi ? () => calls.add('ai') : null,
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      for (final key in [
-        'reader-catalogue-entry',
-        'reader-bookmarks-entry',
-        'reader-settings',
-        'reader-operations-entry',
-        'reader-find-entry',
-        'reader-night-entry',
-      ]) {
-        final action = find.byKey(ValueKey(key));
-        expect(action.hitTestable(), findsOneWidget);
-        await tester.tap(action);
-        await tester.pumpAndSettle();
-      }
-      final ai = find.byKey(const ValueKey('reader-ai'));
-      expect(ai, withAi ? findsOneWidget : findsNothing);
-      if (withAi) {
-        expect(ai.hitTestable(), findsOneWidget);
-        await tester.tap(ai);
-        await tester.pumpAndSettle();
-      }
-      expect(calls, [
-        'catalogue',
-        'bookmarks',
-        'settings',
-        'operations',
-        'find',
-        'night',
-        if (withAi) 'ai',
-      ]);
-      expect(tester.takeException(), isNull);
-    }
-  });
 
   testWidgets(
     'narrow selection bar scrolls to both bookmark and missed change',
@@ -370,18 +302,13 @@ ReaderPage _reader(
 
 ReaderPagedView _pager(WidgetTester tester) =>
     tester.widget<ReaderPagedView>(find.byType(ReaderPagedView));
-ReaderControls _controls(WidgetTester tester) => tester.widget<ReaderControls>(
-  find.byType(ReaderControls, skipOffstage: false),
-);
+ReaderClassicControls _controls(WidgetTester tester) =>
+    tester.widget<ReaderClassicControls>(
+      find.byType(ReaderClassicControls, skipOffstage: false),
+    );
 
 Future<Finder> _openAiPanel(WidgetTester tester) async {
-  final onAi = _controls(tester).onAi;
-  expect(
-    onAi,
-    isNotNull,
-    reason: 'Current chapter must own an enabled AI view.',
-  );
-  onAi!();
+  _controls(tester).onAi();
   await tester.pumpAndSettle();
   final toggle = find.widgetWithText(SwitchListTile, '本次看原文');
   expect(toggle, findsOneWidget);

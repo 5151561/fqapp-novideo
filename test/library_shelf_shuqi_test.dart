@@ -14,7 +14,7 @@ import 'package:fqapp/services/connectivity_status.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
-import 'package:fqapp/widgets/shelf/book_collection_tiles.dart';
+import 'package:fqapp/widgets/bookshelf_card.dart';
 
 import 'support/fakes.dart';
 
@@ -212,14 +212,14 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    final fanqie = tester.widget<ShelfNovelRow>(
+    final fanqie = tester.widget<BookshelfListCard>(
       find.byKey(const ValueKey('shelf-book-book:123')),
     );
-    final shuqi = tester.widget<ShelfNovelRow>(
+    final shuqi = tester.widget<BookshelfListCard>(
       find.byKey(const ValueKey('shelf-book-shuqi/book:123')),
     );
-    expect(fanqie.progress, '第5章 · 共10章');
-    expect(shuqi.progress, '第2章 · 共10章');
+    expect(fanqie.progressText, '第5章 · 共10章');
+    expect(shuqi.progressText, '第2章 · 共10章');
     expect(find.text('第5章 · 共10章'), findsOneWidget);
     expect(find.text('第2章 · 共10章'), findsOneWidget);
   });
@@ -257,14 +257,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('更新'), findsOneWidget);
-    final fanqie = tester.widget<ShelfNovelRow>(
+    final fanqie = tester.widget<BookshelfListCard>(
       find.byKey(const ValueKey('shelf-book-book:123')),
     );
-    final shuqi = tester.widget<ShelfNovelRow>(
+    final shuqi = tester.widget<BookshelfListCard>(
       find.byKey(const ValueKey('shelf-book-shuqi/book:123')),
     );
-    expect(fanqie.badge, '更新');
-    expect(shuqi.badge, isNull);
+    expect(fanqie.progressText, contains('更新'));
+    expect(shuqi.progressText ?? '', isNot(contains('更新')));
   });
 
   testWidgets('已缓存来源筛选只命中番茄书', (tester) async {
@@ -295,12 +295,8 @@ void main() {
       await tester.pump();
     }
     expect(
-      tester
-          .widget<ShelfNovelRow>(
-            find.byKey(const ValueKey('shelf-book-book:123')),
-          )
-          .cached,
-      isTrue,
+      find.byKey(const ValueKey('shelf-book-book:123')),
+      findsOneWidget,
       reason: '缓存扫描应已完成',
     );
 

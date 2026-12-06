@@ -26,7 +26,6 @@ import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/widgets/reader/reader_chrome.dart';
 import 'package:fqapp/widgets/reader/reader_classic_chrome.dart';
 import 'package:fqapp/widgets/reader/reader_classic_more_sheet.dart';
-import 'package:fqapp/widgets/reader/reader_controls.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
 import 'package:fqapp/widgets/reader/reader_theme.dart';
 import 'package:fqapp/widgets/reader/reader_toast.dart';
@@ -218,7 +217,6 @@ void main() {
       // 经典分支不画玻璃坞与边缘模糊。
       expect(find.byKey(const ValueKey('reader-liquid-dock')), findsNothing);
       expect(find.byType(ReaderEdgeBlur), findsNothing);
-      expect(find.byType(ReaderControls), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
     } finally {

@@ -14,7 +14,7 @@ import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/services/reader_underline_store.dart';
 import 'package:fqapp/widgets/reader/reader_joined_scroll.dart';
 import 'package:fqapp/widgets/reader/reader_appearance_sheet.dart';
-import 'package:fqapp/widgets/reader/reader_controls.dart';
+import 'package:fqapp/widgets/reader/reader_classic_chrome.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
 import 'package:fqapp/widgets/reader/reader_scroll_mode_setting.dart';
 
@@ -201,7 +201,9 @@ void main() {
         tester.getCenter(find.byKey(const ValueKey('reader-page-surface'))),
       );
       await tester.pumpAndSettle();
-      tester.widget<ReaderControls>(find.byType(ReaderControls)).onAppearance();
+      tester
+          .widget<ReaderClassicControls>(find.byType(ReaderClassicControls))
+          .onAppearance();
       await tester.pumpAndSettle();
       final sheet = tester.widget<ReaderAppearanceSheet>(
         find.byType(ReaderAppearanceSheet),

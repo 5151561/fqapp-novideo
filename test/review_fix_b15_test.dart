@@ -1,43 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fqapp/models/search_discovery.dart';
 import 'package:fqapp/widgets/detail/detail_description.dart';
-import 'package:fqapp/widgets/search/search_discovery.dart';
 
 void main() {
-  testWidgets('highlighted search suggestions honor the ambient text scaler', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: const TextScaler.linear(2.0)),
-          child: child!,
-        ),
-        home: Scaffold(
-          body: SearchSuggestionList(
-            suggestions: const [
-              SearchSuggestion(text: 'hello', highlighted: '<em>he</em>llo'),
-            ],
-            onSelect: (_) {},
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
-
-    final rich = tester.widget<RichText>(
-      find.byWidgetPredicate(
-        (widget) => widget is RichText && widget.text.toPlainText() == 'hello',
-      ),
-    );
-    expect(rich.textScaler.scale(14), 28);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('description measurement merges the ambient text style', (
     tester,
   ) async {

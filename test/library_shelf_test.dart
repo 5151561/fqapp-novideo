@@ -25,7 +25,6 @@ import 'package:fqapp/services/secure_key_provider.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
 import 'package:fqapp/widgets/home/home_reading_row.dart';
-import 'package:fqapp/widgets/wenku/wenku_reveal.dart';
 
 import 'support/fakes.dart';
 
@@ -467,22 +466,6 @@ void main() {
       expect(find.byKey(const Key('library-import-button')), findsOneWidget);
       expect(find.byKey(const Key('library-more-button')), findsOneWidget);
       expect(find.byKey(const Key('shelf-category')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('首屏条目使用 LoadedContentSequence / LoadedContentItem 入场', (
-      tester,
-    ) async {
-      addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-      await tester.runAsync(() async {
-        await ShelfStore.instance.add(_item('a', title: '甲书'));
-        await ShelfStore.instance.add(_item('b', title: '乙书'));
-      });
-      await tester.pumpWidget(_app(cache: MemoryChapterCache()));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(LoadedContentSequence), findsOneWidget);
-      expect(find.byType(LoadedContentItem), findsNWidgets(2));
       expect(tester.takeException(), isNull);
     });
 

@@ -27,11 +27,8 @@ import 'package:fqapp/services/shelf_view_store.dart';
 import 'package:fqapp/widgets/bookshelf_card.dart';
 import 'package:fqapp/widgets/tab_swipe_area.dart';
 import 'package:fqapp/widgets/home/home_chip.dart';
-import 'package:fqapp/widgets/shelf/shelf_collection_view.dart';
 import 'package:fqapp/widgets/shelf/shelf_design.dart';
-import 'package:fqapp/widgets/wenku/archive_shelf.dart';
 import 'package:fqapp/widgets/wenku/book_collection_layout.dart';
-import 'package:fqapp/widgets/wenku/shelf_toolbar.dart';
 import 'package:fqapp/widgets/wenku/wenku_archive.dart';
 
 import 'support/fakes.dart';
@@ -618,9 +615,6 @@ void main() {
         expect(find.text('5/20'), findsOneWidget);
         expect(find.text('第5章 · 共20章'), findsOneWidget);
         expect(find.byType(ArchiveMasthead), findsNothing);
-        expect(find.byType(ArchiveFileCarousel), findsNothing);
-        expect(find.byType(ShelfToolbar), findsNothing);
-        expect(find.byType(ShelfCollectionView), findsNothing);
         expect(ShelfViewStore.instance.mode, BookCollectionMode.shelfGrid);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
@@ -679,7 +673,6 @@ void main() {
           expect(prefs.getString('shelfGridDensity'), '3x4');
           expect(tester.state(find.byType(LibraryPage)), same(state));
           expect(ClassicShelfLayout.instance.value, layout);
-          expect(find.byType(ArchiveFileCarousel), findsNothing);
         }
         await tester.pumpWidget(const SizedBox.shrink());
         ClassicShelfLayout.instance.resetForTest();

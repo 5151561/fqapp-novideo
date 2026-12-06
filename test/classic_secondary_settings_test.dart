@@ -15,7 +15,6 @@ import 'package:fqapp/pages/api_service_page.dart';
 import 'package:fqapp/pages/fanqie_history_import_page.dart';
 import 'package:fqapp/pages/library_backup_page.dart';
 import 'package:fqapp/pages/log_viewer_page.dart';
-import 'package:fqapp/pages/reading_statistics_page.dart';
 import 'package:fqapp/pages/text_replacement_page.dart';
 import 'package:fqapp/services/app_log.dart';
 import 'package:fqapp/services/app_theme.dart';
@@ -23,10 +22,6 @@ import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/text_replacement_store.dart';
 import 'package:fqapp/widgets/home/home_feed_states.dart';
-import 'package:fqapp/widgets/mine/classic_mine_heatmap.dart';
-import 'package:fqapp/widgets/mine/classic_mine_summary.dart';
-import 'package:fqapp/widgets/mine/classic_mine_top_books.dart';
-import 'package:fqapp/widgets/mine/mine_summary.dart';
 import 'package:fqapp/widgets/settings/settings_widgets.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
 
@@ -204,24 +199,6 @@ void main() {
     expect(find.text('微信扫一扫，赞赏作者'), findsOneWidget);
     await tester.tap(find.text('关闭'));
     await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('classic statistics uses the 我的 vocabulary', (tester) async {
-    await pumpStyled(
-      tester,
-      const ReadingStatisticsPage(),
-      size: const Size(400, 1200),
-    );
-
-    expect(find.byType(SettingsScaffold), findsOneWidget);
-    expect(find.byType(WenkuPage), findsNothing);
-    expect(find.byType(ClassicMineSummary), findsOneWidget);
-    expect(find.byType(ClassicMineHeatmap), findsOneWidget);
-    expect(find.byType(ClassicMineTopBooks), findsOneWidget);
-    expect(find.byType(MineSummary), findsNothing);
-    expect(find.textContaining('当前文库'), findsOneWidget);
-    expect(find.text('阅读节律'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

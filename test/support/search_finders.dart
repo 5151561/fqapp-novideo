@@ -1,12 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fqapp/widgets/search/search_discovery.dart';
+import 'package:fqapp/widgets/search/classic_search_discovery.dart';
 import 'package:fqapp/widgets/search/search_media_tile.dart';
-import 'package:fqapp/widgets/search/search_score_filter.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
 
-/// Finders for the Wenku8 search page. Tests keep their behavioural
-/// assertions; only how a control is located moved with the ported UI.
+const _scoreThresholds = <double>[0, 8, 9];
+
+String _scoreLabelFor(double value) =>
+    value <= 0 ? '评分不限' : '${value.toInt()} 分以上';
+
+/// Finders for the search page.
 
 /// One category or source segment ('综合' … '听书', '书旗').
 Finder searchSegment(String label) => find.descendant(
@@ -20,7 +23,7 @@ Finder get searchScoreFilter => find.byKey(const Key('search-minimum-score'));
 /// Advances the rating filter until it shows [label] ('评分不限', '8 分以上',
 /// '9 分以上'). The control steps through its thresholds on each tap.
 Future<void> selectSearchScore(WidgetTester tester, String label) async {
-  for (var i = 0; i < SearchScoreFilter.thresholds.length; i++) {
+  for (var i = 0; i < _scoreThresholds.length; i++) {
     final current = find.descendant(
       of: searchScoreFilter,
       matching: find.text(label),
@@ -34,8 +37,8 @@ Future<void> selectSearchScore(WidgetTester tester, String label) async {
 
 /// The rating threshold the filter currently shows, as a number.
 double searchScoreValue(WidgetTester tester) {
-  for (final value in SearchScoreFilter.thresholds) {
-    final label = SearchScoreFilter.labelFor(value);
+  for (final value in _scoreThresholds) {
+    final label = _scoreLabelFor(value);
     if (find
         .descendant(of: searchScoreFilter, matching: find.text(label))
         .evaluate()
@@ -85,7 +88,7 @@ Finder get searchResultsScrollable => find
     .first;
 
 /// The empty-query discovery screen (recent searches and hot list).
-Finder get searchDiscoveryScreen => find.byType(SearchDiscoveryView);
+Finder get searchDiscoveryScreen => find.byType(ClassicSearchDiscoveryView);
 
-/// The first-page skeleton shown while a category loads.
-Finder get searchFirstPageSkeleton => find.byType(SearchSkeleton);
+/// The first-page loading indicator shown while a category loads.
+Finder get searchFirstPageSkeleton => find.byType(CircularProgressIndicator);

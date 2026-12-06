@@ -5,16 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fqapp/models/reading_stats.dart';
 import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/cached_books_page.dart';
 import 'package:fqapp/pages/mine_page.dart';
-import 'package:fqapp/pages/reading_statistics_page.dart';
 import 'package:fqapp/pages/settings_page.dart';
 import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/widgets/home/home_sheet.dart';
-import 'package:fqapp/widgets/mine/mine_heatmap.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
 
 import 'support/mine_navigation.dart';
@@ -188,51 +185,6 @@ void main() {
     expect(decoration.border, isNotNull, reason: 'empty days are outlined');
   });
 
-  testWidgets('recorded zero minutes use the first fill, not the outline', (
-    tester,
-  ) async {
-    final today = DateUtils.dateOnly(DateTime.now());
-    final stats = ReadingStats.from(
-      history: const [],
-      readTime: {
-        'zero-book': {readingDayKey(today): 0.0},
-      },
-    );
-    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: MineHeatmap(stats: stats, today: today),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final index = readingHeatmapDates(
-      today,
-    ).indexWhere((day) => DateUtils.isSameDay(day, today));
-    final todayCell = find.byKey(ValueKey('reading-heatmap-cell-$index'));
-    final zero = tester.widget<DecoratedBox>(
-      find.descendant(of: todayCell, matching: find.byType(DecoratedBox)),
-    );
-    final zeroDecoration = zero.decoration as BoxDecoration;
-    expect(
-      zeroDecoration.border,
-      isNull,
-      reason: 'recorded days are not outlined',
-    );
-    expect(zeroDecoration.color, isNot(Colors.transparent));
-
-    final neverRead = tester.widget<DecoratedBox>(
-      find.descendant(
-        of: find.byKey(const ValueKey('reading-heatmap-cell-0')),
-        matching: find.byType(DecoratedBox),
-      ),
-    );
-    final neverDecoration = neverRead.decoration as BoxDecoration;
-    expect(neverDecoration.color, Colors.transparent);
-    expect(neverDecoration.border, isNotNull);
-  });
-
   for (final media in const {'manga': '漫画'}.entries) {
     testWidgets('retained ${media.key} time reopens the original content ID', (
       tester,
@@ -292,7 +244,7 @@ void main() {
     );
     await tester.ensureVisible(last);
     await tester.pumpAndSettle();
-    final context = tester.element(find.byType(ReadingStatisticsPage));
+    final context = tester.element(find.byType(MinePage));
     await tester.tap(last);
     await tester.pump();
     final page =
@@ -326,7 +278,7 @@ Future<DetailPage> _openRankedTitle(WidgetTester tester, String title) async {
   await tester.scrollUntilVisible(row, 200, scrollable: statisticsScrollable);
   await tester.ensureVisible(row);
   await tester.pumpAndSettle();
-  final context = tester.element(find.byType(ReadingStatisticsPage));
+  final context = tester.element(find.byType(MinePage));
   await tester.tap(row);
   await tester.pump();
   return (observer.lastRoute! as MaterialPageRoute).builder(context)

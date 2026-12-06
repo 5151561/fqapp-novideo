@@ -2,12 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fqapp/models/home_cell.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/app_theme.dart' show einkModeNotifier;
 import 'package:fqapp/widgets/home/home_archive.dart';
-import 'package:fqapp/widgets/home/home_cell_blocks.dart';
-import 'package:fqapp/widgets/home/home_rank_shelf.dart';
 import 'package:fqapp/widgets/home/home_design.dart';
 import 'package:fqapp/widgets/home/home_media_card.dart';
 import 'package:fqapp/widgets/home/home_reading_row.dart';
@@ -365,77 +362,6 @@ void main() {
       expect(title.style!.fontSize, 19);
       expect(title.style!.fontWeight, FontWeight.w700);
       expect(find.text('更多'), findsNothing);
-    });
-  });
-
-  group('HomeRankCell rail', () {
-    HomeCell cellWith(List<MediaItem> books) => HomeCell(
-      showType: 511,
-      name: '排行榜',
-      id: '',
-      style: const {},
-      items: const [],
-      children: [
-        for (final item in books)
-          HomeCell(
-            showType: 512,
-            name: '',
-            id: '',
-            style: const {},
-            items: [item],
-            children: const [],
-          ),
-      ],
-    );
-
-    testWidgets('pages through the real rank order', (tester) async {
-      await pump(
-        tester,
-        HomeRankCell(
-          cell: cellWith([
-            for (var i = 1; i <= 4; i++) book(id: 'b$i', title: '榜书$i'),
-          ]),
-          onOpen: (_) {},
-          onMore: () {},
-        ),
-      );
-
-      expect(find.text('排行榜'), findsOneWidget);
-      expect(find.byType(HomeRankShelf), findsOneWidget);
-      // 书架下面的信息行和翻页器跟着当前那本走。
-      expect(find.text('01 / 04'), findsOneWidget);
-      expect(find.text('榜书1'), findsOneWidget);
-
-      await tester.tap(find.byKey(const Key('home_rank_next')));
-      await tester.pumpAndSettle();
-      expect(find.text('02 / 04'), findsOneWidget);
-      expect(find.text('榜书2'), findsOneWidget);
-    });
-
-    testWidgets('puts author and status under the title', (tester) async {
-      await pump(
-        tester,
-        HomeRankCell(
-          cell: cellWith([
-            book(
-              title: '榜书一',
-              author: '云中客',
-              creationStatus: 1,
-              rankTags: const ['多人二刷', '9320万热度'],
-            ),
-          ]),
-          onOpen: (_) {},
-          onMore: () {},
-        ),
-      );
-
-      final subtitle = tester.widget<Text>(find.text('云中客 · 连载中'));
-      expect(subtitle.maxLines, 1);
-      // e615e2b 给档案控件减重：标题 19→17、信息行 12.5→12、行高 1.3→1.4。
-      expect(subtitle.style!.fontSize, 12);
-      expect(subtitle.style!.height, 1.4);
-      // 信息行换成「作者 · 状态」，榜首标签和评分不再重复堆在这里。
-      expect(find.text('多人二刷'), findsNothing);
     });
   });
 

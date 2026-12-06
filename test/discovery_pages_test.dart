@@ -12,7 +12,6 @@ import 'package:fqapp/pages/rank_page.dart';
 import 'package:fqapp/pages/search_page.dart';
 import 'package:fqapp/services/search_history_store.dart';
 import 'package:fqapp/widgets/detail/detail_reviews.dart';
-import 'package:fqapp/widgets/search/search_discovery.dart';
 
 /// In-memory history so the search page never touches the platform store.
 class _MemoryHistory implements SearchHistoryRepository {
@@ -86,68 +85,6 @@ RankBoard _board({bool hasMore = false, int count = 2, int startAt = 1}) =>
     );
 
 void main() {
-  group('SearchSuggestionList', () {
-    Future<void> pump(
-      WidgetTester tester, {
-      required List<SearchSuggestion> suggestions,
-      ValueChanged<String>? onSelect,
-    }) => tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SearchSuggestionList(
-            suggestions: suggestions,
-            onSelect: onSelect ?? (_) {},
-          ),
-        ),
-      ),
-    );
-
-    testWidgets('renders each suggestion and reports selection', (
-      tester,
-    ) async {
-      String? picked;
-      await pump(
-        tester,
-        suggestions: const [
-          SearchSuggestion(text: '修仙精品小说', highlighted: '<em>修仙</em>精品小说'),
-          SearchSuggestion(text: '穿越+系统+修仙'),
-        ],
-        onSelect: (value) => picked = value,
-      );
-      expect(find.byKey(const Key('search_suggestions')), findsOneWidget);
-      // A highlighted suggestion is rich text, a plain one is a Text widget.
-      expect(find.text('修仙精品小说', findRichText: true), findsOneWidget);
-      expect(find.text('穿越+系统+修仙'), findsOneWidget);
-
-      await tester.tap(
-        find.byKey(const ValueKey('search_suggestion_穿越+系统+修仙')),
-      );
-      await tester.pump();
-      expect(picked, '穿越+系统+修仙');
-    });
-
-    testWidgets('the highlight is kept as rich text, tags stripped', (
-      tester,
-    ) async {
-      await pump(
-        tester,
-        suggestions: const [
-          SearchSuggestion(text: '修仙精品小说', highlighted: '<em>修仙</em>精品小说'),
-        ],
-      );
-      final rich = tester.widget<RichText>(find.byType(RichText).last);
-      final plain = rich.text.toPlainText();
-      // The markup itself must never be shown.
-      expect(plain, '修仙精品小说');
-      expect(plain.contains('<em>'), isFalse);
-    });
-
-    testWidgets('an empty list renders nothing', (tester) async {
-      await pump(tester, suggestions: const []);
-      expect(find.byKey(const Key('search_suggestions')), findsNothing);
-    });
-  });
-
   group('SearchPage discovery', () {
     Future<void> pump(
       WidgetTester tester, {

@@ -9,10 +9,10 @@ import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/home_page.dart';
 import 'package:fqapp/pages/home_provider.dart';
 import 'package:fqapp/services/api_client.dart';
+import 'package:fqapp/widgets/home/classic_home_rank_rail.dart';
+import 'package:fqapp/widgets/home/classic_home_skeleton.dart';
 import 'package:fqapp/widgets/home/home_archive.dart';
-import 'package:fqapp/widgets/home/home_masthead.dart';
-import 'package:fqapp/widgets/home/home_rank_shelf.dart';
-import 'package:fqapp/widgets/home/home_skeleton.dart';
+import 'package:fqapp/widgets/home/home_hero.dart';
 
 void main() {
   testWidgets('the manga tab shows its feed and removed media tabs are gone', (
@@ -229,8 +229,7 @@ void main() {
     expect(find.text('为你推荐'), findsOneWidget);
     // 排行榜预览是立体书架：书脊阵列由 CustomPainter 画，书名和翻页器
     // 在书架下方，名次仍然是真实的榜单顺序。
-    expect(find.byType(HomeRankShelf), findsOneWidget);
-    expect(find.text('01 / 02'), findsOneWidget);
+    expect(find.byType(ClassicHomeRankRail), findsOneWidget);
     // 卡片都在（榜单书 + 书卡流，流无标题、无话题卡）。
     expect(find.text('榜单书一'), findsWidgets);
     expect(find.text('猜你喜欢一'), findsWidgets);
@@ -424,7 +423,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       // 顶栏在窄屏大字号下也要放得下：店名不换行、两个圆形入口不溢出。
-      expect(find.text(HomeMasthead.brand), findsOneWidget);
+      expect(find.byType(HomeHero), findsOneWidget);
       expect(
         tester.getRect(find.byKey(const Key('home_search_button'))).right,
         lessThanOrEqualTo(320),
@@ -562,7 +561,7 @@ void main() {
     await tester.pump();
     expect(offsets, [0, 1]);
     // Cold first load paints the `cmc.xml` skeleton, not a spinner.
-    expect(find.byType(HomeSkeleton), findsOneWidget);
+    expect(find.byType(ClassicHomeSkeleton), findsOneWidget);
     expect(find.text('暂无内容'), findsNothing);
 
     secondPage.complete(
@@ -571,7 +570,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(offsets, [0, 1]);
-    expect(find.byType(HomeSkeleton), findsOneWidget);
+    expect(find.byType(ClassicHomeSkeleton), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(offsets, [0, 1, 2]);

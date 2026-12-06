@@ -9,7 +9,6 @@ import 'package:shared_preferences_platform_interface/shared_preferences_platfor
 
 import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/pages/settings_page.dart';
-import 'package:fqapp/pages/reading_statistics_page.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
@@ -124,36 +123,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final statistics in [true, false]) {
-    testWidgets('U02 optional preference read failure retains '
-        '${statistics ? 'statistics' : 'shelf'}', (tester) async {
-      _failPreferenceWrites(failLoad: true);
-      ShelfViewStore.instance.resetForTest();
-      addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-      await tester.pumpWidget(
-        MaterialApp(
-          home: statistics
-              ? const ReadingStatisticsPage()
-              : const LibraryPage(),
-        ),
-      );
-      for (var frame = 0; frame < 5; frame++) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
-      expect(tester.takeException(), isNull);
-      if (statistics) {
-        expect(find.text('阅读总览'), findsOneWidget);
-      } else {
-        // 偏好读失败时保留默认「立体书架 + 列表」；阅读历史仍能从第二个 tab 打开。
-        expect(find.byKey(const Key('shelf-view-shelf')), findsOneWidget);
-        expect(find.text('书架保留的书'), findsWidgets);
-        await tester.tap(find.text('浏览历史'));
-        await tester.pumpAndSettle();
-        expect(find.text('保留的阅读记录'), findsWidgets);
-      }
-      expect(LibraryStore.instance.historySnapshot(), hasLength(1));
-    });
-  }
+  testWidgets('U02 optional preference read failure retains shelf', (
+    tester,
+  ) async {
+    _failPreferenceWrites(failLoad: true);
+    ShelfViewStore.instance.resetForTest();
+    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
+    await tester.pumpWidget(const MaterialApp(home: LibraryPage()));
+    for (var frame = 0; frame < 5; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('shelf-view-shelf')), findsOneWidget);
+    expect(find.text('书架保留的书'), findsWidgets);
+    await tester.tap(find.text('浏览历史'));
+    await tester.pumpAndSettle();
+    expect(find.text('保留的阅读记录'), findsWidgets);
+    expect(LibraryStore.instance.historySnapshot(), hasLength(1));
+  });
 }
 
 /// Opens the view sheet and picks one of the four modes, then closes it.
