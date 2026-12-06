@@ -1,59 +1,90 @@
-import 'dart:async';
-import 'dart:convert';
-import 'dart:isolate';
-import 'dart:typed_data';
-
 import 'package:http/http.dart' as http;
 
-import '../models/home_cell.dart';
-import '../models/homepage_page.dart';
+import '../data/services/api/api_services.dart';
 import '../models/author_profile.dart';
-import '../models/backend_resource_url.dart';
 import '../models/book_comment.dart';
 import '../models/book_detail.dart';
+import '../models/category_front.dart';
 import '../models/chapter_ideas.dart';
 import '../models/chapter_media.dart';
 import '../models/chapter_summary.dart';
 import '../models/comment_reply.dart';
+import '../models/homepage_page.dart';
 import '../models/media_item.dart';
-import '../models/media_id.dart';
 import '../models/rank.dart';
-import '../models/category_front.dart';
 import '../models/search_discovery.dart';
 import '../models/ugc_story.dart';
-import 'app_log.dart';
-import 'api_response_decoder.dart';
-import 'backend_service.dart';
 import 'backend_transport.dart';
 import 'chapter_text_formatter.dart';
-import 'request_gate.dart';
 
+export '../data/services/api/api_transport_client.dart' show ApiException;
 export '../models/homepage_page.dart';
-part 'ugc_story_api.dart';
 
-/// API client talking to the local Rust core.
+/// Backwards-compatible facade over the focused domain API services under
+/// `lib/data/services/api/`.
 ///
-/// Uses the same `/api/*` bridge the web UI uses, so responses are already
-/// normalized for the frontend (search tabs, chapterListWithVolume, etc.).
+/// New data-layer code should inject [CatalogApiService], [SearchApiService],
+/// [ReaderApiService], or [FanqieAccountApiService] via Riverpod providers.
 class ApiClient {
   ApiClient({
     http.Client? client,
     BackendTransport? transport,
     String? baseUrl,
-    this._timeout = const Duration(seconds: 20),
-    this._comicTimeout = const Duration(seconds: 90),
-  }) : _transport =
-           transport ??
-           (client != null || baseUrl != null
-               ? HttpBackendTransport(
-                   client: client,
-                   baseUrl: baseUrl ?? BackendService.instance.baseUrl,
-                 )
-               : BackendService.instance.transport);
+    Duration timeout = const Duration(seconds: 20),
+    Duration comicTimeout = const Duration(seconds: 90),
+    ApiTransportClient? transportClient,
+    CatalogApiService? catalogService,
+    SearchApiService? searchService,
+    ReaderApiService? readerService,
+    FanqieAccountApiService? fanqieAccountService,
+  }) : this._fromTransport(
+         transportClient ??
+             ApiTransportClient(
+               client: client,
+               transport: transport,
+               baseUrl: baseUrl,
+               timeout: timeout,
+               comicTimeout: comicTimeout,
+             ),
+         catalogService: catalogService,
+         searchService: searchService,
+         readerService: readerService,
+         fanqieAccountService: fanqieAccountService,
+       );
+
+  ApiClient._fromTransport(
+    this.transportClient, {
+    CatalogApiService? catalogService,
+    SearchApiService? searchService,
+    ReaderApiService? readerService,
+    FanqieAccountApiService? fanqieAccountService,
+  }) : catalog = catalogService ?? CatalogApiService(transportClient),
+       searchApi = searchService ?? SearchApiService(transportClient),
+       reader = readerService ?? ReaderApiService(transportClient),
+       fanqieAccount =
+           fanqieAccountService ?? FanqieAccountApiService(transportClient);
 
   static final ApiClient instance = ApiClient();
 
-  /// Fixed read-only library resources; credentials stay in the POST body.
+  final ApiTransportClient transportClient;
+  final CatalogApiService catalog;
+  final SearchApiService searchApi;
+  final ReaderApiService reader;
+  final FanqieAccountApiService fanqieAccount;
+
+  // --- Shared transport helpers ---------------------------------------------
+
+  Future<T> withCancellation<T>(
+    BackendRequest request,
+    Future<T> Function() body,
+  ) => transportClient.withCancellation(request, body);
+
+  String absoluteUrl(String value) => transportClient.absoluteUrl(value);
+
+  Future<bool> health() => transportClient.health();
+
+  // --- Fanqie account -------------------------------------------------------
+
   Future<Map<String, dynamic>> fanqieLibraryResource({
     required String cookie,
     required String resource,
@@ -62,500 +93,148 @@ class ApiClient {
     int bookType = 0,
     List<String> bookIds = const [],
     String? folderId,
-  }) async {
-    final response = await _get(
-      '$_base/api/v1/account/fanqie/library',
-      method: 'POST',
-      body: Uint8List.fromList(
-        utf8.encode(
-          jsonEncode({
-            'cookie': cookie,
-            'resource': resource,
-            'device_id': ?deviceId,
-            'offset': offset,
-            'book_type': bookType,
-            'book_ids': bookIds,
-            'folder_id': ?folderId,
-          }),
-        ),
-      ),
-    );
-    return _decodeAsync(response);
-  }
+  }) => fanqieAccount.fanqieLibraryResource(
+    cookie: cookie,
+    resource: resource,
+    deviceId: deviceId,
+    offset: offset,
+    bookType: bookType,
+    bookIds: bookIds,
+    folderId: folderId,
+  );
 
-  /// Preserve the detail payload for later interpretation instead of dropping
-  /// fields through the display model. This endpoint needs no account cookie.
-  Future<Map<String, dynamic>> fanqieBookMetadata(String bookId) async =>
-      _decodeAsync(
-        await _get(
-          _url('/api/v1/books/${Uri.encodeComponent(bookId)}/detail', {}),
-        ),
-      );
+  Future<Map<String, dynamic>> fanqieBookMetadata(String bookId) =>
+      fanqieAccount.fanqieBookMetadata(bookId);
 
-  /// Read-only upstream operation. POST keeps the temporary login cookie out
-  /// of URLs; the Rust adapter only permits the fixed upstream history GET.
   Future<Map<String, dynamic>> fanqieHistoryPage({
     required String cookie,
     required int offset,
     required int lastMinReadTimestampMs,
     required bool firstLoad,
     String? deviceId,
-  }) async {
-    final response = await _get(
-      '$_base/api/v1/account/fanqie/history',
-      method: 'POST',
-      body: Uint8List.fromList(
-        utf8.encode(
-          jsonEncode({
-            'cookie': cookie,
-            'offset': offset,
-            'last_min_read_timestamp_ms': lastMinReadTimestampMs,
-            'is_first_load': firstLoad,
-            'device_id': ?deviceId,
-          }),
-        ),
-      ),
-    );
-    return _decodeAsync(response);
-  }
+  }) => fanqieAccount.fanqieHistoryPage(
+    cookie: cookie,
+    offset: offset,
+    lastMinReadTimestampMs: lastMinReadTimestampMs,
+    firstLoad: firstLoad,
+    deviceId: deviceId,
+  );
 
-  /// Per-instance gate: coalescing must not reach across test instances, and
-  /// a restarted backend service gets a fresh flight table.
-  final RequestGate _gate = RequestGate();
+  // --- Search & discovery ---------------------------------------------------
 
-  /// Zone key carrying the [BackendRequest] a call belongs to.
-  static final Object _requestZoneKey = Object();
+  Future<Map<String, dynamic>> search(String query, {int page = 1}) =>
+      searchApi.search(query, page: page);
 
-  /// Binds every backend request started inside [body] to [request].
-  ///
-  /// The binding travels in the current Zone, so existing call sites keep their
-  /// signatures while the request owner (a page, a feed loader) still controls
-  /// cancellation: cancelling [request] aborts the in-flight Rust dispatch and
-  /// the awaiting upstream call. This is the same mechanism
-  /// `http.runWithClient` uses for test clients.
-  Future<T> withCancellation<T>(
-    BackendRequest request,
-    Future<T> Function() body,
-  ) {
-    if (request.isCancelled) {
-      return Future<T>.error(BackendRequestAborted('请求已取消'));
-    }
-    return runZoned(body, zoneValues: {_requestZoneKey: request});
-  }
+  Future<Map<String, dynamic>> shuqiSearch(String key) =>
+      searchApi.shuqiSearch(key);
 
-  /// Business calls go through the Rust core by default. Tests and the Web
-  /// build inject an [http.Client]/base URL and get the loopback HTTP adapter,
-  /// which shares the same Rust dispatcher.
-  final BackendTransport _transport;
-
-  /// Timeout applied to every backend request. The backend runs locally, so a
-  /// healthy call returns in well under this; a hung child process or a stuck
-  /// upstream request must not leave a page spinning forever.
-  final Duration _timeout;
-
-  // Encrypted comic chapters are downloaded and decrypted by the backend
-  // before its JSON response is ready, so they need a separate finite limit.
-  final Duration _comicTimeout;
-
-  /// Base URL used to resolve backend-relative resources (`/src/...`). It is
-  /// read from the transport so a backend restart cannot leave a stale port.
-  String get _base => _transport.baseUrl;
-
-  /// Base URL for resources an HTTP client will fetch.
-  ///
-  /// Unlike [_base] it carries the loopback capability in its path and ends in
-  /// `/`, which is what lets [resolveBackendResource] re-anchor a root-relative
-  /// `/src/...` under it. JSON API paths keep using [_base]: they travel over
-  /// FFI, which never crosses the socket and so needs no capability.
-  String get _resourceBase =>
-      backendResourceBase(_transport.baseUrl, _transport.capability);
-
-  /// Converts a backend-relative resource (`/src/foo.mp4`) into a URL the
-  /// Flutter networking plugins can consume. JSON API paths stay untouched.
-  String absoluteUrl(String value) {
-    final raw = value.trim();
-    if (raw.isEmpty) return raw;
-    final parsed = Uri.tryParse(raw);
-    if (parsed != null && parsed.hasScheme) {
-      if ((parsed.scheme != 'http' && parsed.scheme != 'https') ||
-          parsed.host.isEmpty) {
-        return '';
-      }
-      return raw;
-    }
-    return resolveBackendResource(_resourceBase, raw);
-  }
-
-  /// Decodes and envelope-checks a response body.
-  ///
-  /// Small envelopes stay on the calling isolate — an isolate hop costs more
-  /// than the decode — while large payloads move off the UI thread.
-  Future<Map<String, dynamic>> _decodeAsync(http.Response r) {
-    final statusCode = r.statusCode;
-    final bodyBytes = r.bodyBytes;
-    return decodeResponseBody(
-      bodyBytes.length,
-      () => _decodeEnvelope(statusCode, bodyBytes),
-    );
-  }
-
-  /// Sends a request to the local backend with a timeout.
-  ///
-  /// [method] exists for the few bridge endpoints that are POST-only upstream
-  /// (comment replies); callers still pass their arguments as query parameters,
-  /// which the backend reads from the URL either way.
-  ///
-  /// Every call passes through [RequestGate]: identical concurrent GETs share
-  /// one upstream flight, and no more than sixteen talk to the core at once.
-  Future<http.Response> _get(
-    String url, {
-    Duration? timeout,
-    String method = 'GET',
-    Uint8List? body,
-  }) {
-    // The transport owns the deadline: cancelling drops the in-flight Rust
-    // dispatch (and therefore the upstream request, its retry backoff and any
-    // pending write), so a late result can never be published.
-    final request = Zone.current[_requestZoneKey];
-    final effectiveTimeout = timeout ?? _timeout;
-    // 日志只记方法与路由模板（数值/长十六进制段打码），不记 query、参数与请求体
-    // —— 隐私纪律同 PlayerLoadSample：never URLs, keys or API bodies。
-    final route = '$method ${_logRoute(url)}';
-    final watch = Stopwatch()..start();
-    Duration? queueTime;
-    final future = _gate.run(
-      '$method $url ${effectiveTimeout.inMilliseconds}',
-      request: request is BackendRequest ? request : null,
-      share: method == 'GET' && body == null,
-      timeout: effectiveTimeout,
-      send: () async {
-        queueTime = watch.elapsed;
-        final remaining = effectiveTimeout - watch.elapsed;
-        // FRB uses integer milliseconds; zero there means no deadline.
-        if (remaining.inMilliseconds <= 0) {
-          throw BackendRequestAborted('请求超时', timedOut: true);
-        }
-        final response = await _transport.send(
-          method,
-          Uri.parse(url),
-          body: body,
-          timeout: remaining,
-          request: request is BackendRequest ? request : null,
-        );
-        return http.Response.bytes(
-          response.body,
-          response.statusCode,
-          headers: response.contentType.isEmpty
-              ? const {}
-              : {'content-type': response.contentType},
-        );
-      },
-    );
-    // 只观察，不改变返回语义：错误照常传播给调用方。
-    future.then(
-      (response) {
-        watch.stop();
-        AppLog.d(
-          'api',
-          '$route ${response.statusCode} ${watch.elapsedMilliseconds}ms '
-              'queue=${queueTime?.inMilliseconds ?? 'shared'}',
-        );
-      },
-      onError: (Object error) {
-        watch.stop();
-        // Transport exceptions often include a complete URL, including query
-        // parameters. Keep the failure observable without logging that detail.
-        AppLog.w(
-          'api',
-          '$route 失败 ${watch.elapsedMilliseconds}ms (${error.runtimeType}) '
-              'queue=${queueTime?.inMilliseconds ?? 'waiting/shared'}',
-        );
-      },
-    );
-    return future;
-  }
-
-  static final RegExp _hexSegment = RegExp(r'^[0-9a-fA-F]+$');
-
-  /// 从请求 URL 提取可安全记录的路由模板：丢弃 query/fragment，把纯数字段与
-  /// 长十六进制段替换为 `{id}`，最多保留前 5 段。
-  static String _logRoute(String url) {
-    final uri = Uri.tryParse(url);
-    if (uri == null) return '(invalid-url)';
-    final masked = uri.pathSegments
-        .where((s) => s.isNotEmpty)
-        .map((s) {
-          final numeric = int.tryParse(s) != null;
-          final hexish = s.length >= 8 && _hexSegment.hasMatch(s);
-          return numeric || hexish ? '{id}' : s;
-        })
-        .take(5);
-    return '/${masked.join('/')}';
-  }
-
-  String _url(String path, Map<String, String> query) =>
-      Uri.parse(_base).resolve(path).replace(queryParameters: query).toString();
-
-  /// Directory route for [bookId].
-  ///
-  /// The old `/api/directory` Web bridge is gone; `/api/v1/books/<id>/directory`
-  /// reaches the same `directory` endpoint. It returns the upstream payload, so
-  /// the chapter list arrives as `data.item_data_list` instead of the bridge's
-  /// pre-flattened `data.data.chapterListWithVolume` - [parseDirectory] accepts
-  /// both.
-  String _directoryUrl(String bookId, String tab) =>
-      _url('/api/v1/books/${Uri.encodeComponent(bookId)}/directory', const {});
-
-  /// Search across content types (raw envelope).
-  Future<Map<String, dynamic>> search(String query, {int page = 1}) async {
-    final offset = (page > 1 ? page - 1 : 0) * 10;
-    final r = await _get(
-      _url('/api/v1/search', {
-        'query': query,
-        'offset': '$offset',
-        'count': '10',
-      }),
-    );
-    return _decodeAsync(r);
-  }
-
-  /// 书旗数据源：搜索。
-  ///
-  /// 书旗搜索是单次返回，服务端不支持分页（`page` 参数在源协议里是模块名常量，
-  /// 不是页码），所以这里不接收 page。
-  Future<Map<String, dynamic>> shuqiSearch(String key) async {
-    final r = await _get(_url('/api/v1/shuqi/search', {'key': key}));
-    return _decodeAsync(r);
-  }
-
-  /// 书旗数据源：书籍详情（含总章数）。
-  Future<Map<String, dynamic>> shuqiBook(String bookId) async {
-    final r = await _get(_url('/api/v1/shuqi/book', {'book_id': bookId}));
-    return _decodeAsync(r);
-  }
-
-  /// 书旗数据源：目录。
-  ///
-  /// 主路返回真章名（`data.path == 'h5'`）；回退路径的章名是「第N章」占位，
-  /// 调用方可用 `data.path` 区分。
-  Future<Map<String, dynamic>> shuqiToc(String bookId) async {
-    final r = await _get(_url('/api/v1/shuqi/toc', {'book_id': bookId}));
-    return _decodeAsync(r);
-  }
-
-  /// 书旗数据源：正文。
-  ///
-  /// `data.path == 'cdn'` 是免签 CDN 直出的明文；`'chapterinfo'` 是加密口兜底
-  /// 解码后的结果，两者正文都已归一（`<br>` 已转换行）。
-  Future<Map<String, dynamic>> shuqiChapter(
-    String bookId,
-    String chapterId,
-  ) async {
-    final r = await _get(
-      _url('/api/v1/shuqi/chapter', {
-        'book_id': bookId,
-        'chapter_id': chapterId,
-      }),
-    );
-    return _decodeAsync(r);
-  }
-
-  /// Search with JSON decoding and model parsing combined into one isolate
-  /// hop. This avoids decoding a large response in one isolate and then
-  /// copying the resulting map into a second isolate for normalization.
   Future<List<SearchTab>> searchTabs(
     String query, {
     int page = 1,
     int? tabType,
     int? offset,
-  }) async {
-    final searchOffset = offset ?? (page > 1 ? page - 1 : 0) * 10;
-    final url = _url('/api/v1/search', {
-      'query': query,
-      if (tabType != null) 'tab_type': '$tabType',
-      'offset': '${searchOffset < 0 ? 0 : searchOffset}',
-      'count': '10',
-    });
-    final r = await _get(url);
-    final statusCode = r.statusCode;
-    final bodyBytes = r.bodyBytes;
-    return Isolate.run(
-      () => parseSearchTabs(
-        _decodeEnvelope(statusCode, bodyBytes),
-        tabType: tabType,
-      ),
-    );
-  }
+  }) => searchApi.searchTabs(
+    query,
+    page: page,
+    tabType: tabType,
+    offset: offset,
+  );
 
-  // Note: ID 识别、精确匹配与目录回退见 .agents/notes/implemented/feature/2026-09-10-id-search.md
-  Future<MediaItem?> lookupMediaById(String input) async {
-    final id = input.trim();
-    if (!isValidMediaId(id)) {
-      throw const ApiException('作品 ID 需为 1 至 20 位数字，且不能全为 0');
-    }
-    Exception? failure;
-    StackTrace? failureStack;
-    for (final endpoint in ['detail', 'directory']) {
-      try {
-        final response = await _get(_url('/api/v1/books/$id/$endpoint', {}));
-        final status = response.statusCode;
-        final bytes = response.bodyBytes;
-        final item = await Isolate.run(
-          () => parseMediaIdResult(_decodeEnvelope(status, bytes), id),
-        );
-        if (item != null) return item;
-      } on Exception catch (error, stack) {
-        if (error is ApiException) {
-          // BOOK_NOT_EXIST_ERROR is a definitive lookup result. Requesting
-          // a directory for it adds delay and can obscure it with a timeout.
-          if (error.upstreamCode == 101104) break;
-          if (error.statusCode == 404) continue;
-        }
-        failure = error;
-        failureStack = stack;
-      }
-    }
-    // An unavailable source is retryable; it must not become "no results".
-    if (failure != null) Error.throwWithStackTrace(failure, failureStack!);
-    return null;
-  }
+  Future<MediaItem?> lookupMediaById(String input) =>
+      searchApi.lookupMediaById(input);
 
-  /// Book detail, addressed through the v1 route.
-  ///
-  /// Kept as a plain envelope accessor (unlike [bookDetail], which parses a
-  /// model) for callers and tests that only need the raw payload.
-  Future<Map<String, dynamic>> detail(
-    String bookId, {
-    String tab = '小说',
-  }) async {
-    final r = await _get(
-      _url('/api/v1/books/${Uri.encodeComponent(bookId)}/detail', const {}),
-    );
-    return _decodeAsync(r);
-  }
+  Future<List<SearchSuggestion>> searchSuggestions(String query) =>
+      searchApi.searchSuggestions(query);
 
-  /// Book directory — returns data.data.chapterListWithVolume.
-  Future<Map<String, dynamic>> directory(
-    String bookId, {
-    String tab = '小说',
-  }) async {
-    final r = await _get(_directoryUrl(bookId, tab));
-    return _decodeAsync(r);
-  }
+  Future<HotSearch> hotSearch() => searchApi.hotSearch();
 
-  /// Directory variant that performs decode + chapter normalization in the
-  /// same background isolate.
+  Future<SearchCue> searchCue({int tabType = 2, String tabName = ''}) =>
+      searchApi.searchCue(tabType: tabType, tabName: tabName);
+
+  // --- Catalog, ranks, categories, authors, UGC, Shuqi ----------------------
+
+  Future<HomepagePage> homepagePage({
+    int tabType = 2,
+    int offset = 0,
+    String? sessionId,
+    int? tabIndex,
+    int? lastTabIndex,
+  }) => catalog.homepagePage(
+    tabType: tabType,
+    offset: offset,
+    sessionId: sessionId,
+    tabIndex: tabIndex,
+    lastTabIndex: lastTabIndex,
+  );
+
+  Future<Map<String, dynamic>> detail(String bookId, {String tab = '小说'}) =>
+      catalog.detail(bookId, tab: tab);
+
+  Future<BookDetail> bookDetail(String bookId) => catalog.bookDetail(bookId);
+
+  Future<CategoryFront> categoryFront({int tab = 1}) =>
+      catalog.categoryFront(tab: tab);
+
+  Future<AuthorProfile> authorProfile(String authorId) =>
+      catalog.authorProfile(authorId);
+
+  Future<RankCatalog> rankCatalog() => catalog.rankCatalog();
+
+  Future<RankBoard> rankBoard({
+    required String rankId,
+    required int algo,
+    int categoryId = 0,
+    int offset = 0,
+    int startAt = 1,
+  }) => catalog.rankBoard(
+    rankId: rankId,
+    algo: algo,
+    categoryId: categoryId,
+    offset: offset,
+    startAt: startAt,
+  );
+
+  Future<UgcStoryPage> ugcStories({int offset = 0, String? sessionId}) =>
+      catalog.ugcStories(offset: offset, sessionId: sessionId);
+
+  Future<UgcStoryDetail> ugcStoryDetail(String postId) =>
+      catalog.ugcStoryDetail(postId);
+
+  Future<Map<String, dynamic>> shuqiBook(String bookId) =>
+      catalog.shuqiBook(bookId);
+
+  Future<Map<String, dynamic>> shuqiToc(String bookId) =>
+      catalog.shuqiToc(bookId);
+
+  Future<Map<String, dynamic>> shuqiChapter(String bookId, String chapterId) =>
+      catalog.shuqiChapter(bookId, chapterId);
+
+  // --- Reader, directory, comments, ideas, comics ---------------------------
+
+  Future<Map<String, dynamic>> directory(String bookId, {String tab = '小说'}) =>
+      reader.directory(bookId, tab: tab);
+
   Future<List<List<Chapter>>> directoryChapters(
     String bookId, {
     String tab = '小说',
-  }) async {
-    final r = await _get(_directoryUrl(bookId, tab));
-    final statusCode = r.statusCode;
-    final bodyBytes = r.bodyBytes;
-    return Isolate.run(
-      () => parseDirectory(_decodeEnvelope(statusCode, bodyBytes)),
-    );
-  }
+  }) => reader.directoryChapters(bookId, tab: tab);
 
-  /// Chapter content route, by content type.
-  ///
-  /// The old `/api/content?tab=` Web bridge dispatched to a different endpoint
-  /// per tab; the v1 routes are addressed directly instead.
-  String _contentUrl(String itemId, {required String tab, String? bookId}) {
-    final id = Uri.encodeComponent(itemId);
-    return switch (tab) {
-      '漫画' => _url('/api/v1/manga/$id', {'book_id': ?bookId}),
-      _ => _url('/api/v1/chapters/$id', const {}),
-    };
-  }
-
-  // --- Rich detail metadata -------------------------------------------------
-  // The endpoints below feed the redesigned detail and listening pages. All of
-  // them are optional decoration: a failure must degrade to a hidden section
-  // rather than an error page, so each loader is wrapped by its caller.
-
-  /// Rich book metadata (category, word count, rating, tags, author level…).
-  /// Returns an empty model when the backend has no detail record.
-  Future<BookDetail> bookDetail(String bookId) async {
-    final response = await _get(
-      _url('/api/v1/books/${Uri.encodeComponent(bookId)}/detail', {}),
-    );
-    final status = response.statusCode;
-    final bytes = response.bodyBytes;
-    return Isolate.run(
-      () => BookDetail.fromPayload(_decodeEnvelope(status, bytes)),
-    );
-  }
-
-  /// Book reviews plus the counters shown above them.
   Future<BookCommentPage> bookComments(
     String bookId, {
     int count = 10,
     int offset = 0,
-  }) async {
-    final response = await _get(
-      _url('/api/v1/books/${Uri.encodeComponent(bookId)}/comments', {
-        'count': '$count',
-        'offset': '$offset',
-      }),
-    );
-    final status = response.statusCode;
-    final bytes = response.bodyBytes;
-    return Isolate.run(
-      () => BookCommentPage.fromPayload(_decodeEnvelope(status, bytes)),
-    );
-  }
+  }) => reader.bookComments(bookId, count: count, offset: offset);
 
-  /// Chapter ideas (段评 / 章评): per-paragraph counts and comment ids.
-  /// These come from the item-ideas service, not the book review list — the
-  /// latter rejects the item and paragraph comment types outright. The payload
-  /// carries counts and comment ids only; comment bodies need a second call
-  /// through [bookReviews] with the paragraph recipe.
   Future<ChapterIdeas> chapterIdeas(
     String itemId, {
     String? itemVersion,
     int commentSource = 3,
-  }) async {
-    try {
-      final response = await _get(
-        _url('/api/v1/chapters/${Uri.encodeComponent(itemId)}/reviews', {
-          'comment_source': '$commentSource',
-          if (itemVersion != null && itemVersion.isNotEmpty)
-            'item_version': itemVersion,
-        }),
-      );
-      final status = response.statusCode;
-      final bytes = response.bodyBytes;
-      return await Isolate.run(() {
-        final payload = _decodeEnvelope(status, bytes);
-        if (isUnavailableIdeaCode(payload['code'])) return ChapterIdeas.empty;
-        return ChapterIdeas.fromPayload(payload);
-      });
-    } on Exception {
-      // Ideas are decoration; a failure must not break chapter loading.
-      return ChapterIdeas.empty;
-    }
-  }
+  }) => reader.chapterIdeas(
+    itemId,
+    itemVersion: itemVersion,
+    commentSource: commentSource,
+  );
 
-  /// Comment bodies for one paragraph.
-  ///
-  /// Note: `server_channel` must be **38**, not the 43 the official presenter
-  /// assigns — see
-  /// .agents/notes/implemented/feature/2026-09-11-reader-paragraph-bubble.md
-  ///
-  /// This is the official client's paragraph-comment recipe, with one field
-  /// corrected against live data. 43 (the decompiled presenter's value) is
-  /// accepted (`code=0`) but always answers `total=0`. Channel 39 was the first
-  /// fix — it matched the idea count on the two books verified then — but on
-  /// other books (e.g. 7276384138653862966, 我不是戏神) it returns `total=0`
-  /// while the idea list reports 77519. Channel **38** matches the idea count
-  /// on every book tested, including those two, so it is the real paragraph
-  /// channel and 39 was a partial mirror.
-  ///
-  /// The container is the **chapter item id** while `business_param.book_id`
-  /// stays the real book id. All three of `book_id`, [itemVersion] and
-  /// [paraIndex] are required: the upstream rejects the request with
-  /// `103001 book_id, item_version, or para_index invalid` unless each is usable.
   Future<BookCommentPage> paragraphComments(
     String bookId,
     String itemId, {
@@ -563,194 +242,15 @@ class ApiClient {
     required int paraIndex,
     int count = 20,
     String? cursor,
-  }) async {
-    // Old saved catalogues have no version. Refresh it on demand instead of
-    // turning a paragraph with a nonzero bubble count into an empty page.
-    var version = itemVersion.trim();
-    if (version.isEmpty) {
-      final volumes = await directoryChapters(bookId);
-      for (final chapter in volumes.expand((volume) => volume)) {
-        if (chapter.itemId == itemId) {
-          version = chapter.version.trim();
-          break;
-        }
-      }
-      if (version.isEmpty) {
-        throw const ApiException('章节信息暂时无法加载');
-      }
-    }
-    final response = await _get(
-      _url('/api/v1/books/${Uri.encodeComponent(bookId)}/reviews', {
-        'book_id': bookId,
-        'group_id': itemId,
-        'group_type': '15',
-        'comment_source': '2',
-        'comment_type': '1',
-        // 38 is the paragraph-comment channel that matches the idea count on
-        // every book tested. 43 (the official presenter's value) is accepted
-        // but always yields an empty list; 39 matched only some books.
-        'server_channel': '38',
-        'para_index': '$paraIndex',
-        'item_version': version,
-        'count': '$count',
-        // Pagination token: the numeric `common_list_info.cursor` of the
-        // previous page. Omitted on the first request so it stays byte for
-        // byte identical with the verified recipe.
-        if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
-      }),
-    );
-    final status = response.statusCode;
-    final bytes = response.bodyBytes;
-    return Isolate.run(
-      () => parseParagraphComments(_decodeEnvelope(status, bytes)),
-    );
-  }
+  }) => reader.paragraphComments(
+    bookId,
+    itemId,
+    itemVersion: itemVersion,
+    paraIndex: paraIndex,
+    count: count,
+    cursor: cursor,
+  );
 
-  // --- Discovery: suggestions, hot search, authors, ranks ------------------
-
-  /// Query suggestions for the text being typed. Returns an empty list on
-  /// failure: the field is an aid, never a blocker to searching.
-  Future<List<SearchSuggestion>> searchSuggestions(String query) async {
-    final trimmed = query.trim();
-    if (trimmed.isEmpty) return const [];
-    try {
-      final response = await _get(
-        _url('/api/v1/search/suggest', {'q': trimmed}),
-        timeout: const Duration(seconds: 10),
-      );
-      final status = response.statusCode;
-      final bytes = response.bodyBytes;
-      return await Isolate.run(
-        () => SearchSuggestion.fromPayload(_decodeEnvelope(status, bytes)),
-      );
-    } on Exception {
-      return const [];
-    }
-  }
-
-  /// The hot search board, used to fill the empty search screen.
-  Future<HotSearch> hotSearch() async {
-    try {
-      final response = await _get(_url('/api/v1/search/hot', {}));
-      final status = response.statusCode;
-      final bytes = response.bodyBytes;
-      return await Isolate.run(
-        () => HotSearch.fromPayload(_decodeEnvelope(status, bytes)),
-      );
-    } on Exception {
-      return HotSearch.empty;
-    }
-  }
-
-  /// The category front page (left-rail channels + tiles).
-  ///
-  /// Returns [CategoryFront.empty] on failure: the category entry then shows
-  /// its error state instead of blocking the home page.
-  Future<CategoryFront> categoryFront({int tab = 1}) async {
-    try {
-      final response = await _get(
-        _url('/api/v1/category', {'category_tab': '$tab'}),
-        timeout: const Duration(seconds: 15),
-      );
-      final status = response.statusCode;
-      final bytes = response.bodyBytes;
-      return await Isolate.run(
-        () => CategoryFront.fromPayload(_decodeEnvelope(status, bytes)),
-      );
-    } on Exception {
-      return CategoryFront.empty;
-    }
-  }
-
-  /// The bookstore search-bar cue words, rotated in the home search box.
-  /// Returns [SearchCue.empty] on failure: the box then keeps its static hint.
-  Future<SearchCue> searchCue({int tabType = 2, String tabName = ''}) async {
-    try {
-      final response = await _get(
-        _url('/api/v1/search/cue', {
-          'tab_type': '$tabType',
-          if (tabName.isNotEmpty) 'tab_name': tabName,
-        }),
-      );
-      final status = response.statusCode;
-      final bytes = response.bodyBytes;
-      return await Isolate.run(
-        () => SearchCue.fromPayload(_decodeEnvelope(status, bytes)),
-      );
-    } on Exception {
-      return SearchCue.empty;
-    }
-  }
-
-  /// Author profile plus their catalogue. Returns [AuthorProfile.empty] on
-  /// failure so the page can show a retry instead of crashing.
-  Future<AuthorProfile> authorProfile(String authorId) async {
-    final response = await _get(
-      _url('/api/v1/authors/${Uri.encodeComponent(authorId)}', {}),
-    );
-    final status = response.statusCode;
-    final bytes = response.bodyBytes;
-    return Isolate.run(
-      () => AuthorProfile.fromPayload(_decodeEnvelope(status, bytes)),
-    );
-  }
-
-  /// The rank catalogue, which the upstream ships inside the novel homepage
-  /// payload rather than on an endpoint of its own.
-  Future<RankCatalog> rankCatalog() async {
-    try {
-      final response = await _get(_homepageUrl(2, 0, null));
-      final status = response.statusCode;
-      final bytes = response.bodyBytes;
-      return await Isolate.run(
-        () => RankCatalog.fromHomepagePayload(_decodeEnvelope(status, bytes)),
-      );
-    } on Exception {
-      return RankCatalog.empty;
-    }
-  }
-
-  /// One page of a rank. [algo] is the catalogue's `rank_algo`, [categoryId] its
-  /// `info_id` (0 = 全部).
-  Future<RankBoard> rankBoard({
-    required String rankId,
-    required int algo,
-    int categoryId = 0,
-    int offset = 0,
-    int startAt = 1,
-  }) async {
-    final response = await _get(
-      _url('/api/v1/rank/${Uri.encodeComponent(rankId)}', {
-        'algo_type': '$algo',
-        'rank_sub_info_id': '$categoryId',
-        if (offset > 0) 'offset': '$offset',
-      }),
-    );
-    final status = response.statusCode;
-    final bytes = response.bodyBytes;
-    return Isolate.run(
-      () => RankCatalog.parsePage(
-        _decodeEnvelope(status, bytes),
-        startAt: startAt,
-      ),
-    );
-  }
-
-  int _replyRequestSequence = 0;
-
-  /// Replies to one review. All three ids are required by the backend.
-  ///
-  /// 上游按 `(comment_source, comment_type, group_type[, server_channel])` 四元组
-  /// 切分评论数据空间，四个值错一个都不会报错：照样回 HTTP 200 + `code=0`，只是
-  /// `reply_list` 为空、`comment_list_info.total=0`，界面上就是「有 N 条回复但点开
-  /// 空白」。各链路的实际取值（2026-11-27 在真机 loopback 上逐组实测）：
-  ///
-  /// - 书评列表 `(1, 2, 1, 7)`、段评列表 `(2, 1, 15, 38)`
-  /// - 书评回复 `(501, 2, 1, 7)`、段评回复 `(503, 1, 1, 38)`
-  ///
-  /// 决定性的字段是 [commentType]：同一个段评 comment_id 用 `503 + type 2` 探针
-  /// 返回 0 条，换 `503 + type 1` 才拿到全部回复。因此这里把后三个值做成可选透传，
-  /// 不传时请求体与既往版本完全一致（书评调用方无需改动）。
   Future<CommentReplyPage> commentReplies(
     String bookId,
     String commentId, {
@@ -763,83 +263,19 @@ class ApiClient {
     String? itemId,
     int? paraIndex,
     String? itemVersion,
-  }) async {
-    final query = {
-      'comment_id': commentId,
-      'group_id': groupId,
-      'book_id': bookId,
-      'comment_source': '$commentSource',
-      'count': '$count',
-      // 上游按 (comment_source, comment_type, group_type[, server_channel])
-      // 四元组切数据空间，书评回复是 (501, 2, 1)，段评回复是 (503, 1, 1, 38)。
-      if (commentType != null) 'comment_type': '$commentType',
-      if (groupType != null) 'group_type': '$groupType',
-      if (serverChannel != null) 'server_channel': '$serverChannel',
-      if (itemId != null && itemId.isNotEmpty) 'item_id': itemId,
-      if (paraIndex != null) 'para_index': '$paraIndex',
-      if (itemVersion != null && itemVersion.isNotEmpty)
-        'item_version': itemVersion,
-    };
-    final request = ++_replyRequestSequence;
-    final watch = Stopwatch()..start();
-    // Only the request recipe and counts: never reply text, users or bodies.
-    AppLog.d(
-      'comment-replies',
-      'request=$request event=request params=${jsonEncode(query)}',
-    );
-    int? status;
-    try {
-      final response = await _get(
-        _url(
-          '/api/v1/comments/${Uri.encodeComponent(commentId)}/replies',
-          query,
-        ),
-        method: 'POST',
-      );
-      final responseStatus = response.statusCode;
-      status = responseStatus;
-      final bytes = response.bodyBytes;
-      AppLog.d(
-        'comment-replies',
-        'request=$request event=received comment=$commentId http=$status '
-            'elapsed_ms=${watch.elapsedMilliseconds}',
-      );
-      final result = await Isolate.run(() {
-        final payload = _decodeEnvelope(responseStatus, bytes);
-        final envelope = payload['data'];
-        final data = envelope is Map && envelope['data'] is Map
-            ? envelope['data']
-            : envelope;
-        final raw = data is Map
-            ? data['reply_list'] ?? data['data_list']
-            : null;
-        return (
-          page: CommentReplyPage.fromPayload(payload),
-          code: '${payload['code']}',
-          rawCount: raw is List ? raw.length : null,
-        );
-      });
-      AppLog.d(
-        'comment-replies',
-        'request=$request event=response comment=$commentId http=$status '
-            'code=${result.code} raw=${result.rawCount ?? 'missing'} '
-            'parsed=${result.page.replies.length} total=${result.page.totalCount} '
-            'elapsed_ms=${watch.elapsedMilliseconds}',
-      );
-      return result.page;
-    } catch (error) {
-      AppLog.w(
-        'comment-replies',
-        'request=$request event=error comment=$commentId http=${status ?? 'none'} '
-            'code=${error is ApiException ? error.upstreamCode : null} '
-            'type=${error.runtimeType} elapsed_ms=${watch.elapsedMilliseconds}',
-      );
-      rethrow;
-    }
-  }
-
-  // Prefer the namespace that worked for the last book, never another book's.
-  String? _bookWithReviewReplies;
+  }) => reader.commentReplies(
+    bookId,
+    commentId,
+    groupId: groupId,
+    commentSource: commentSource,
+    count: count,
+    commentType: commentType,
+    groupType: groupType,
+    serverChannel: serverChannel,
+    itemId: itemId,
+    paraIndex: paraIndex,
+    itemVersion: itemVersion,
+  );
 
   Future<CommentReplyPage> paragraphCommentReplies(
     String bookId,
@@ -847,374 +283,34 @@ class ApiClient {
     BookComment comment, {
     int? paraIndex,
     String? itemVersion,
-  }) async {
-    final paragraphGroups = {
-      if (comment.groupId.isNotEmpty) comment.groupId,
-      if (chapterId.isNotEmpty) chapterId,
-      bookId,
-    };
-    final bookReview = (paragraph: false, group: bookId);
-    final preferReview = _bookWithReviewReplies == bookId;
-    final attempts = [
-      if (preferReview) bookReview,
-      for (final group in paragraphGroups) (paragraph: true, group: group),
-      if (!preferReview) bookReview,
-    ];
-    Exception? failure;
-    for (final attempt in attempts) {
-      final paragraph = attempt.paragraph;
-      try {
-        final page = await commentReplies(
-          bookId,
-          comment.id,
-          groupId: attempt.group,
-          commentSource: paragraph ? 503 : 501,
-          commentType: paragraph ? 1 : 2,
-          groupType: 1,
-          serverChannel: paragraph ? 38 : null,
-          itemId: paragraph ? chapterId : null,
-          paraIndex: paragraph ? paraIndex : null,
-          itemVersion: paragraph ? itemVersion : null,
-        );
-        if (page.isNotEmpty) {
-          if (!paragraph) {
-            _bookWithReviewReplies = bookId;
-          } else if (_bookWithReviewReplies == bookId) {
-            _bookWithReviewReplies = null;
-          }
-          return page;
-        }
-      } on Exception catch (error) {
-        // Another namespace may still have replies. A failed lookup isn't
-        // evidence that the comment is empty if no other lookup finds them.
-        failure ??= error;
-      }
-    }
-    if (failure != null) throw failure;
-    return CommentReplyPage.empty;
-  }
+  }) => reader.paragraphCommentReplies(
+    bookId,
+    chapterId,
+    comment,
+    paraIndex: paraIndex,
+    itemVersion: itemVersion,
+  );
 
-  /// Chapter previews for the given chapter item ids.
   Future<ChapterSummary> chapterSummaries(
     String bookId,
     List<String> itemIds,
-  ) async {
-    if (itemIds.isEmpty) return ChapterSummary.empty;
-    try {
-      final response = await _get(
-        _url('/api/v1/books/${Uri.encodeComponent(bookId)}/chapters/summary', {
-          'item_ids': itemIds.join(','),
-        }),
-      );
-      final status = response.statusCode;
-      final bytes = response.bodyBytes;
-      return await Isolate.run(
-        () => ChapterSummary.fromPayload(_decodeEnvelope(status, bytes)),
-      );
-    } on Exception {
-      return ChapterSummary.empty;
-    }
-  }
+  ) => reader.chapterSummaries(bookId, itemIds);
 
-  /// Resolves specific comment bodies by id.  ///
-  /// The idea list returns comment ids without bodies, so this is the second
-  /// hop of the chapter-ideas chain: `insert_comment_ids` asks the comment list
-  /// for exactly those entries. The container stays the chapter item id, which
-  /// is what the upstream expects for comments anchored to a chapter.
   Future<BookCommentPage> commentsByIds(
     String bookId,
     String itemId,
     List<String> commentIds,
-  ) async {
-    if (commentIds.isEmpty) return const BookCommentPage();
-    final response = await _get(
-      _url('/api/v1/books/${Uri.encodeComponent(bookId)}/reviews', {
-        'book_id': bookId,
-        'group_id': itemId,
-        'insert_comment_ids': commentIds.join(','),
-        'count': '${commentIds.length}',
-      }),
-    );
-    final status = response.statusCode;
-    final bytes = response.bodyBytes;
-    return Isolate.run(
-      () => parseParagraphComments(_decodeEnvelope(status, bytes)),
-    );
-  }
+  ) => reader.commentsByIds(bookId, itemId, commentIds);
 
-  /// Returns comic pages in backend order with absolute HTTP(S) URLs.
-  Future<List<ComicImage>> comicImages(String itemId, {String? bookId}) async {
-    final response = await _get(
-      _contentUrl(itemId, tab: '漫画', bookId: bookId),
-      timeout: _comicTimeout,
-    );
-    final statusCode = response.statusCode;
-    final bodyBytes = response.bodyBytes;
-    final baseUrl = _resourceBase;
-    return Isolate.run(() {
-      try {
-        return parseComicImages(
-          _decodeEnvelope(statusCode, bodyBytes),
-          baseUrl: baseUrl,
-        );
-      } on FormatException catch (error) {
-        throw ApiException(error.message);
-      }
-    });
-  }
+  Future<List<ComicImage>> comicImages(String itemId, {String? bookId}) =>
+      reader.comicImages(itemId, bookId: bookId);
 
-  /// Text-reader variant that combines JSON decode, nested content lookup and
-  /// HTML cleanup in one background-isolate pass.
   Future<String> contentText(
     String itemId, {
     String tab = '小说',
     Duration? timeout,
-  }) async {
-    final r = await _get(_contentUrl(itemId, tab: tab), timeout: timeout);
-    final statusCode = r.statusCode;
-    final bodyBytes = r.bodyBytes;
-    return Isolate.run(() {
-      final payload = _decodeEnvelope(statusCode, bodyBytes);
-      return _extractChapterText(payload);
-    });
-  }
+  }) => reader.contentText(itemId, tab: tab, timeout: timeout);
 
-  // Note: 图文接口的解密标记与旧缓存升级见
-  // .agents/notes/implemented/bug-fix/2026-09-10-reader-illustrations.md
-  Future<ChapterContent> chapterContent(String itemId) async {
-    final stopwatch = Stopwatch()..start();
-    try {
-      final response = await _get(
-        _url('/api/v1/chapters/${Uri.encodeComponent(itemId)}/novel', {}),
-      );
-      final status = response.statusCode;
-      final bytes = response.bodyBytes;
-      final baseUrl = _resourceBase;
-      return await Isolate.run(() {
-        final payload = _decodeEnvelope(status, bytes);
-        final data = payload['data'];
-        // Older backends return code=0 with ciphertext still in content.
-        // Only consume a chapter the backend explicitly decrypted successfully.
-        if (data is! Map ||
-            data['content_decrypted'] != true ||
-            data['content'] is! String) {
-          throw const ApiException('图文正文尚未解密');
-        }
-        final content = parseChapterContent(
-          data['content'] as String,
-          baseUrl: baseUrl,
-        );
-        if (content.isEmpty) throw const ApiException('正文为空');
-        return content;
-      });
-    } on Exception {
-      // Keep text available if the illustrated source is temporarily down.
-      // The cache records this as incomplete, allowing a later visit to retry.
-      // A slow illustrated answer must not stack a second full timeout on top:
-      // the fallback inherits the remaining budget (floored so a fast failure
-      // still gets a real attempt), keeping the worst case near one timeout
-      // instead of two.
-      final remaining = _timeout - stopwatch.elapsed;
-      final text = await contentText(
-        itemId,
-        timeout: remaining > const Duration(seconds: 5)
-            ? remaining
-            : const Duration(seconds: 5),
-      );
-      if (text.trim().isEmpty) throw const ApiException('正文为空');
-      return ChapterContent.fromPlainText(text);
-    }
-  }
-
-  /// Homepage variant that combines envelope decoding, recursive card
-  /// extraction and cursor scanning in a single isolate hop.
-  Future<HomepagePage> homepagePage({
-    int tabType = 2,
-    int offset = 0,
-    String? sessionId,
-    int? tabIndex,
-    int? lastTabIndex,
-  }) async {
-    final r = await _get(
-      _homepageUrl(
-        tabType,
-        offset,
-        sessionId,
-        tabIndex: tabIndex,
-        lastTabIndex: lastTabIndex,
-      ),
-    );
-    final statusCode = r.statusCode;
-    final bodyBytes = r.bodyBytes;
-    return Isolate.run(() {
-      final payload = _decodeEnvelope(statusCode, bodyBytes);
-      int? nextOffset;
-      String? nextSessionId;
-      var selectedPayload = payload;
-      final tabs = <HomeTabItem>[];
-      var tabScoped = false;
-      int? answeredTabType;
-      final data = payload['data'];
-      if (data is Map) {
-        final tabItems = data['tab_item'];
-        if (tabItems is List) {
-          tabScoped = true;
-          selectedPayload = <String, dynamic>{};
-          for (final raw in tabItems) {
-            if (raw is! Map) continue;
-            // 顶栏分类：官方用服务端 title 当名字、tab_type 当身份，这里照抄。
-            final rawType = raw['tab_type'];
-            final rawTitle = raw['title'];
-            if (rawType is num && rawTitle is String && rawTitle.isNotEmpty) {
-              tabs.add(HomeTabItem(type: rawType.toInt(), title: rawTitle));
-            }
-            if (raw['tab_type']?.toString() != '$tabType') {
-              continue;
-            }
-            selectedPayload = Map<String, dynamic>.from(raw);
-            answeredTabType = rawType is num ? rawType.toInt() : tabType;
-            final candidate = raw['next_offset'];
-            if (candidate is num &&
-                candidate.toInt() > offset &&
-                (nextOffset == null || candidate.toInt() > nextOffset)) {
-              nextOffset = candidate.toInt();
-            }
-            final candidateSession = raw['session_id'];
-            if (candidateSession is String && candidateSession.isNotEmpty) {
-              nextSessionId = candidateSession;
-            }
-          }
-        }
-      }
-      return HomepagePage(
-        items: parseMediaItems(selectedPayload),
-        cells: parseHomeCells(selectedPayload),
-        tabs: tabs,
-        nextOffset: nextOffset,
-        sessionId: nextSessionId,
-        answeredTabType: answeredTabType,
-        tabScoped: tabScoped,
-      );
-    });
-  }
-
-  String _homepageUrl(
-    int tabType,
-    int offset,
-    String? sessionId, {
-    int? tabIndex,
-    int? lastTabIndex,
-  }) => _url('/api/v1/recommend/homepage', {
-    'tab_type': '$tabType',
-    'offset': '$offset',
-    // 上游按 `tab_index` 决定回哪个 tab 的 `cell_data`；只带 `tab_type` 时
-    // 后端补 0，等于永远要推荐流的区块。官方请求
-    // 模型里 `tabIndex`/`lastTabIndex` 都是正式字段
-    // （J:rpc/model/BookstoreTabRequest.java:130,182）。
-    if (tabIndex != null) 'tab_index': '$tabIndex',
-    if (lastTabIndex != null) 'last_tab_index': '$lastTabIndex',
-    if (sessionId != null && sessionId.isNotEmpty) 'session_id': sessionId,
-  });
-
-  /// Health check.
-  Future<bool> health() async {
-    try {
-      final r = await _get(
-        '$_base/health',
-        timeout: const Duration(seconds: 3),
-      );
-      return r.statusCode == 200;
-    } catch (_) {
-      return false;
-    }
-  }
+  Future<ChapterContent> chapterContent(String itemId) =>
+      reader.chapterContent(itemId);
 }
-
-String? _errorMessageFromBody(List<int> bodyBytes) {
-  if (bodyBytes.isEmpty) return null;
-  try {
-    final decoded = jsonDecode(utf8.decode(bodyBytes));
-    if (decoded is Map) {
-      final payload = Map<String, dynamic>.from(decoded);
-      for (final key in ['error', 'message']) {
-        final value = payload[key];
-        if (value is String && value.trim().isNotEmpty) return value.trim();
-      }
-    }
-  } catch (_) {
-    // Not a JSON error envelope; keep the HTTP status as the message.
-  }
-  return null;
-}
-
-Map<String, dynamic> _decodeEnvelope(int statusCode, List<int> bodyBytes) {
-  if (statusCode != 200) {
-    throw ApiException(
-      _errorMessageFromBody(bodyBytes) ?? 'HTTP $statusCode',
-      statusCode: statusCode,
-    );
-  }
-  final decoded = jsonDecode(utf8.decode(bodyBytes));
-  if (decoded is! Map) throw ApiException('响应格式错误');
-  final payload = Map<String, dynamic>.from(decoded);
-  // The web bridge uses code=200; REST upstream-compatible endpoints use
-  // code=0. Both are successful envelopes.
-  //
-  // The "unavailable" idea codes are exempted rather than thrown: they mean
-  // "this item has no paragraph comments", which the chapter-idea callers
-  // answer with an empty result. Throwing here made their
-  // `isUnavailableIdeaCode` guard unreachable dead code.
-  if (payload['code'] != null &&
-      payload['code'] != 200 &&
-      payload['code'] != 0 &&
-      !isUnavailableIdeaCode(payload['code'])) {
-    final code = payload['code'];
-    throw ApiException(
-      '${payload['message'] ?? '请求失败'}',
-      upstreamCode: code is int ? code : int.tryParse('$code'),
-    );
-  }
-  if (payload['success'] == false) {
-    throw ApiException('${payload['error'] ?? payload['message'] ?? '请求失败'}');
-  }
-  return payload;
-}
-
-String _extractChapterText(Map<String, dynamic> payload) {
-  String visit(dynamic value, [int depth = 0]) {
-    if (depth > 7 || value == null) return '';
-    if (value is Map) {
-      for (final key in ['content', 'text', 'article_content', 'body']) {
-        final candidate = value[key];
-        if (candidate is String && candidate.trim().isNotEmpty) {
-          return normalizeChapterText(candidate);
-        }
-      }
-      for (final nested in value.values) {
-        final result = visit(nested, depth + 1);
-        if (result.isNotEmpty) return result;
-      }
-    } else if (value is List) {
-      for (final nested in value) {
-        final result = visit(nested, depth + 1);
-        if (result.isNotEmpty) return result;
-      }
-    }
-    return '';
-  }
-
-  return visit(payload);
-}
-
-class ApiException implements Exception {
-  final String message;
-  final int? statusCode;
-  final int? upstreamCode;
-
-  const ApiException(this.message, {this.statusCode, this.upstreamCode});
-
-  @override
-  String toString() => message;
-}
-
-

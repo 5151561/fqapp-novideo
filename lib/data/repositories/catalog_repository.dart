@@ -16,6 +16,7 @@ import '../../services/backend_transport.dart';
 import '../../services/chapter_text_formatter.dart';
 import '../../services/home_feed_cache.dart';
 import '../../services/rank_cache.dart';
+import '../services/api/api_services.dart';
 
 /// Single source of truth for remote catalog discovery, book metadata,
 /// chapter content, rankings, UGC short stories, and their feed/rank caches.
@@ -199,18 +200,42 @@ abstract interface class CatalogRepository {
   Future<bool> health();
 }
 
-/// Default [CatalogRepository] backed by [ApiClient], [HomeFeedCache], and
-/// [RankCache].
+/// Default [CatalogRepository] backed by focused domain API services
+/// ([CatalogApiService], [SearchApiService], [ReaderApiService],
+/// [ApiTransportClient]) together with [HomeFeedCache] and [RankCache].
 class ApiCatalogRepository implements CatalogRepository {
   ApiCatalogRepository({
+    ApiTransportClient? transportClient,
+    CatalogApiService? catalogApi,
+    SearchApiService? searchApi,
+    ReaderApiService? readerApi,
     ApiClient? apiClient,
     HomeFeedCache? homeFeedCache,
     RankCache? rankCache,
-  }) : _apiClient = apiClient ?? ApiClient.instance,
+  }) : _transport =
+           transportClient ?? (apiClient ?? ApiClient.instance).transportClient,
+       _catalogApi =
+           catalogApi ??
+           (transportClient != null
+               ? CatalogApiService(transportClient)
+               : (apiClient ?? ApiClient.instance).catalog),
+       _searchApi =
+           searchApi ??
+           (transportClient != null
+               ? SearchApiService(transportClient)
+               : (apiClient ?? ApiClient.instance).searchApi),
+       _readerApi =
+           readerApi ??
+           (transportClient != null
+               ? ReaderApiService(transportClient)
+               : (apiClient ?? ApiClient.instance).reader),
        _homeFeedCache = homeFeedCache ?? HomeFeedCache.instance,
        _rankCache = rankCache ?? RankCache.instance;
 
-  final ApiClient _apiClient;
+  final ApiTransportClient _transport;
+  final CatalogApiService _catalogApi;
+  final SearchApiService _searchApi;
+  final ReaderApiService _readerApi;
   final HomeFeedCache _homeFeedCache;
   final RankCache _rankCache;
 
@@ -218,7 +243,7 @@ class ApiCatalogRepository implements CatalogRepository {
   Future<T> withCancellation<T>(
     BackendRequest request,
     Future<T> Function() body,
-  ) => _apiClient.withCancellation(request, body);
+  ) => _transport.withCancellation(request, body);
 
   @override
   Future<HomepagePage> fetchHomepagePage({
@@ -227,7 +252,7 @@ class ApiCatalogRepository implements CatalogRepository {
     String? sessionId,
     int? tabIndex,
     int? lastTabIndex,
-  }) => _apiClient.homepagePage(
+  }) => _catalogApi.homepagePage(
     tabType: tabType,
     offset: offset,
     sessionId: sessionId,
@@ -256,7 +281,7 @@ class ApiCatalogRepository implements CatalogRepository {
     int page = 1,
     int? tabType,
     int? offset,
-  }) => _apiClient.searchTabs(
+  }) => _searchApi.searchTabs(
     query,
     page: page,
     tabType: tabType,
@@ -265,82 +290,82 @@ class ApiCatalogRepository implements CatalogRepository {
 
   @override
   Future<Map<String, dynamic>> searchRaw(String query, {int page = 1}) =>
-      _apiClient.search(query, page: page);
+      _searchApi.search(query, page: page);
 
   @override
   Future<MediaItem?> lookupMediaById(String input) =>
-      _apiClient.lookupMediaById(input);
+      _searchApi.lookupMediaById(input);
 
   @override
   Future<SearchCue> searchCue({int tabType = 2, String tabName = ''}) =>
-      _apiClient.searchCue(tabType: tabType, tabName: tabName);
+      _searchApi.searchCue(tabType: tabType, tabName: tabName);
 
   @override
   Future<List<SearchSuggestion>> searchSuggestions(String query) =>
-      _apiClient.searchSuggestions(query);
+      _searchApi.searchSuggestions(query);
 
   @override
-  Future<HotSearch> hotSearch() => _apiClient.hotSearch();
+  Future<HotSearch> hotSearch() => _searchApi.hotSearch();
 
   @override
   Future<CategoryFront> categoryFront({int tab = 1}) =>
-      _apiClient.categoryFront(tab: tab);
+      _catalogApi.categoryFront(tab: tab);
 
   @override
-  Future<BookDetail> bookDetail(String bookId) => _apiClient.bookDetail(bookId);
+  Future<BookDetail> bookDetail(String bookId) => _catalogApi.bookDetail(bookId);
 
   @override
   Future<Map<String, dynamic>> detailRaw(
     String bookId, {
     String tab = '小说',
-  }) => _apiClient.detail(bookId, tab: tab);
+  }) => _catalogApi.detail(bookId, tab: tab);
 
   @override
   Future<List<List<Chapter>>> directoryChapters(
     String bookId, {
     String tab = '小说',
-  }) => _apiClient.directoryChapters(bookId, tab: tab);
+  }) => _readerApi.directoryChapters(bookId, tab: tab);
 
   @override
   Future<Map<String, dynamic>> directoryRaw(
     String bookId, {
     String tab = '小说',
-  }) => _apiClient.directory(bookId, tab: tab);
+  }) => _readerApi.directory(bookId, tab: tab);
 
   @override
   Future<ChapterContent> chapterContent(String itemId) =>
-      _apiClient.chapterContent(itemId);
+      _readerApi.chapterContent(itemId);
 
   @override
   Future<String> contentText(
     String itemId, {
     String tab = '小说',
     Duration? timeout,
-  }) => _apiClient.contentText(itemId, tab: tab, timeout: timeout);
+  }) => _readerApi.contentText(itemId, tab: tab, timeout: timeout);
 
   @override
   Future<List<ComicImage>> comicImages(String itemId, {String? bookId}) =>
-      _apiClient.comicImages(itemId, bookId: bookId);
+      _readerApi.comicImages(itemId, bookId: bookId);
 
   @override
   Future<ChapterSummary> chapterSummaries(
     String bookId,
     List<String> itemIds,
-  ) => _apiClient.chapterSummaries(bookId, itemIds);
+  ) => _readerApi.chapterSummaries(bookId, itemIds);
 
   @override
   Future<BookCommentPage> bookComments(
     String bookId, {
     int count = 10,
     int offset = 0,
-  }) => _apiClient.bookComments(bookId, count: count, offset: offset);
+  }) => _readerApi.bookComments(bookId, count: count, offset: offset);
 
   @override
   Future<ChapterIdeas> chapterIdeas(
     String itemId, {
     String? itemVersion,
     int commentSource = 3,
-  }) => _apiClient.chapterIdeas(
+  }) => _readerApi.chapterIdeas(
     itemId,
     itemVersion: itemVersion,
     commentSource: commentSource,
@@ -354,7 +379,7 @@ class ApiCatalogRepository implements CatalogRepository {
     required int paraIndex,
     int count = 20,
     String? cursor,
-  }) => _apiClient.paragraphComments(
+  }) => _readerApi.paragraphComments(
     bookId,
     itemId,
     itemVersion: itemVersion,
@@ -376,7 +401,7 @@ class ApiCatalogRepository implements CatalogRepository {
     String? itemId,
     int? paraIndex,
     String? itemVersion,
-  }) => _apiClient.commentReplies(
+  }) => _readerApi.commentReplies(
     bookId,
     commentId,
     groupId: groupId,
@@ -397,7 +422,7 @@ class ApiCatalogRepository implements CatalogRepository {
     BookComment comment, {
     int? paraIndex,
     String? itemVersion,
-  }) => _apiClient.paragraphCommentReplies(
+  }) => _readerApi.paragraphCommentReplies(
     bookId,
     chapterId,
     comment,
@@ -410,10 +435,10 @@ class ApiCatalogRepository implements CatalogRepository {
     String bookId,
     String itemId,
     List<String> commentIds,
-  ) => _apiClient.commentsByIds(bookId, itemId, commentIds);
+  ) => _readerApi.commentsByIds(bookId, itemId, commentIds);
 
   @override
-  Future<RankCatalog> rankCatalog() => _apiClient.rankCatalog();
+  Future<RankCatalog> rankCatalog() => _catalogApi.rankCatalog();
 
   @override
   Future<RankBoard> rankBoard({
@@ -422,7 +447,7 @@ class ApiCatalogRepository implements CatalogRepository {
     int categoryId = 0,
     int offset = 0,
     int startAt = 1,
-  }) => _apiClient.rankBoard(
+  }) => _catalogApi.rankBoard(
     rankId: rankId,
     algo: algo,
     categoryId: categoryId,
@@ -466,35 +491,35 @@ class ApiCatalogRepository implements CatalogRepository {
 
   @override
   Future<AuthorProfile> authorProfile(String authorId) =>
-      _apiClient.authorProfile(authorId);
+      _catalogApi.authorProfile(authorId);
 
   @override
   Future<UgcStoryPage> ugcStories({int offset = 0, String? sessionId}) =>
-      _apiClient.ugcStories(offset: offset, sessionId: sessionId);
+      _catalogApi.ugcStories(offset: offset, sessionId: sessionId);
 
   @override
   Future<UgcStoryDetail> ugcStoryDetail(String postId) =>
-      _apiClient.ugcStoryDetail(postId);
+      _catalogApi.ugcStoryDetail(postId);
 
   @override
   Future<Map<String, dynamic>> shuqiSearch(String key) =>
-      _apiClient.shuqiSearch(key);
+      _searchApi.shuqiSearch(key);
 
   @override
   Future<Map<String, dynamic>> shuqiBook(String bookId) =>
-      _apiClient.shuqiBook(bookId);
+      _catalogApi.shuqiBook(bookId);
 
   @override
   Future<Map<String, dynamic>> shuqiToc(String bookId) =>
-      _apiClient.shuqiToc(bookId);
+      _catalogApi.shuqiToc(bookId);
 
   @override
   Future<Map<String, dynamic>> shuqiChapter(String bookId, String chapterId) =>
-      _apiClient.shuqiChapter(bookId, chapterId);
+      _catalogApi.shuqiChapter(bookId, chapterId);
 
   @override
-  String absoluteUrl(String value) => _apiClient.absoluteUrl(value);
+  String absoluteUrl(String value) => _transport.absoluteUrl(value);
 
   @override
-  Future<bool> health() => _apiClient.health();
+  Future<bool> health() => _transport.health();
 }

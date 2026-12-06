@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/repositories/repositories.dart';
+import '../data/services/api/api_services.dart';
 import '../services/ai_reading/ai_controller.dart';
 import '../services/api_client.dart';
 import '../services/backend_service.dart';
@@ -34,6 +35,26 @@ import '../services/volume_key.dart';
 // ---------------------------------------------------------------------------
 
 final apiClientProvider = Provider<ApiClient>((ref) => ApiClient.instance);
+
+final apiTransportClientProvider = Provider<ApiTransportClient>(
+  (ref) => ref.watch(apiClientProvider).transportClient,
+);
+
+final catalogApiServiceProvider = Provider<CatalogApiService>(
+  (ref) => CatalogApiService(ref.watch(apiTransportClientProvider)),
+);
+
+final searchApiServiceProvider = Provider<SearchApiService>(
+  (ref) => SearchApiService(ref.watch(apiTransportClientProvider)),
+);
+
+final readerApiServiceProvider = Provider<ReaderApiService>(
+  (ref) => ReaderApiService(ref.watch(apiTransportClientProvider)),
+);
+
+final fanqieAccountApiServiceProvider = Provider<FanqieAccountApiService>(
+  (ref) => FanqieAccountApiService(ref.watch(apiTransportClientProvider)),
+);
 
 final backendServiceProvider = Provider<BackendService>(
   (ref) => BackendService.instance,
@@ -123,7 +144,10 @@ final aiReadingControllerProvider = Provider<AiReadingController>(
 
 final catalogRepositoryProvider = Provider<CatalogRepository>(
   (ref) => ApiCatalogRepository(
-    apiClient: ref.watch(apiClientProvider),
+    transportClient: ref.watch(apiTransportClientProvider),
+    catalogApi: ref.watch(catalogApiServiceProvider),
+    searchApi: ref.watch(searchApiServiceProvider),
+    readerApi: ref.watch(readerApiServiceProvider),
     homeFeedCache: ref.watch(homeFeedCacheProvider),
     rankCache: ref.watch(rankCacheProvider),
   ),
