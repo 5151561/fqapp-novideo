@@ -40,47 +40,8 @@ void main() {
     });
   });
 
-  group('<blk> element spans', () {
-    test('records each inline element with its e_idx', () {
-      final content = parseChapterContent(
-        '<p idx="4">'
-        '<blk p_idx="4" e_idx="0" e_order="0">甲乙丙</blk>'
-        '<blk p_idx="4" e_idx="1" e_order="1">丁戊己</blk>'
-        '</p>',
-      );
-      final para = content.blocks.whereType<ChapterParagraph>().single;
-      expect(para.text, '甲乙丙丁戊己');
-      expect(para.blkSpans, hasLength(2));
-      expect(para.blkSpans[0].elementIndex, 0);
-      expect(para.blkSpans[0].start, 0);
-      expect(para.blkSpans[0].length, 3);
-      expect(para.blkSpans[1].elementIndex, 1);
-      expect(para.blkSpans[1].start, 3);
-      expect(para.blkSpans[1].length, 3);
-    });
-
-    test('spans are located in the emitted text after trimming', () {
-      // The paragraph normalisation trims edges, so the recorded element text is
-      // what gets searched for — a raw offset would point at the whitespace.
-      final content = parseChapterContent(
-        '<p idx="2">  <blk e_idx="0">甲乙丙</blk>  </p>',
-      );
-      final para = content.blocks.whereType<ChapterParagraph>().single;
-      expect(para.text, '甲乙丙');
-      expect(para.blkSpans, hasLength(1));
-      expect(para.blkSpans.single.start, 0);
-      expect(para.blkSpans.single.length, 3);
-    });
-
-    test('markup without <blk> records no spans', () {
-      final content = parseChapterContent('<p idx="1">没有块标签。</p>');
-      final para = content.blocks.whereType<ChapterParagraph>().single;
-      expect(para.blkSpans, isEmpty);
-    });
-  });
-
   group('cache round-trip', () {
-    test('blk spans survive toCacheText / fromCacheText', () {
+    test('paragraph text and id survive toCacheText / fromCacheText', () {
       final content = parseChapterContent(
         '<p idx="4">'
         '<blk e_idx="0">甲乙丙</blk><blk e_idx="1">丁戊己</blk>'
@@ -89,22 +50,19 @@ void main() {
       final restored = ChapterContent.fromCacheText(content.toCacheText());
       final para = restored.blocks.whereType<ChapterParagraph>().single;
       expect(para.paraIndex, 4);
-      expect(para.blkSpans, hasLength(2));
-      expect(para.blkSpans[1].elementIndex, 1);
-      expect(para.blkSpans[1].start, 3);
-      expect(para.blkSpans[1].length, 3);
+      expect(para.text, '甲乙丙丁戊己');
     });
 
-    test('a cache written without spans still loads', () {
-      // Old caches have no 'blk' key; they must keep working, just without
-      // element-level precision.
+    test('legacy caches containing blk metadata still load cleanly', () {
       final content = parseChapterContent('<p idx="1">只有文字。</p>');
-      final cache = content.toCacheText();
-      final stripped = cache.replaceAll(RegExp(r',?\s*"blk":\[[^\]]*\]'), '');
-      final restored = ChapterContent.fromCacheText(stripped);
+      final cache = content.toCacheText().replaceFirst(
+        '"idx":1',
+        '"idx":1,"start":1200,"blk":[{"e":0,"s":0,"l":4}]',
+      );
+      final restored = ChapterContent.fromCacheText(cache);
       final para = restored.blocks.whereType<ChapterParagraph>().single;
+      expect(para.paraIndex, 1);
       expect(para.text, '只有文字。');
-      expect(para.blkSpans, isEmpty);
     });
   });
 }

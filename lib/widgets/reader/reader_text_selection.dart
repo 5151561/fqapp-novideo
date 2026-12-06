@@ -333,10 +333,6 @@ class ReaderSelectionScope {
   final Color washColor;
   final Color handleColor;
   final Color underlineColor;
-  final Color narrationColor;
-
-  /// 朗读句画成下划线而非色块（墨水屏色块会整屏拖影）。
-  final bool narrationUnderline;
   final Map<int, List<(int, int)>> dialogueRangesByBlock;
   final Color dialogueColor;
   final bool dialogueUnderline;
@@ -349,8 +345,6 @@ class ReaderSelectionScope {
     required this.washColor,
     required this.handleColor,
     required this.underlineColor,
-    required this.narrationColor,
-    this.narrationUnderline = false,
     this.dialogueRangesByBlock = const {},
     this.dialogueColor = Colors.transparent,
     this.dialogueUnderline = false,
@@ -374,11 +368,6 @@ class ReaderBlockMarkLayer extends StatefulWidget {
   final ReaderSelectionScope scope;
   final ReaderTextSelection? selection;
   final List<ReaderRangeUnderline> rangeUnderlines;
-
-  /// The sentence being narrated, in chapter display-text coordinates
-  /// (same space as [ReaderTextSelection]); painted as a background wash
-  /// behind the text. Null when nothing is being narrated.
-  final (int, int)? narrationRange;
   final Widget child;
 
   /// Block-space y window; defaults to the whole block.
@@ -393,7 +382,6 @@ class ReaderBlockMarkLayer extends StatefulWidget {
     required this.selection,
     required this.rangeUnderlines,
     required this.child,
-    this.narrationRange,
     this.windowTop = 0,
     this.windowBottom = double.infinity,
   });
@@ -527,10 +515,6 @@ class _ReaderBlockMarkLayerState extends State<ReaderBlockMarkLayer> {
     final range = selection == null || !selection.isValid
         ? null
         : blockSelectionRange(widget.block, selection.start, selection.end);
-    final narration = widget.narrationRange;
-    final narrationRange = narration == null
-        ? null
-        : blockSelectionRange(widget.block, narration.$1, narration.$2);
     final underlines = widget.rangeUnderlines
         .where((underline) {
           if (underline.deletion) {
@@ -544,10 +528,7 @@ class _ReaderBlockMarkLayerState extends State<ReaderBlockMarkLayer> {
     final dialogueRanges =
         widget.scope.dialogueRangesByBlock[widget.block.index] ?? const [];
     final hasMarks =
-        range != null ||
-        narrationRange != null ||
-        underlines.isNotEmpty ||
-        dialogueRanges.isNotEmpty;
+        range != null || underlines.isNotEmpty || dialogueRanges.isNotEmpty;
     final content = Stack(
       children: [
         // First child paints first: the marks sit behind the text.
@@ -561,9 +542,6 @@ class _ReaderBlockMarkLayerState extends State<ReaderBlockMarkLayer> {
                 rangeUnderlines: underlines,
                 washColor: widget.scope.washColor,
                 underlineColor: widget.scope.underlineColor,
-                narrationRange: narrationRange,
-                narrationColor: widget.scope.narrationColor,
-                narrationUnderline: widget.scope.narrationUnderline,
                 dialogueRanges: dialogueRanges,
                 dialogueColor: widget.scope.dialogueColor,
                 dialogueUnderline: widget.scope.dialogueUnderline,
@@ -735,9 +713,6 @@ class ReaderBlockMarkPainter extends CustomPainter {
   final List<ReaderRangeUnderline> rangeUnderlines;
   final Color washColor;
   final Color underlineColor;
-  final (int, int)? narrationRange;
-  final Color narrationColor;
-  final bool narrationUnderline;
   final List<(int, int)> dialogueRanges;
   final Color dialogueColor;
   final bool dialogueUnderline;
@@ -749,9 +724,6 @@ class ReaderBlockMarkPainter extends CustomPainter {
     required this.rangeUnderlines,
     required this.washColor,
     required this.underlineColor,
-    required this.narrationRange,
-    required this.narrationColor,
-    this.narrationUnderline = false,
     this.dialogueRanges = const [],
     this.dialogueColor = Colors.transparent,
     this.dialogueUnderline = false,
@@ -797,29 +769,6 @@ class ReaderBlockMarkPainter extends CustomPainter {
           canvas.drawRRect(
             RRect.fromRectAndRadius(rect, const Radius.circular(2)),
             dialoguePaint,
-          );
-        }
-      }
-    }
-    // A user selection must stay visible over the narrated sentence.
-    final narration = narrationRange;
-    if (narration != null) {
-      final rects = _lineRects(narration.$1, narration.$2);
-      if (narrationUnderline) {
-        // 墨水屏走下划线：色块会整屏拖影，线只刷几行。线要够粗才看得见
-        // （2px 在高 dpi 上仍嫌细），颜色由调用方保证是深色/不透明。
-        final line = Paint()
-          ..color = narrationColor
-          ..strokeWidth = 3;
-        for (final rect in rects) {
-          _strokeRow(canvas, rect, line);
-        }
-      } else {
-        final paint = Paint()..color = narrationColor;
-        for (final rect in rects) {
-          canvas.drawRRect(
-            RRect.fromRectAndRadius(rect, const Radius.circular(2)),
-            paint,
           );
         }
       }
@@ -907,8 +856,5 @@ class ReaderBlockMarkPainter extends CustomPainter {
       old.selectionRange != selectionRange ||
       !listEquals(old.rangeUnderlines, rangeUnderlines) ||
       old.washColor != washColor ||
-      old.underlineColor != underlineColor ||
-      old.narrationRange != narrationRange ||
-      old.narrationColor != narrationColor ||
-      old.narrationUnderline != narrationUnderline;
+      old.underlineColor != underlineColor;
 }

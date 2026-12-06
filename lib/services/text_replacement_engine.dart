@@ -200,7 +200,6 @@ class TextReplacementEngine {
                 ChapterParagraph(
                   change.$1,
                   paraIndex: (source.blocks[i] as ChapterParagraph).paraIndex,
-                  startMs: (source.blocks[i] as ChapterParagraph).startMs,
                   isImageCaption:
                       (source.blocks[i] as ChapterParagraph).isImageCaption,
                 )

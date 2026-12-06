@@ -74,7 +74,6 @@ part 'library_page_actions.dart';
 part 'library_shelf_chrome.dart';
 part 'library_shelf_entry.dart';
 part 'library_shelf_views.dart';
-part 'library_shelf_widgets.dart';
 
 /// 经典主题 tab 下划线在两个标签之间滑动所需的时间。它比文字动画长，因为
 /// 下划线要走过一段看得见的距离。

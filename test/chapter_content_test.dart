@@ -289,11 +289,7 @@ void main() {
     expect(count, 1);
   });
 
-  // The official 从本段听 needs no extra endpoint: an audio chapter ships the
-  // spoken timeline inline as `<span start_time>`. Verified against the live
-  // backend for 6 chapters x 4 tones; see
-  // .agents/notes/implemented/feature/2026-09-19-listen-from-paragraph.md
-  group('spoken timeline', () {
+  group('audio markup stripping', () {
     const audioHtml =
         '<header><div class="tt-title">001 大巴</div></header><article>'
         '<p idx="0">{!-- PGC_VOICE:{"source_provider":"audiobook","content":"",'
@@ -304,7 +300,7 @@ void main() {
         '<span start_time="18700">一辆破旧的大巴缓缓驶来。</span></p>'
         '</div></article>';
 
-    test('a paragraph keeps the first spoken start of its own markup', () {
+    test('strips PGC_VOICE markers while preserving paragraph ids and text', () {
       final content = parseChapterContent(audioHtml);
       final paragraphs = content.blocks.whereType<ChapterParagraph>().toList();
       // The PGC marker is data, not text, so it never becomes a paragraph.
@@ -314,13 +310,10 @@ void main() {
         '浓雾中，一辆破旧的大巴缓缓驶来。',
       ]);
       expect(paragraphs.map((p) => p.paraIndex), [null, 1, 3]);
-      // The paragraph's first span wins; the second one is inside it.
-      expect(paragraphs.map((p) => p.startMs), [null, 1760, 17030]);
-      // Reading the markup means there is nothing left to look for.
       expect(content.timelineChecked, isTrue);
     });
 
-    test('start times survive the cache and the leading-title removal', () {
+    test('parsed audio markup survives the cache and leading-title removal', () {
       final content = parseChapterContent(audioHtml);
       final restored = ChapterContent.fromCacheText(content.toCacheText());
       final body = restored.withoutLeadingTitle('001 大巴');
@@ -329,30 +322,10 @@ void main() {
         '本节目由番茄畅听出品。',
         '浓雾中，一辆破旧的大巴缓缓驶来。',
       ]);
-      expect(body.blocks.whereType<ChapterParagraph>().map((p) => p.startMs), [
-        1760,
-        17030,
-      ]);
     });
 
-    test('plain text can never claim a checked timeline', () {
-      // There is no markup to read, so such a chapter must be looked at again
-      // if it is ever fetched as markup.
+    test('plain text does not claim a checked timeline', () {
       expect(ChapterContent.fromPlainText('第一段').timelineChecked, isFalse);
-    });
-
-    test('chapters without audio carry no start times', () {
-      final content = parseChapterContent(
-        '<p idx="0">第一段</p><p idx="1">第二段</p>',
-      );
-      expect(content.timelineChecked, isTrue);
-      expect(
-        content.blocks.whereType<ChapterParagraph>().every(
-          (p) => p.startMs == null,
-        ),
-        isTrue,
-      );
-      expect(content.timelineChecked, isTrue);
     });
   });
 

@@ -148,14 +148,6 @@ class ApiClient {
   /// which shares the same Rust dispatcher.
   final BackendTransport _transport;
 
-  /// Raw detail payload [audioVoices] just fetched, offered to [bookDetail].
-  ///
-  /// The listening page resolves voices and its decorations through two
-  /// callers, but both need the same `/detail` envelope in one session. Handing
-  /// the payload across keeps that open to one upstream request. One-shot: the
-  /// entry is consumed on use, so a later refresh always fetches again.
-  ({String bookId, Map<String, dynamic> payload})? _detailHandoff;
-
   /// Timeout applied to every backend request. The backend runs locally, so a
   /// healthy call returns in well under this; a hung child process or a stuck
   /// upstream request must not leave a page spinning forever.
@@ -485,11 +477,6 @@ class ApiClient {
   /// Rich book metadata (category, word count, rating, tags, author level…).
   /// Returns an empty model when the backend has no detail record.
   Future<BookDetail> bookDetail(String bookId) async {
-    final handoff = _detailHandoff;
-    if (handoff != null && handoff.bookId == bookId) {
-      _detailHandoff = null;
-      return BookDetail.fromPayload(handoff.payload);
-    }
     final response = await _get(
       _url('/api/v1/books/${Uri.encodeComponent(bookId)}/detail', {}),
     );
@@ -1173,15 +1160,13 @@ Map<String, dynamic> _decodeEnvelope(int statusCode, List<int> bodyBytes) {
   // The web bridge uses code=200; REST upstream-compatible endpoints use
   // code=0. Both are successful envelopes.
   //
-  // The "unavailable" codes are exempted rather than thrown: they mean "this
-  // item has no subtitles / no paragraph comments", which the subtitle and
-  // chapter-idea callers answer with an empty result. Throwing here made their
-  // `isUnavailableCode`/`isUnavailableIdeaCode` guards unreachable dead code -
-  // they only ever saw the exception path.
+  // The "unavailable" idea codes are exempted rather than thrown: they mean
+  // "this item has no paragraph comments", which the chapter-idea callers
+  // answer with an empty result. Throwing here made their
+  // `isUnavailableIdeaCode` guard unreachable dead code.
   if (payload['code'] != null &&
       payload['code'] != 200 &&
       payload['code'] != 0 &&
-      !isUnavailableCode(payload['code']) &&
       !isUnavailableIdeaCode(payload['code'])) {
     final code = payload['code'];
     throw ApiException(

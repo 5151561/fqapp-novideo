@@ -32,7 +32,6 @@ void main() {
         volumeKeyTurn: true,
         keepScreenOn: true,
         autoTurnSeconds: 5,
-        listeningFollow: false,
       );
       await preferences.save();
       final restored = await ReaderPreferences.load();
@@ -40,7 +39,6 @@ void main() {
       expect(restored.volumeKeyTurn, isTrue);
       expect(restored.keepScreenOn, isTrue);
       expect(restored.autoTurnSeconds, 5);
-      expect(restored.listeningFollow, isFalse);
     });
 
     test('unknown style names fall back to slide and the interval clamps', () {
@@ -49,8 +47,6 @@ void main() {
       expect(preferences.pageTurnStyle, ReaderPageTurnStyle.slide);
     });
   });
-
-  group('ListeningSession', () {});
 
   group('paged view turn styles', () {
     for (final pair in [

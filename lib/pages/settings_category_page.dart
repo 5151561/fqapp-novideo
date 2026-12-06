@@ -89,7 +89,6 @@ class SettingsItem {
 String settingsCategoryCode(String title) => switch (title) {
   '外观' => 'SYSTEM / APPEARANCE',
   '阅读' => 'SYSTEM / READING',
-  '老板键' => 'SYSTEM / BOSS KEY',
   '核心库' => 'SYSTEM / CORE LIBRARY',
   '数据' => 'SYSTEM / STORAGE',
   '服务' => 'SYSTEM / SERVICE',
@@ -195,9 +194,6 @@ class _SettingsCategoryPageState extends State<SettingsCategoryPage> {
 abstract final class SettingsCategoryIcons {
   static const appearance = CupertinoIcons.paintbrush;
   static const reading = CupertinoIcons.book;
-  static const listening = CupertinoIcons.waveform;
-  static const drama = CupertinoIcons.play_rectangle;
-  static const bossKey = CupertinoIcons.eye_slash;
   static const data = CupertinoIcons.folder;
   static const service = CupertinoIcons.wifi;
   static const about = CupertinoIcons.info;

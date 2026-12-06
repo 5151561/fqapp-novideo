@@ -116,13 +116,6 @@ typedef ParagraphCommentResolver =
       String? cursor,
     );
 
-/// 朗读句高亮的底色要不要画。
-///
-/// 用户要求单独验证「双击 / 中键跳到那一段」这件事，先把暖黄底色关掉：
-/// 底色会盖住正文，也容易让人把"跳转生效"误认成"高亮亮了"。关掉之后
-/// 跳转链路（字幕 → 时间 → seek）完全不变，见 `_seekToTappedSentence`。
-const bool kReaderHighlightWash = false;
-
 class ReaderPage extends StatefulWidget {
   final String bookId;
   final String title;

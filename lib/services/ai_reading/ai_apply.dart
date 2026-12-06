@@ -4,9 +4,7 @@ import 'ai_models.dart';
 
 /// One safe, display-only application of validated edits. The original
 /// [ChapterContent] is never mutated; block count and block identity stay the
-/// same, and every changed paragraph keeps its `paraIndex`/`startMs`/caption
-/// flag. Inline audio spans are cleared because their offsets no longer match
-/// the edited text.
+/// same, and every changed paragraph keeps its `paraIndex`/caption flag.
 class AiApplyResult {
   const AiApplyResult({
     required this.content,
@@ -100,9 +98,7 @@ class AiApply {
         updatedBlocks[blockIndex] = ChapterParagraph(
           displayText,
           paraIndex: current.paraIndex,
-          startMs: current.startMs,
           isImageCaption: current.isImageCaption,
-          blkSpans: const [],
         );
       }
       displayOffset += displayText.length + 1;

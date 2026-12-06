@@ -153,7 +153,6 @@ void main() {
           .toList();
       expect(paragraphs.map((p) => p.text), ['漂亮国', '']);
       expect(paragraphs.last.paraIndex, 4);
-      expect(paragraphs.last.startMs, 20);
       expect(identical(result.content.blocks.last, source.blocks.last), isTrue);
     },
   );

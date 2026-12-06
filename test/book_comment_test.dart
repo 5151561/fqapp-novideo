@@ -159,12 +159,9 @@ void main() {
     expect(page.isEmpty, isTrue);
   });
 
-  test('accepts a nested data wrapper and unwraps a business error code', () {
+  test('accepts a nested data wrapper', () {
     final page = BookCommentPage.fromPayload({'data': payload()});
     expect(page.totalCount, 6530);
-    expect(isUnavailableCode(1301008), isTrue);
-    expect(isUnavailableCode(0), isFalse);
-    expect(isUnavailableCode(null), isFalse);
   });
 
   group('parseParagraphComments', () {

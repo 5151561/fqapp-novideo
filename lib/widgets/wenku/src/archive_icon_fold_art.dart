@@ -394,16 +394,6 @@ _Art _foldDrawing(
             .c(10.4, 5.5 - p, 13.6, 5.5 - p, 13.6, 7.9 - 1.1 * p)
             .l(13.6, 9.7),
       );
-    case ArchiveSymbol.headphones:
-      a.path(
-        (s) => s
-            .m(4.2, 14)
-            .l(4.2, 10.3)
-            .c(4.2, 1 + p * 2, 19.8, 1 + q * 2, 19.8, 10.3)
-            .l(19.8, 14),
-      );
-      a.card(3.2, 12 - 1.6 * p, 4.6, 8, fold: 1.3, shade: .20);
-      a.card(16.2, 12 - 1.6 * q, 4.6, 8, fold: 1.3, shade: .20);
     case ArchiveSymbol.play:
       final t = v.clamp(0.0, 1.0);
       double mix(double x, double y) => x + (y - x) * t;
@@ -425,16 +415,6 @@ _Art _foldDrawing(
             .z(),
         fill: true,
         opacity: .69,
-      );
-    case ArchiveSymbol.stop:
-      a.card(
-        5.3 + p * .4,
-        5.3 + q * .4,
-        13.4 - p * .8,
-        13.4 - q * .8,
-        fold: 3 + r,
-        shade: 1,
-        outline: false,
       );
     case ArchiveSymbol.previous:
     case ArchiveSymbol.next:
@@ -466,60 +446,6 @@ _Art _foldDrawing(
           width: i == 2 ? 1.3 : 1,
         );
       }
-    case ArchiveSymbol.voice:
-      a.card(9, 3.1, 6, 11, fold: 2, shade: .15);
-      a.path(
-        (s) => s
-            .m(5.7, 10.5)
-            .l(5.7, 12 - p)
-            .c(5.7, 20 + 1.6 * q, 18.3, 20 + 1.6 * r, 18.3, 12 - p)
-            .l(18.3, 10.5),
-      );
-      a.line(12, 18, 12, 21.2);
-      a.line(9, 21.2, 15, 21.2);
-      a.line(11.2, 6.2, 12.8, 6.2);
-    case ArchiveSymbol.volume:
-      a.poly(
-        [3.2, 9.3, 7, 9.3, 12, 4.8, 12, 19.2, 7, 14.7, 3.2, 14.7],
-        close: true,
-        fill: true,
-        opacity: .13,
-      );
-      a.poly([
-        3.2,
-        9.3,
-        7,
-        9.3,
-        12,
-        4.8,
-        12,
-        19.2,
-        7,
-        14.7,
-        3.2,
-        14.7,
-      ], close: true);
-      a.path(
-        (s) => s
-            .m(15.4 + .6 * p, 8.6 - p)
-            .q(20.2 + p, 12, 15.4 + .6 * p, 15.4 + p),
-      );
-      a.path(
-        (s) => s
-            .m(18.2 + .7 * q, 5.6 - .8 * q)
-            .q(24.4 + .4 * q, 12, 18.2 + .7 * q, 18.4 + .8 * q),
-      );
-    case ArchiveSymbol.speed:
-      a.arc(12, 13.2, 8.4, 8.4, math.pi * .85, math.pi * 1.3);
-      a.rotate(
-        p * .85,
-        () => a.poly([10.9, 13, 15.7, 6.9, 13, 14.4], close: true, fill: true),
-      );
-      a.mark(11.1, 12.3, 1.8);
-      a.line(8, 20.6, 16, 20.6);
-      a.line(6, 7.9, 7.1, 9);
-      a.line(12, 4.8, 12, 6.1);
-      a.line(18, 7.9, 16.9, 9);
     case ArchiveSymbol.timer:
       a.ring();
       a.rotate(p * .50, () {
@@ -939,7 +865,6 @@ _Art _foldDrawing(
     case ArchiveSymbol.external:
     case ArchiveSymbol.bookmarked:
     case ArchiveSymbol.locationFilled:
-    case ArchiveSymbol.pause:
     case ArchiveSymbol.checkCircle:
     case ArchiveSymbol.selected:
     case ArchiveSymbol.eyeOff:

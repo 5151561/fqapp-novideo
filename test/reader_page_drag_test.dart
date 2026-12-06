@@ -48,7 +48,6 @@ void main() {
         washColor: Colors.yellow,
         handleColor: Colors.black,
         underlineColor: Colors.black,
-        narrationColor: Colors.yellow,
       ),
     );
     expect(find.byType(ReaderBlockMarkLayer), findsWidgets);
