@@ -62,25 +62,38 @@ class _ReaderClassicListeningControlsState
             ),
             Row(
               children: [
-                _chapter('previous-chapter', '上一章', playback.onPreviousChapter),
+                _button(
+                  'listen-previous-chapter',
+                  LucideIcons.chevron_first,
+                  '上一章',
+                  playback.onPreviousChapter,
+                ),
                 Expanded(
-                  child: Slider(
-                    key: const ValueKey('reader-classic-listen-seek'),
-                    value: (_seek ?? playback.progress).clamp(0, 1),
-                    semanticFormatterCallback: (value) =>
-                        '朗读进度 ${(value * 100).round()}%',
-                    onChanged: playback.onSeek == null
-                        ? null
-                        : (value) => setState(() => _seek = value),
-                    onChangeEnd: playback.onSeek == null
-                        ? null
-                        : (value) {
-                            setState(() => _seek = null);
-                            playback.onSeek!(value);
-                          },
+                  child: SizedBox(
+                    height: 40,
+                    child: Slider(
+                      key: const ValueKey('reader-classic-listen-seek'),
+                      value: (_seek ?? playback.progress).clamp(0, 1),
+                      semanticFormatterCallback: (value) =>
+                          '朗读进度 ${(value * 100).round()}%',
+                      onChanged: playback.onSeek == null
+                          ? null
+                          : (value) => setState(() => _seek = value),
+                      onChangeEnd: playback.onSeek == null
+                          ? null
+                          : (value) {
+                              setState(() => _seek = null);
+                              playback.onSeek!(value);
+                            },
+                    ),
                   ),
                 ),
-                _chapter('next-chapter', '下一章', playback.onNextChapter),
+                _button(
+                  'listen-next-chapter',
+                  LucideIcons.chevron_last,
+                  '下一章',
+                  playback.onNextChapter,
+                ),
               ],
             ),
           ],
@@ -99,15 +112,18 @@ class _ReaderClassicListeningControlsState
                       : null,
                 ),
                 Expanded(
-                  child: Slider(
-                    key: const ValueKey('reader-classic-rate-slider'),
-                    min: .5,
-                    max: 3,
-                    divisions: 25,
-                    value: rate,
-                    semanticFormatterCallback: (value) =>
-                        '语速 ${value.toStringAsFixed(1)} 倍',
-                    onChanged: playback.onRate,
+                  child: SizedBox(
+                    height: 40,
+                    child: Slider(
+                      key: const ValueKey('reader-classic-rate-slider'),
+                      min: .5,
+                      max: 3,
+                      divisions: 25,
+                      value: rate,
+                      semanticFormatterCallback: (value) =>
+                          '语速 ${value.toStringAsFixed(1)} 倍',
+                      onChanged: playback.onRate,
+                    ),
                   ),
                 ),
                 _button(
@@ -135,15 +151,18 @@ class _ReaderClassicListeningControlsState
                     color: widget.preset.textColor,
                   ),
                   Expanded(
-                    child: Slider(
-                      key: const ValueKey('reader-classic-sleep-slider'),
-                      max: 180,
-                      divisions: 180,
-                      value: playback.sleepMinutes.clamp(0, 180).toDouble(),
-                      semanticFormatterCallback: (value) =>
-                          value == 0 ? '关闭定时' : '${value.round()} 分钟后关闭',
-                      onChanged: (value) =>
-                          playback.onSleepMinutes!(value.round()),
+                    child: SizedBox(
+                      height: 40,
+                      child: Slider(
+                        key: const ValueKey('reader-classic-sleep-slider'),
+                        max: 180,
+                        divisions: 180,
+                        value: playback.sleepMinutes.clamp(0, 180).toDouble(),
+                        semanticFormatterCallback: (value) =>
+                            value == 0 ? '关闭定时' : '${value.round()} 分钟后关闭',
+                        onChanged: (value) =>
+                            playback.onSleepMinutes!(value.round()),
+                      ),
                     ),
                   ),
                   Text(
@@ -181,18 +200,9 @@ class _ReaderClassicListeningControlsState
     style: IconButton.styleFrom(
       foregroundColor: widget.preset.textColor,
       disabledForegroundColor: widget.preset.mutedTextColor,
-      minimumSize: const Size(48, 48),
+      minimumSize: const Size(40, 40),
+      padding: const EdgeInsets.all(8),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     ),
-  );
-
-  Widget _chapter(String key, String label, VoidCallback? onTap) => TextButton(
-    key: ValueKey('reader-classic-listen-$key'),
-    onPressed: onTap,
-    style: TextButton.styleFrom(
-      foregroundColor: widget.preset.textColor,
-      minimumSize: const Size(48, 48),
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-    ),
-    child: Text(label),
   );
 }

@@ -1,6 +1,7 @@
 // Classic reader chrome. Chapter scrubbing only previews locally; the reader
 // loads and persists the target once, on release.
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
@@ -148,9 +149,9 @@ class ReaderClassicControls extends StatefulWidget {
     required this.onReplace,
     required this.onListen,
     required this.onSettings,
+    required this.onAi,
     this.autoTurnActive = false,
     this.playback,
-    this.onAi,
     this.aiLabel = 'AI 校对',
   });
 
@@ -171,7 +172,7 @@ class ReaderClassicControls extends StatefulWidget {
   final VoidCallback onSettings;
   final bool autoTurnActive;
   final ReaderMenuPlayback? playback;
-  final VoidCallback? onAi;
+  final VoidCallback onAi;
   final String aiLabel;
 
   @override
@@ -264,31 +265,38 @@ class _ReaderClassicControlsState extends State<ReaderClassicControls> {
                     MediaQuery.accessibleNavigationOf(context)
                 ? Duration.zero
                 : const Duration(milliseconds: 220),
-            child: Material(
-              key: const ValueKey('reader-classic-controls-panel'),
-              color: preset.panelColor,
-              surfaceTintColor: Colors.transparent,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * .62,
-                ),
-                child: SingleChildScrollView(
-                  child: SafeArea(
-                    top: false,
-                    minimum: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (widget.playback case final playback?)
-                          ReaderClassicListeningControls(
-                            preset: preset,
-                            playback: playback,
-                          )
-                        else
-                          _chapterSeek(preset),
-                        const SizedBox(height: 8),
-                        _actions(),
-                      ],
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(16),
+              ),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                child: Material(
+                  key: const ValueKey('reader-classic-controls-panel'),
+                  color: preset.panelColor.withValues(alpha: .86),
+                  surfaceTintColor: Colors.transparent,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * .62,
+                    ),
+                    child: SingleChildScrollView(
+                      child: SafeArea(
+                        top: false,
+                        minimum: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (widget.playback case final playback?)
+                              ReaderClassicListeningControls(
+                                preset: preset,
+                                playback: playback,
+                              )
+                            else
+                              _chapterSeek(preset),
+                            _actions(),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -306,15 +314,16 @@ class _ReaderClassicControlsState extends State<ReaderClassicControls> {
     final index = _seekIndex;
     return Row(
       children: [
-        TextButton(
+        IconButton(
           key: const ValueKey('reader-classic-previous-chapter'),
+          tooltip: '上一章',
           onPressed: widget.onPrevious,
-          style: TextButton.styleFrom(
+          style: IconButton.styleFrom(
             foregroundColor: preset.textColor,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            disabledForegroundColor: preset.mutedTextColor,
             minimumSize: const Size(48, 48),
           ),
-          child: const Text('上一章'),
+          icon: const Icon(LucideIcons.chevron_first, size: 24),
         ),
         Expanded(
           child: Semantics(
@@ -376,15 +385,16 @@ class _ReaderClassicControlsState extends State<ReaderClassicControls> {
             ),
           ),
         ),
-        TextButton(
+        IconButton(
           key: const ValueKey('reader-classic-next-chapter'),
+          tooltip: '下一章',
           onPressed: widget.onNext,
-          style: TextButton.styleFrom(
+          style: IconButton.styleFrom(
             foregroundColor: preset.textColor,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            disabledForegroundColor: preset.mutedTextColor,
             minimumSize: const Size(48, 48),
           ),
-          child: const Text('下一章'),
+          icon: const Icon(LucideIcons.chevron_last, size: 24),
         ),
       ],
     );
@@ -415,20 +425,20 @@ class _ReaderClassicControlsState extends State<ReaderClassicControls> {
             '替换',
             widget.onReplace,
           ),
-        ],
-      ),
-      Row(
-        key: const ValueKey('reader-classic-action-row-secondary'),
-        children: [
           _action(
             'reader-night-entry',
             widget.preset.isDark ? LucideIcons.sun : LucideIcons.moon,
             widget.preset.isDark ? '日间' : '夜间',
             widget.onNight,
           ),
+        ],
+      ),
+      Row(
+        key: const ValueKey('reader-classic-action-row-secondary'),
+        children: [
           _action(
             'reader-catalogue-entry',
-            LucideIcons.book_open,
+            LucideIcons.list,
             '目录',
             widget.onDirectory,
           ),
@@ -439,14 +449,9 @@ class _ReaderClassicControlsState extends State<ReaderClassicControls> {
             widget.onListen,
             selected: widget.playback != null,
           ),
-        ],
-      ),
-      Row(
-        key: const ValueKey('reader-classic-action-row-tertiary'),
-        children: [
           _action(
             'reader-settings',
-            LucideIcons.sliders_horizontal,
+            LucideIcons.a_large_small,
             '界面',
             widget.onAppearance,
           ),
@@ -456,16 +461,33 @@ class _ReaderClassicControlsState extends State<ReaderClassicControls> {
             '设置',
             widget.onSettings,
           ),
-          if (widget.onAi != null)
-            _action(
-              'reader-ai',
-              LucideIcons.sparkles,
-              widget.aiLabel,
-              widget.onAi,
-            )
-          else
-            const Spacer(),
         ],
+      ),
+      Divider(height: 1, thickness: .6, color: widget.preset.borderColor),
+      TextButton(
+        key: const ValueKey('reader-ai'),
+        onPressed: widget.onAi,
+        style: TextButton.styleFrom(
+          foregroundColor: widget.preset.textColor,
+          minimumSize: const Size.fromHeight(48),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          alignment: Alignment.centerLeft,
+          shape: const RoundedRectangleBorder(),
+        ),
+        child: Row(
+          children: [
+            const Icon(LucideIcons.sparkles, size: 24),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                widget.aiLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13),
+              ),
+            ),
+          ],
+        ),
       ),
     ],
   );
@@ -589,19 +611,19 @@ class _ClassicAction extends StatelessWidget {
         backgroundColor: selected
             ? Theme.of(context).colorScheme.primary.withValues(alpha: .12)
             : null,
-        minimumSize: const Size(48, 64),
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+        minimumSize: const Size(48, 60),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 24),
-          const SizedBox(height: 8),
+          const SizedBox(height: 3),
           Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12),
+            style: const TextStyle(fontSize: 12, height: 1.2),
           ),
         ],
       ),

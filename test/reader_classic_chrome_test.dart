@@ -114,7 +114,7 @@ void main() {
     }
   });
 
-  testWidgets('经典未朗读菜单只有章节滑杆和三行三列功能入口，底部仅留安全区', (tester) async {
+  testWidgets('经典紧凑菜单使用图标选章、四列两行功能和独立 AI 横条，底部仅留安全区', (tester) async {
     final semantics = tester.ensureSemantics();
     try {
       tester.view.padding = const FakeViewPadding(bottom: 24);
@@ -161,8 +161,19 @@ void main() {
       expect(find.byKey(const ValueKey('reader-chapter-seek')), findsOneWidget);
       expect(find.byType(Slider), findsOneWidget);
       expect(find.text('本章进度'), findsNothing);
-      expect(find.text('上一章'), findsOneWidget);
-      expect(find.text('下一章'), findsOneWidget);
+      expect(find.text('上一章'), findsNothing);
+      expect(find.text('下一章'), findsNothing);
+      for (final (key, icon, label) in [
+        ('reader-classic-previous-chapter', LucideIcons.chevron_first, '上一章'),
+        ('reader-classic-next-chapter', LucideIcons.chevron_last, '下一章'),
+      ]) {
+        final entry = find.byKey(ValueKey(key));
+        expect(tester.widget<IconButton>(entry).tooltip, label);
+        expect(
+          find.descendant(of: entry, matching: find.byIcon(icon)),
+          findsOneWidget,
+        );
+      }
       final seekSemantics = tester.getSemantics(
         find.byKey(const ValueKey('reader-classic-chapter-seek-semantics')),
       );
@@ -187,9 +198,18 @@ void main() {
         tester.getBottomLeft(panel).dy - tester.getBottomLeft(actions).dy,
         24,
       );
+      expect(tester.getSize(panel).height, lessThan(250));
+      expect(
+        tester
+            .getSize(find.byKey(const ValueKey('reader-classic-action-row')))
+            .height,
+        lessThanOrEqualTo(60),
+      );
       for (final (key, icon) in [
         ('reader-auto-turn-entry', LucideIcons.circle_play),
         ('reader-replace-entry', LucideIcons.replace),
+        ('reader-settings', LucideIcons.a_large_small),
+        ('reader-ai', LucideIcons.sparkles),
       ]) {
         expect(
           find.descendant(
@@ -227,6 +247,36 @@ void main() {
     } finally {
       semantics.dispose();
     }
+  });
+
+  testWidgets('经典磨砂底板在各阅读预设下沿用表面色和前景色', (tester) async {
+    for (final preset in ReaderThemePreset.values) {
+      await tester.pumpWidget(
+        _chromeHarness(const Size(390, 844), [], preset: preset),
+      );
+      await tester.pumpAndSettle();
+      final panel = find.byKey(const ValueKey('reader-classic-controls-panel'));
+      final color = tester.widget<Material>(panel).color!;
+      expect(color.a, inExclusiveRange(0, 1));
+      expect(color.withValues(alpha: 1), preset.panelColor);
+      expect(
+        find.ancestor(of: panel, matching: find.byType(BackdropFilter)),
+        findsOneWidget,
+      );
+      final clip = tester.widget<ClipRRect>(
+        find.ancestor(of: panel, matching: find.byType(ClipRRect)).first,
+      );
+      expect(
+        clip.borderRadius,
+        const BorderRadius.vertical(top: Radius.circular(16)),
+      );
+      final scheme = Theme.of(
+        tester.element(find.byKey(const ValueKey('reader-ai'))),
+      ).colorScheme;
+      expect(scheme.onSurface, preset.textColor);
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('经典更多底部面板显示书籍信息和四个动作，关闭后保留控件', (tester) async {
@@ -863,7 +913,7 @@ void main() {
       );
       expect(
         tester
-            .widget<TextButton>(
+            .widget<IconButton>(
               find.byKey(const ValueKey('reader-classic-previous-chapter')),
             )
             .onPressed,
@@ -894,7 +944,7 @@ void main() {
       expect(tester.getSemantics(seek).value, '第 2 章 / 共 4 章');
       expect(
         tester
-            .widget<TextButton>(
+            .widget<IconButton>(
               find.byKey(const ValueKey('reader-classic-previous-chapter')),
             )
             .onPressed,
@@ -1681,7 +1731,11 @@ Future<void> _mountReader(
   await tester.pumpAndSettle();
 }
 
-Widget _chromeHarness(Size size, List<String> fired) => MaterialApp(
+Widget _chromeHarness(
+  Size size,
+  List<String> fired, {
+  ReaderThemePreset preset = ReaderThemePreset.light,
+}) => MaterialApp(
   theme: AppTheme.createTheme(Brightness.light, style: AppThemeStyle.classic),
   home: MediaQuery(
     data: MediaQueryData(size: size, textScaler: const TextScaler.linear(2)),
@@ -1689,7 +1743,7 @@ Widget _chromeHarness(Size size, List<String> fired) => MaterialApp(
       body: Column(
         children: [
           ReaderClassicToolbar(
-            preset: ReaderThemePreset.light,
+            preset: preset,
             showCache: true,
             showComments: true,
             inShelf: true,
@@ -1702,7 +1756,7 @@ Widget _chromeHarness(Size size, List<String> fired) => MaterialApp(
           ),
           const Spacer(),
           ReaderClassicControls(
-            preset: ReaderThemePreset.light,
+            preset: preset,
             chapterIndex: 11,
             chapterCount: 345,
             chapterTitleAt: (index) => '第 ${index + 1} 章 · 很长的章节名',
@@ -1734,13 +1788,14 @@ void _expectClassicActionGrid(WidgetTester tester) {
       'reader-full-search-entry',
       'reader-auto-turn-entry',
       'reader-replace-entry',
+      'reader-night-entry',
     ],
     [
-      'reader-night-entry',
       'reader-catalogue-entry',
       'reader-classic-listen-entry',
+      'reader-settings',
+      'reader-more-settings-entry',
     ],
-    ['reader-settings', 'reader-more-settings-entry', 'reader-ai'],
   ];
   final actions = tester.getRect(
     find.byKey(const ValueKey('reader-classic-actions')),
@@ -1758,15 +1813,29 @@ void _expectClassicActionGrid(WidgetTester tester) {
     for (var column = 0; column < cells.length; column++) {
       expect(cells[column].top, cells.first.top);
       expect(cells[column].height, cells.first.height);
-      expect(cells[column].width, closeTo(actions.width / 3, .01));
+      expect(cells[column].width, closeTo(actions.width / 4, .01));
       expect(
         cells[column].left,
-        closeTo(actions.left + actions.width / 3 * column, .01),
+        closeTo(actions.left + actions.width / 4 * column, .01),
       );
     }
     previousBottom = cells.first.bottom;
   }
-  expect(previousBottom, closeTo(actions.bottom, .01));
+  final ai = find.byKey(const ValueKey('reader-ai'));
+  final aiRect = tester.getRect(ai);
+  expect(aiRect.top, closeTo(previousBottom! + 1, .01));
+  expect(aiRect.width, closeTo(actions.width, .01));
+  expect(aiRect.left, actions.left);
+  expect(aiRect.bottom, closeTo(actions.bottom, .01));
+  final icon = tester.getRect(
+    find.descendant(of: ai, matching: find.byIcon(LucideIcons.sparkles)),
+  );
+  final label = tester.getRect(
+    find.descendant(of: ai, matching: find.byType(Text)),
+  );
+  expect(icon.left, closeTo(aiRect.left + 12, .01));
+  expect(label.left, closeTo(icon.right + 8, .01));
+  expect(icon.center.dy, closeTo(label.center.dy, .01));
 }
 
 void _expectClassicToast(WidgetTester tester, String message) {
