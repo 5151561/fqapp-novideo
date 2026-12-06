@@ -22,6 +22,11 @@ class ClassicShelfLayout extends ChangeNotifier {
 
   BookshelfLayout get value => _value;
 
+  int get layoutIndex => _value.index;
+
+  Future<void> setLayoutIndex(int index) =>
+      setLayout(BookshelfLayout.values[index.clamp(0, BookshelfLayout.values.length - 1)]);
+
   static BookshelfLayout? _parse(Object? value) =>
       value is int && value >= 0 && value < BookshelfLayout.values.length
       ? BookshelfLayout.values[value]

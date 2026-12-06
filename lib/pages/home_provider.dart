@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/providers.dart';
+import '../data/repositories/catalog_repository.dart';
 import '../models/home_cell.dart';
+import '../models/homepage_page.dart';
 import '../models/media_item.dart';
-import '../services/api_client.dart';
 import '../services/app_log.dart';
 import '../services/frame_stats.dart';
 import '../services/backend_transport.dart';
@@ -288,9 +290,12 @@ class HomeNotifier extends Notifier<HomeState> {
     );
   }
 
-  final HomepageLoaderWithIndex _indexedHomepageLoader;
-  final SearchTabsLoader _searchLoader;
-  final CategorySearchLoader _mangaSearchLoader;
+  final HomepageLoader? _homepageLoaderOverride;
+  final HomepageLoaderWithIndex? _indexedHomepageLoaderOverride;
+  final SearchTabsLoader? _searchLoaderOverride;
+  final CategorySearchLoader? _mangaSearchLoaderOverride;
+
+  CatalogRepository get _catalog => ref.read(catalogRepositoryProvider);
 
   /// 拉一页首页流，带上顶栏选中下标——上游按 `tab_index` 决定回哪个分类
   /// 的区块。测试注入的加载器在构造期已适配成同一形状（多余参数被忽略）。
@@ -303,13 +308,33 @@ class HomeNotifier extends Notifier<HomeState> {
     int? tabIndex,
     int offset = 0,
     String? sessionId,
-  }) => _indexedHomepageLoader(
-    tabType: tabType,
-    offset: offset,
-    sessionId: sessionId,
-    tabIndex: tabIndex ?? state.tabIndex,
-    lastTabIndex: _lastTabIndex,
-  );
+  }) {
+    final indexedLoader = _indexedHomepageLoaderOverride;
+    if (indexedLoader != null) {
+      return indexedLoader(
+        tabType: tabType,
+        offset: offset,
+        sessionId: sessionId,
+        tabIndex: tabIndex ?? state.tabIndex,
+        lastTabIndex: _lastTabIndex,
+      );
+    }
+    final simpleLoader = _homepageLoaderOverride;
+    if (simpleLoader != null) {
+      return simpleLoader(
+        tabType: tabType,
+        offset: offset,
+        sessionId: sessionId,
+      );
+    }
+    return _catalog.fetchHomepagePage(
+      tabType: tabType,
+      offset: offset,
+      sessionId: sessionId,
+      tabIndex: tabIndex ?? state.tabIndex,
+      lastTabIndex: _lastTabIndex,
+    );
+  }
 
   /// 这一页能不能当成本分类的载荷（判定与日志都在 [homePageAffinity]）。
   ///
@@ -319,7 +344,7 @@ class HomeNotifier extends Notifier<HomeState> {
       homePageAffinity(page, tabType: tabType, kind: kind) ==
       HomePageAffinity.ours;
 
-  final HomeFeedCache? _feedCache;
+  final HomeFeedCache? _feedCacheOverride;
   final int initialTabIndex;
 
   /// 顶栏下标的口径：`true` 表示这一页的分类条由本地 [tabs] 表驱动。
@@ -329,54 +354,42 @@ class HomeNotifier extends Notifier<HomeState> {
   final bool usesLocalTabs;
 
   HomeNotifier({
-    /// 只关心 `tabType` 的加载器（测试注入点）。给了它就不再看下标，所以
-    /// 这里在构造期直接把它适配成带下标的形状。
+    /// 只关心 `tabType` 的加载器（测试注入点）。给了它就不再看下标。
     HomepageLoader? homepageLoader,
 
-    /// 需要顶栏下标的加载器；缺省走 [ApiClient.homepagePage]。
+    /// 需要顶栏下标的加载器；缺省走 [CatalogRepository.fetchHomepagePage]。
     HomepageLoaderWithIndex? indexedHomepageLoader,
     SearchTabsLoader? searchLoader,
     CategorySearchLoader? mangaSearchLoader,
     HomeFeedCache? feedCache,
     this.initialTabIndex = 0,
     this.usesLocalTabs = false,
-  }) : _feedCache = feedCache ?? HomeFeedCache.instance,
-       // 注入的 loader 只认 `tabType`；生产路径要额外带上顶栏下标，所以
-       // 缺省时直接用带下标的那个（见 [HomepageLoaderWithIndex]）；注入的
-       // 测试加载器只认 `tabType`，这里补一层适配，多余的下标参数丢弃。
-       _indexedHomepageLoader =
-           indexedHomepageLoader ??
-           (homepageLoader == null
-               ? ApiClient.instance.homepagePage
-               : ({
-                   int tabType = 2,
-                   int offset = 0,
-                   String? sessionId,
-                   int? tabIndex,
-                   int? lastTabIndex,
-                 }) => homepageLoader(
-                   tabType: tabType,
-                   offset: offset,
-                   sessionId: sessionId,
-                 )),
-       _searchLoader = searchLoader ?? ApiClient.instance.searchTabs,
-       _mangaSearchLoader =
-           mangaSearchLoader ??
-           (searchLoader == null
-               ? _searchManga
-               : ({int offset = 0}) =>
-                     searchLoader('漫画', page: offset ~/ 10 + 1));
+  }) : _homepageLoaderOverride = homepageLoader,
+       _indexedHomepageLoaderOverride = indexedHomepageLoader,
+       _searchLoaderOverride = searchLoader,
+       _mangaSearchLoaderOverride = mangaSearchLoader,
+       _feedCacheOverride = feedCache;
 
-  static Future<List<SearchTab>> _searchManga({int offset = 0}) =>
-      ApiClient.instance.searchTabs('漫画', tabType: 8, offset: offset);
+  Future<List<SearchTab>> _searchManga({int offset = 0}) {
+    final mangaOverride = _mangaSearchLoaderOverride;
+    if (mangaOverride != null) return mangaOverride(offset: offset);
+    final searchOverride = _searchLoaderOverride;
+    if (searchOverride != null) {
+      return searchOverride('漫画', page: offset ~/ 10 + 1);
+    }
+    return _catalog.searchTabs('漫画', tabType: 8, offset: offset);
+  }
 
   Future<List<SearchTab>> _searchByType(
     String name, {
     int page = 1,
     int offset = 0,
   }) => switch (name) {
-    '漫画' => _mangaSearchLoader(offset: offset),
-    _ => _searchLoader(name, page: page),
+    '漫画' => _searchManga(offset: offset),
+    _ =>
+      _searchLoaderOverride != null
+          ? _searchLoaderOverride(name, page: page)
+          : _catalog.searchTabs(name, page: page),
   };
 
   final Map<int, _TabFeed> _feeds = {};
@@ -432,7 +445,11 @@ class HomeNotifier extends Notifier<HomeState> {
     final feed = _feedFor(tabIndex)..reset();
     // Stale-while-revalidate: show the last rendered cards while the network
     // refresh runs. Cursors stay reset and the response replaces page one.
-    final snapshot = manualRefresh ? null : _feedCache?.load(tabIndex);
+    final snapshot = manualRefresh
+        ? null
+        : (_feedCacheOverride != null
+              ? _feedCacheOverride.load(tabIndex)
+              : _catalog.loadHomeFeedSnapshot(tabIndex));
     if (snapshot != null) {
       feed.items = snapshot.items;
       // Seed the block structure too, so the first frame renders the shelf
@@ -453,7 +470,7 @@ class HomeNotifier extends Notifier<HomeState> {
     final request = _activeRequest = BackendRequest();
 
     try {
-      final fetched = await ApiClient.instance.withCancellation(
+      final fetched = await _catalog.withCancellation(
         request,
         () => _loadInitial(tabIndex),
       );
@@ -579,7 +596,7 @@ class HomeNotifier extends Notifier<HomeState> {
     final request = _activeRequest = BackendRequest();
 
     try {
-      final fetched = await ApiClient.instance.withCancellation(
+      final fetched = await _catalog.withCancellation(
         request,
         () => _loadNext(tabIndex, feed),
       );
@@ -638,16 +655,23 @@ class HomeNotifier extends Notifier<HomeState> {
   /// Writes one tab's current feed to the snapshot store, fire-and-forget.
   void _writeSnapshot(int tabIndex) {
     final feed = _feeds[tabIndex];
-    final cache = _feedCache;
-    if (feed == null || cache == null || feed.items.isEmpty) return;
+    if (feed == null || feed.items.isEmpty) return;
     FrameStats.mark('snapshot tab=$tabIndex items=${feed.items.length}');
+    final cacheOverride = _feedCacheOverride;
     unawaited(
-      cache.save(
-        tabIndex,
-        feed.items,
-        hasMore: feed.hasMore,
-        cells: feed.cellsForView(),
-      ),
+      cacheOverride != null
+          ? cacheOverride.save(
+              tabIndex,
+              feed.items,
+              hasMore: feed.hasMore,
+              cells: feed.cellsForView(),
+            )
+          : _catalog.saveHomeFeedSnapshot(
+              tabIndex,
+              feed.items,
+              hasMore: feed.hasMore,
+              cells: feed.cellsForView(),
+            ),
     );
   }
 
@@ -785,7 +809,7 @@ class HomeNotifier extends Notifier<HomeState> {
     _Attempt<_FetchedFeed> recommendation,
   ) => _assembleAllSources(
     recommendationFuture: Future.value(recommendation),
-    mangaFuture: _attempt(_mangaSearchLoader()),
+    mangaFuture: _attempt(_searchManga()),
     previous: null,
   );
 
@@ -966,7 +990,7 @@ class HomeNotifier extends Notifier<HomeState> {
       recommendationFuture: _attempt(_loadNext(1, bookFeed)),
       mangaFuture: feed.mangaSearchExhausted
           ? Future.value(const _Attempt<List<SearchTab>>.value([]))
-          : _attempt(_mangaSearchLoader(offset: mangaOffset)),
+          : _attempt(_searchManga(offset: mangaOffset)),
       previous: feed,
     );
   }

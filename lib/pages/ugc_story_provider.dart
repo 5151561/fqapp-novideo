@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/providers.dart';
 import '../models/ugc_story.dart';
-import '../services/api_client.dart';
 import '../services/backend_transport.dart';
 import '../services/user_facing_error.dart';
 
@@ -106,10 +106,10 @@ class UgcStoriesNotifier extends Notifier<UgcStoryState> {
     _lastFailureWasFirstPage = false;
     state = state.copyWith(isLoadMore: true, clearError: true);
     try {
-      final page = await ApiClient.instance.withCancellation(
+      final catalog = ref.read(catalogRepositoryProvider);
+      final page = await catalog.withCancellation(
         request,
-        () =>
-            ApiClient.instance.ugcStories(offset: offset, sessionId: sessionId),
+        () => catalog.ugcStories(offset: offset, sessionId: sessionId),
       );
       if (!_isActive(generation)) return;
       final nextOffset = page.nextOffset;
@@ -162,10 +162,8 @@ class UgcStoriesNotifier extends Notifier<UgcStoryState> {
       clearError: true,
     );
     try {
-      final page = await ApiClient.instance.withCancellation(
-        request,
-        ApiClient.instance.ugcStories,
-      );
+      final catalog = ref.read(catalogRepositoryProvider);
+      final page = await catalog.withCancellation(request, catalog.ugcStories);
       if (!_isActive(generation)) return;
       if (page.hasMore && (page.nextOffset == null || page.nextOffset! <= 0)) {
         throw const FormatException('短篇首屏分页游标未前进，请稍后重试');

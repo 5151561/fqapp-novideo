@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/providers.dart';
 import '../models/home_cell.dart';
 import '../models/search_discovery.dart';
 import '../models/media_item.dart';
-import '../services/api_client.dart';
 import '../services/app_log.dart';
 import '../services/book_open_preferences.dart';
 import '../services/chapter_cache_store.dart';
@@ -829,10 +829,9 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// the same rank endpoint and swaps the preview in place, so the page stays
   /// put. Only the first page is needed — the rail scrolls the rest.
   Future<List<MediaItem>> _loadRankPreview(String rankId, int algo) async {
-    final board = await ApiClient.instance.rankBoard(
-      rankId: rankId,
-      algo: algo,
-    );
+    final board = await ref
+        .read(catalogRepositoryProvider)
+        .rankBoard(rankId: rankId, algo: algo);
     return [
       for (final entry in board.entries)
         if (entry.id.isNotEmpty) entry.toMediaItem(),
