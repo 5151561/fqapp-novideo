@@ -77,9 +77,10 @@ class LegacyEncryptedHiveMigration {
       final copied = <dynamic>{};
       final batch = <dynamic, dynamic>{};
       for (final entryKey in encrypted.keys) {
-        if (plain.containsKey(entryKey)) continue;
         final (readable, value) = await _readEncrypted(encrypted, entryKey);
         if (!readable) return;
+        // Even conflicts must decode: unreadable source data is never deleted.
+        if (plain.containsKey(entryKey)) continue;
         batch[entryKey] = value;
         copied.add(entryKey);
         if (batch.length >= 64) {
@@ -98,10 +99,11 @@ class LegacyEncryptedHiveMigration {
         if (!plain.containsKey(entryKey)) {
           throw StateError('旧加密箱 $encryptedName 迁移校验失败，保留原文件');
         }
+        final persisted = await plain.get(entryKey);
         if (!copied.contains(entryKey)) continue;
         final (readable, value) = await _readEncrypted(encrypted, entryKey);
         if (!readable) return;
-        if (!_sameValue(value, await plain.get(entryKey))) {
+        if (!_sameValue(value, persisted)) {
           throw StateError('旧加密箱 $encryptedName 迁移校验失败，保留原文件');
         }
       }

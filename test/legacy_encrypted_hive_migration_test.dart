@@ -201,8 +201,12 @@ void main() {
       }
       final source = File('${directory.path}/history_enc.hive');
       final original = source.readAsBytesSync();
+    final existing = await Hive.openBox<dynamic>('history');
+    await existing.put('unsupported', 'newer plaintext');
+    await existing.close();
       await LegacyEncryptedHiveMigration.run(keys: provider);
       final plain = await Hive.openBox<dynamic>('history');
+    expect(plain.get('unsupported'), 'newer plaintext');
       await plain.put('new', 'still usable');
       expect(plain.get('new'), 'still usable');
       expect(source.readAsBytesSync(), original);
