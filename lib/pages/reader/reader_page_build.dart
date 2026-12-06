@@ -265,6 +265,7 @@ extension _ReaderPageBuild on _ReaderPageState {
             ? null
             : () => unawaited(_shareBook()),
         onMore: () => unawaited(_showClassicMore()),
+        onFullRefresh: () => unawaited(_einkCoordinator.triggerManualRefresh()),
       ),
     );
   }

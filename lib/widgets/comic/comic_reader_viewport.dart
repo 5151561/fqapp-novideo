@@ -24,6 +24,7 @@ class ComicReaderViewport extends StatelessWidget {
     required this.onImageReady,
     required this.onImageFailed,
     required this.onOpenImage,
+    this.onTurnPage,
     this.providerFactory,
   });
 
@@ -40,6 +41,10 @@ class ComicReaderViewport extends StatelessWidget {
   final void Function(int index, int width, int height) onImageReady;
   final ValueChanged<int> onImageFailed;
   final ValueChanged<int> onOpenImage;
+
+  /// Discrete page-turn callback in paged mode (`-1` previous, `+1` next)
+  /// triggered when tapping the left/right 30% tap zones.
+  final ValueChanged<int>? onTurnPage;
   final ImageProvider<Object> Function(ComicImage image)? providerFactory;
 
   @override
@@ -48,20 +53,44 @@ class ComicReaderViewport extends StatelessWidget {
       final width = math.min(math.max(constraints.maxWidth, 1.0), 900.0);
       final layout = layoutFor(width);
       if (pagedMode) {
-        return _pagedView(width, pageController ?? ensurePageController());
+        return _pagedView(
+          viewportWidth: constraints.maxWidth,
+          width: width,
+          controller: pageController ?? ensurePageController(),
+        );
       }
       return _stripView(width, layout);
     },
   );
 
-  Widget _pagedView(double width, PageController controller) =>
-      PageView.builder(
-        key: const ValueKey('comic-reader-paged-view'),
-        controller: controller,
-        itemCount: images.length,
-        onPageChanged: onPageChanged,
-        itemBuilder: (context, index) => _tile(width, index),
+  Widget _pagedView({
+    required double viewportWidth,
+    required double width,
+    required PageController controller,
+  }) => PageView.builder(
+    key: const ValueKey('comic-reader-paged-view'),
+    controller: controller,
+    itemCount: images.length,
+    onPageChanged: onPageChanged,
+    itemBuilder: (context, index) {
+      final turn = onTurnPage;
+      if (turn == null) return _tile(width, index);
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (details) {
+          final dx = details.localPosition.dx;
+          if (viewportWidth > 0 && dx < viewportWidth * 0.3) {
+            turn(-1);
+          } else if (viewportWidth > 0 && dx > viewportWidth * 0.7) {
+            turn(1);
+          } else {
+            onOpenImage(index);
+          }
+        },
+        child: _tile(width, index, enableTileTap: false),
       );
+    },
+  );
 
   Widget _stripView(double width, ComicPageLayout layout) => ListView.builder(
     key: const ValueKey('comic-reader-pages'),
@@ -74,7 +103,7 @@ class ComicReaderViewport extends StatelessWidget {
     itemBuilder: (context, index) => _tile(width, index),
   );
 
-  Widget _tile(double width, int index) => Center(
+  Widget _tile(double width, int index, {bool enableTileTap = true}) => Center(
     child: SizedBox(
       width: width,
       child: ComicImageTile(
@@ -84,7 +113,7 @@ class ComicReaderViewport extends StatelessWidget {
         providerFactory: providerFactory,
         onReady: (w, h) => onImageReady(index, w, h),
         onFailure: () => onImageFailed(index),
-        onTap: () => onOpenImage(index),
+        onTap: enableTileTap ? () => onOpenImage(index) : null,
       ),
     ),
   );

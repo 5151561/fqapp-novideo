@@ -34,11 +34,12 @@ import '../services/imported_book_store.dart';
 import '../services/library_store.dart';
 import '../services/reader_device.dart';
 import '../services/reader_background_store.dart';
+import '../data/repositories/eink_hardware_repository.dart';
 import '../widgets/reader/eink_reading.dart';
-import '../services/eink_refresh.dart';
 import '../ui/core/eink/eink_loading.dart';
+import '../ui/features/novel_reader/view_models/reader_chrome_view_model.dart';
+import '../ui/features/novel_reader/view_models/reader_eink_coordinator.dart';
 import '../services/fair_memory.dart';
-import '../services/volume_key.dart';
 import '../services/reader_bookmark_store.dart';
 import '../services/system_share.dart';
 import '../services/reader_full_search.dart';
@@ -130,6 +131,7 @@ class ReaderPage extends StatefulWidget {
   final ReaderBookmarkStore? bookmarkStore;
   final ChapterCache? chapterCache;
   final ReaderDevice? readerDevice;
+  final EinkHardwareRepository? einkHardwareRepository;
   final ReaderImageProviderFactory? imageProviderFactory;
 
   /// Local 划线 storage. Defaults to the device-wide box.
@@ -165,6 +167,7 @@ class ReaderPage extends StatefulWidget {
     this.bookmarkStore,
     this.chapterCache,
     this.readerDevice,
+    this.einkHardwareRepository,
     this.imageProviderFactory,
     this.ideasLoader,
     this.commentResolver,
@@ -264,7 +267,33 @@ class _ReaderPageState extends State<ReaderPage>
       duration: WenkuMotion.enter,
       reverseDuration: WenkuMotion.exit,
     );
-    VolumeKeyService.instance.setOnVolumeKey(_onVolumeKey);
+    _appActive =
+        WidgetsBinding.instance.lifecycleState == null ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    _index = widget.chapters.isEmpty
+        ? 0
+        : widget.startIndex.clamp(0, widget.chapters.length - 1);
+    final providedHardware = widget.einkHardwareRepository;
+    if (providedHardware != null) {
+      _einkHardware = providedHardware;
+      _ownsEinkHardware = false;
+    } else {
+      _einkHardware = PlatformEinkHardwareRepository();
+      _ownsEinkHardware = true;
+    }
+    _einkCoordinator = ReaderEinkCoordinator(
+      hardwareRepository: _einkHardware,
+      refreshInterval: () => _preferences.einkRefreshInterval,
+      isEinkEnabled: () => einkModeNotifier.value,
+      initialChapterId: widget.chapters.isEmpty
+          ? null
+          : widget.chapters[_index].itemId,
+    );
+    _chromeViewModel = ReaderChromeViewModel(
+      appActive: _appActive,
+      routeCurrent: _routeCurrent,
+      hasChapters: widget.chapters.isNotEmpty,
+    );
     _syncVolumeKeyEnabled();
     _replacementStore.changes.addListener(_onReplacementChanged);
     AiReadingController.instance.addListener(_onAiChanged);
@@ -272,15 +301,6 @@ class _ReaderPageState extends State<ReaderPage>
     // 小米公平运行内存：KILL 广播到达时刷一次阅读进度，避免被杀丢进度。
     _unregisterFairMemoryFlush = FairMemoryService.instance
         .registerFlushHandler(_persistProgress);
-    _appActive =
-        WidgetsBinding.instance.lifecycleState == null ||
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-    _index = widget.chapters.isEmpty
-        ? 0
-        : widget.startIndex.clamp(0, widget.chapters.length - 1);
-    _lastEinkRefreshChapterId = widget.chapters.isEmpty
-        ? null
-        : widget.chapters[_index].itemId;
     _scrollController.addListener(_onScroll);
     _bookmarkStore.changes.addListener(_refreshPageBookmarks);
     unawaited(_refreshPageBookmarks());
@@ -333,8 +353,7 @@ class _ReaderPageState extends State<ReaderPage>
       // (the sheet route is still present until its close animation ends),
       // and releasing there would briefly show the status bar (one flash).
       if (current) {
-        _ideasSheetOpen = false;
-        _readerPanelOpen = false;
+        _chromeViewModel.releaseOpenPanels();
       }
       _syncSystemBars();
       _syncVolumeKeyEnabled();
@@ -350,10 +369,12 @@ class _ReaderPageState extends State<ReaderPage>
     _locationHighlightTimer?.cancel();
     _progressPreviewActive = false;
     _pendingChapterPreview = null;
-    _controlsVisibility.dispose();
+    _chromeViewModel.dispose();
     _chapterRequestHandles.cancelAll();
-    VolumeKeyService.instance.setOnVolumeKey(null);
-    unawaited(VolumeKeyService.instance.setEnabled(false));
+    _einkCoordinator.dispose();
+    if (_ownsEinkHardware && _einkHardware is PlatformEinkHardwareRepository) {
+      _einkHardware.dispose();
+    }
     _replacementStore.changes.removeListener(_onReplacementChanged);
     AiReadingController.instance.removeListener(_onAiChanged);
     _aiRefreshTimer?.cancel();

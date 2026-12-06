@@ -72,23 +72,26 @@ extension _ReaderPagePreferences on _ReaderPageState {
   /// 根据当前状态同步原生是否拦截音量键：仅当阅读页是当前路由、未显示控制栏、
   /// 已开启音量键翻页、且为分页模式时启用。其余情况放行系统音量。
   void _syncVolumeKeyEnabled() {
-    unawaited(
-      VolumeKeyService.instance.setEnabled(
+    final enabled =
         _routeCurrent &&
-            _preferences.volumeKeyTurn &&
-            !_controlsVisible &&
-            _paged,
-      ),
+        _preferences.volumeKeyTurn &&
+        !_controlsVisible &&
+        _paged;
+    unawaited(
+      _einkCoordinator.setPhysicalKeyTurnEnabled(enabled, _onVolumeKey),
     );
   }
 
   void _syncSystemBars() {
+    _chromeViewModel.updateSessionContext(
+      appActive: _appActive,
+      routeCurrent: _routeCurrent,
+      hasChapters: widget.chapters.isNotEmpty,
+    );
     if (!_preferencesReady) return;
     unawaited(
       _device.setImmersive(
-        _appActive &&
-            (_routeCurrent || _ideasSheetOpen || _readerPanelOpen) &&
-            widget.chapters.isNotEmpty,
+        _chromeViewModel.immersiveEnabled,
         showStatusBar: _preferences.showSystemStatusBar,
         showNavigationBar: _preferences.showSystemNavigationBar,
       ),
@@ -146,18 +149,17 @@ extension _ReaderPagePreferences on _ReaderPageState {
       brightness: _preferences.brightness,
     );
     if (!mounted || generation != _deviceGeneration || !_appActive) return;
+    if (status != null) {
+      _chromeViewModel.updateDeviceStatus(status, forceNotify: true);
+    }
     _setState(() {
       _deviceAvailable = status != null;
-      if (status != null) _deviceStatus = status;
     });
     if (status != null) {
       _deviceSubscription ??= _device.changes.listen((status) {
         if (!mounted || !_appActive) return;
-        if (_deviceStatus.hasVisibleChangeFrom(status)) {
-          _setState(() => _deviceStatus = status);
-        } else {
-          // 静默同步最新快照（如 systemBrightness），避免冗余广播触发墨水屏整屏重绘。
-          _deviceStatus = status;
+        if (_chromeViewModel.updateDeviceStatus(status)) {
+          _setState(() {});
         }
       }, onError: (Object _) {});
     }
@@ -280,11 +282,12 @@ extension _ReaderPagePreferences on _ReaderPageState {
   }
 
   void _setControlsVisible(bool visible) {
-    if (visible != _controlsVisible) _dismissReaderNotice();
+    final changed = _chromeViewModel.setControlsVisible(visible);
+    if (changed) _dismissReaderNotice();
     if (!visible) {
       _finishChapterPreview();
     }
-    _setState(() => _controlsVisibility.value = visible);
+    if (changed) _setState(() {});
     if (_reduceReaderMotion || _effectivePreset.isEink) {
       _chrome.value = visible ? 1 : 0;
     } else if (visible) {
@@ -342,7 +345,7 @@ extension _ReaderPagePreferences on _ReaderPageState {
         _dayTheme = _preferences.themePreset;
       }
       // 刷新间隔改变时清零计数，避免沿用旧阈值导致久不刷新或立刻刷新。
-      if (intervalChanged) _einkPageCounter = 0;
+      if (intervalChanged) _einkCoordinator.resetPageTurnCounter();
     });
     _syncSystemBars();
     _syncVolumeKeyEnabled();

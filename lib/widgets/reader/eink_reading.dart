@@ -30,14 +30,19 @@ int einkEffectiveFontWeight({required bool eink, required int fontWeight}) {
 
 /// 把 RGBA 字节就地转成墨水屏友好的灰度抖动图。
 ///
-/// 先按亮度转灰度，再用 Floyd–Steinberg 误差扩散量化到 16 档灰阶
-/// （4-bit，KOReader 等墨水屏阅读器的常用做法）：纯灰度去掉彩色量化噪点，
-/// 抖动保留照片/插图的渐变层次，比面板自己量化更干净。
+/// 先按亮度转灰度，再做轻度纸面黑白场拉伸（`<= 12` 归零为纯黑，`>= 240`
+/// 归白为 `#FFFFFF`，中间线性映射到 `[0, 255]`），最后用 Floyd–Steinberg
+/// 误差扩散量化到 16 档灰阶（4-bit，KOReader 等墨水屏阅读器的常用做法）：
+/// - 黑白场拉伸去掉漫画扫图泛灰纸底的噪点，同时保留线条和阴影层次；
+/// - 纯灰度去掉彩色量化噪点，抖动保留照片/插图的渐变层次，比面板自己量化更干净。
 /// 只动 RGB 三通道，Alpha 原样保留；输入长度必须是 width * height * 4。
 Uint8List einkDitherPixels(Uint8List rgba, int width, int height) {
   final out = Uint8List.fromList(rgba);
   const levels = 16;
   const step = 255.0 / (levels - 1);
+  const blackPoint = 12.0;
+  const whitePoint = 240.0;
+  const stretchScale = 255.0 / (whitePoint - blackPoint);
   // 误差扩散按行处理：把当前像素量化后，把误差按 7/16、3/16、5/16、1/16
   // 分给右、左下、下、右下四个邻居。只保留当前行与下一行的误差（两行缓冲），
   // 不存整图误差表，避免大图多占几十 MB。
@@ -50,6 +55,13 @@ Uint8List einkDitherPixels(Uint8List rgba, int width, int height) {
       final g = out[i + 1].toDouble();
       final b = out[i + 2].toDouble();
       var gray = 0.299 * r + 0.587 * g + 0.114 * b;
+      if (gray <= blackPoint) {
+        gray = 0.0;
+      } else if (gray >= whitePoint) {
+        gray = 255.0;
+      } else {
+        gray = (gray - blackPoint) * stretchScale;
+      }
       gray += currentRow[x];
       final quantized = (gray / step).round().clamp(0, levels - 1) * step;
       final err = gray - quantized;

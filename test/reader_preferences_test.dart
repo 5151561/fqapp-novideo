@@ -13,6 +13,22 @@ void main() {
   });
 
   test(
+    'volume key page turn defaults on for dedicated e-ink readers and persists overrides',
+    () async {
+      expect(const ReaderPreferences().volumeKeyTurn, isTrue);
+      final defaults = await ReaderPreferences.load();
+      expect(defaults.volumeKeyTurn, isTrue);
+
+      await defaults.copyWith(volumeKeyTurn: false).save();
+      final disabled = await ReaderPreferences.load();
+      expect(disabled.volumeKeyTurn, isFalse);
+
+      await disabled.copyWith(volumeKeyTurn: true).save();
+      expect((await ReaderPreferences.load()).volumeKeyTurn, isTrue);
+    },
+  );
+
+  test(
     'system status bar defaults on and preserves explicit choices',
     () async {
       final defaults = await ReaderPreferences.load();

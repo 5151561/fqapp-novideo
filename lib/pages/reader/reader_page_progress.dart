@@ -137,15 +137,11 @@ extension _ReaderPageProgress on _ReaderPageState {
       return;
     }
     // 墨水屏滚动模式：按滚动距离累积，每滚够约 3 屏刷一次。
-    if (einkModeNotifier.value && _scrollController.hasClients) {
-      final offset = _scrollController.offset;
-      _einkScrollDistance += (offset - _einkLastScrollOffset).abs();
-      _einkLastScrollOffset = offset;
-      final viewport = _scrollController.position.viewportDimension;
-      if (viewport > 0 && _einkScrollDistance >= viewport * 3) {
-        _einkScrollDistance = 0;
-        unawaited(EinkRefreshService.instance.requestRefresh());
-      }
+    if (_scrollController.hasClients) {
+      _einkCoordinator.recordScrollOffset(
+        offset: _scrollController.offset,
+        viewportDimension: _scrollController.position.viewportDimension,
+      );
     }
     _captureScrollProgress(updateTextOffset: true);
     unawaited(_maybeAiPrefetch());
@@ -245,21 +241,13 @@ extension _ReaderPageProgress on _ReaderPageState {
   /// 把正文整页闪没（#172）。非海信设备留给下一次真正的内容变化（切章、
   /// 翻页、滚够三屏）去清残影。
   void _maybeEinkRefresh() {
-    if (!einkModeNotifier.value) return;
-    unawaited(EinkRefreshService.instance.refreshIfSupported());
+    unawaited(_einkCoordinator.onModalClosed());
   }
 
-  /// 墨水屏整屏刷新：翻够 [_preferences.einkRefreshInterval] 页触发一次海信 EPD
+  /// 墨水屏整屏刷新：翻够 [_preferences.einkRefreshInterval] 页触发一次 EPD
   /// 全刷压残影。全局墨水屏未开或间隔为 0 时直接跳过，计数不累加。
   void _recordEinkPageTurn() {
-    if (!einkModeNotifier.value) return;
-    final interval = _preferences.einkRefreshInterval;
-    if (interval <= 0) return;
-    _einkPageCounter++;
-    if (_einkPageCounter >= interval) {
-      _einkPageCounter = 0;
-      unawaited(EinkRefreshService.instance.requestRefresh());
-    }
+    _einkCoordinator.recordPageTurn();
   }
 
   Future<void> _pageBoundary(int direction) async {

@@ -56,8 +56,16 @@ mixin _ReaderPageFields on State<ReaderPage> {
   String? _error;
   ReaderPreferences _preferences = const ReaderPreferences();
   ReaderThemePreset _dayTheme = ReaderThemePreset.light;
-  final ValueNotifier<bool> _controlsVisibility = ValueNotifier(false);
-  bool get _controlsVisible => _controlsVisibility.value;
+  late final EinkHardwareRepository _einkHardware;
+  bool _ownsEinkHardware = false;
+  late final ReaderEinkCoordinator _einkCoordinator;
+  late final ReaderChromeViewModel _chromeViewModel;
+
+  bool get _controlsVisible => _chromeViewModel.controlsVisible;
+  ReaderDeviceStatus get _deviceStatus => _chromeViewModel.deviceStatus;
+  set _readerPanelOpen(bool value) =>
+      _chromeViewModel.setReaderPanelOpen(value);
+  set _ideasSheetOpen(bool value) => _chromeViewModel.setIdeasSheetOpen(value);
   late final AnimationController _chrome;
   bool _reduceReaderMotion = false;
   bool _settingsPreviewActive = false;
@@ -66,7 +74,6 @@ mixin _ReaderPageFields on State<ReaderPage> {
   int _readerNavigationGeneration = 0;
   Future<void>? _bookmarkNavigationTask;
   bool _progressPreviewActive = false;
-  bool _readerPanelOpen = false;
   double? _pendingChapterPreview;
   int? _previewLoadGeneration;
   ReaderTextSelection? _locationHighlight;
@@ -88,19 +95,6 @@ mixin _ReaderPageFields on State<ReaderPage> {
   bool _changingChapter = false;
   Completer<void>? _chapterNavigationCompletion;
 
-  /// 墨水屏整屏刷新计数器：每翻一页 +1，达到 [_ReaderState._einkRefreshInterval]
-  /// 阈值（来自 [_preferences.einkRefreshInterval]）就调用一次海信 EPD 全刷压残影，
-  /// 然后归零。仅在全局墨水屏模式开启时累加。
-  int _einkPageCounter = 0;
-
-  /// 滚动模式下的墨水屏刷新累积：滚动没有“翻页”计数，改按滚动距离累积，
-  /// 每滚够约 3 屏刷一次，避免滚动模式残影只增不减。
-  double _einkScrollDistance = 0;
-  double _einkLastScrollOffset = 0;
-
-  /// 上一次已触发过切章刷新的章节 id：首章打开不闪，只有切章才刷。
-  String? _lastEinkRefreshChapterId;
-
   /// Chapter-boundary transition handed to [ReaderPagedView]; see
   /// [ReaderChapterTurn]. Set by [_next] / [_prev] and cleared once the slide
   /// finishes, or when the chapter fails to load.
@@ -116,7 +110,6 @@ mixin _ReaderPageFields on State<ReaderPage> {
   late final ReaderDevice _device = widget.readerDevice ?? ReaderDevice();
   late final Future<void> _preferencesFuture;
   StreamSubscription<ReaderDeviceStatus>? _deviceSubscription;
-  ReaderDeviceStatus _deviceStatus = ReaderDeviceStatus(time: DateTime.now());
   bool _deviceAvailable = false;
   bool _preferencesReady = false;
   bool _preferencesDirty = false;
@@ -195,12 +188,4 @@ mixin _ReaderPageFields on State<ReaderPage> {
       widget.bookmarkStore ?? ReaderBookmarkStore.instance;
 
   ReaderStore get _readerStore => widget.readerStore ?? LibraryStore.instance;
-
-  // Note: Route/lifecycle ownership and SDK 36 compatibility; see
-  // .agents/notes/implemented/bug-fix/2026-10-12-reader-system-bars.md.
-  // The paragraph-ideas sheet is the reader's own modal (#57): opening it
-  // pushes a route, which would otherwise flip [_routeCurrent] off and
-  // bring the status bar back. While the sheet is open the viewer is still
-  // reading, so immersive stays on; other routes still release it.
-  bool _ideasSheetOpen = false;
 }

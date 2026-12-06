@@ -5,6 +5,61 @@ part of '../comic_reader_page.dart';
 /// 从 `comic_reader_page.dart` 拆出的 part，和 `reader_page.dart` 的
 /// `reader/reader_page_progress.dart` 同一组织方式：这里只搬代码，行为不变。
 extension _ComicReaderSession on _ComicReaderPageState {
+  Future<void> _loadEinkPreferences() async {
+    try {
+      final prefs = await ReaderPreferences.load();
+      if (!mounted) return;
+      _einkRefreshInterval = prefs.einkRefreshInterval;
+      _volumeKeyTurn = prefs.volumeKeyTurn;
+      _syncVolumeKeyEnabled();
+    } catch (_) {
+      // Keep defaults when preferences storage is unavailable.
+    }
+  }
+
+  void _syncVolumeKeyEnabled() {
+    final enabled =
+        _appActive &&
+        _routeCurrent &&
+        _volumeKeyTurn &&
+        _pagedMode &&
+        widget.chapters.isNotEmpty;
+    unawaited(
+      _einkCoordinator.setPhysicalKeyTurnEnabled(enabled, _onVolumeKey),
+    );
+  }
+
+  void _onVolumeKey(int direction) {
+    if (!mounted || !_routeCurrent || !_appActive || !_pagedMode || _loading) {
+      return;
+    }
+    _turnComicPage(direction);
+  }
+
+  /// Instantaneous page flip for tap zones and hardware page-turn keys.
+  ///
+  /// Uses [PageController.jumpToPage] to avoid multi-frame drag animations on
+  /// E-Ink screens. Turning past the first/last page switches chapters.
+  void _turnComicPage(int direction) {
+    if (_loading || _images.isEmpty || direction == 0) return;
+    final current = _currentPageIndex();
+    final target = current + (direction > 0 ? 1 : -1);
+    if (target < 0) {
+      if (_chapterIndex > 0) _changeChapter(_chapterIndex - 1);
+      return;
+    }
+    if (target >= _images.length) {
+      if (_chapterIndex + 1 < widget.chapters.length) {
+        _changeChapter(_chapterIndex + 1);
+      }
+      return;
+    }
+    final controller = _pageController;
+    if (controller != null && controller.hasClients) {
+      controller.jumpToPage(target);
+    }
+  }
+
   /// 记住目录，让「最近阅读/书架」下次能跳过详情页直接进漫画。
   ///
   /// 写入失败不影响阅读：拿不到目录最多是下次仍走详情页。
@@ -82,6 +137,7 @@ extension _ComicReaderSession on _ComicReaderPageState {
         ++_layoutRevision;
         _loading = false;
       });
+      _einkCoordinator.onChapterChanged(chapter.itemId);
     } catch (error) {
       if (!mounted || generation != _loadGeneration) return;
       _setState(() {
@@ -218,6 +274,12 @@ extension _ComicReaderSession on _ComicReaderPageState {
   void _onScroll() {
     _saveTimer?.cancel();
     if (_restoring) return;
+    if (_scroll.hasClients) {
+      _einkCoordinator.recordScrollOffset(
+        offset: _scroll.offset,
+        viewportDimension: _scroll.position.viewportDimension,
+      );
+    }
     _recordVisiblePosition();
     if (!_progressReady) return;
     _saveTimer = Timer(const Duration(milliseconds: 500), () {
@@ -228,8 +290,10 @@ extension _ComicReaderSession on _ComicReaderPageState {
 
   /// 翻页模式的位置回调：与滚动模式共用同一套记录/保存路径。
   void _onPageChanged(int page) {
-    if (_visiblePage != page) _setState(() => _visiblePage = page);
+    final pageChanged = _visiblePage != page;
+    if (pageChanged) _setState(() => _visiblePage = page);
     if (_restoring) return;
+    if (pageChanged) _einkCoordinator.recordPageTurn();
     _recordVisiblePosition();
     if (!_progressReady) return;
     _saveTimer?.cancel();
@@ -267,6 +331,7 @@ extension _ComicReaderSession on _ComicReaderPageState {
       // 布局可能命中缓存，不会自动排队恢复回调，这里显式回到当前页。
       _scheduleRestore();
     }
+    _syncVolumeKeyEnabled();
   }
 
   void _startReadTime() {
@@ -349,7 +414,12 @@ extension _ComicReaderSession on _ComicReaderPageState {
       chapters: widget.chapters,
       currentIndex: _chapterIndex,
     );
-    if (mounted && selected != null) _changeChapter(selected);
+    if (!mounted) return;
+    if (selected != null) {
+      _changeChapter(selected);
+    } else {
+      unawaited(_einkCoordinator.onModalClosed());
+    }
   }
 
   Future<void> _showImage(int index) => Navigator.of(context).push<void>(

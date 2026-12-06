@@ -4,9 +4,11 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
+import '../data/repositories/eink_hardware_repository.dart';
 import '../models/chapter_media.dart';
 import '../models/media_item.dart';
 import '../services/api_client.dart';
+import '../services/app_theme.dart';
 import '../services/backend_transport.dart';
 import '../services/comic_page_layout.dart';
 import '../services/fair_memory.dart';
@@ -14,10 +16,12 @@ import '../services/library_store.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/media_history_store.dart';
 import '../services/reader_history.dart';
+import '../services/reader_preferences.dart';
 import '../services/shelf_store.dart';
 import '../services/shelf_toggle.dart';
 import '../services/user_facing_error.dart';
 import '../ui/core/eink/eink_loading.dart';
+import '../ui/features/novel_reader/view_models/reader_eink_coordinator.dart';
 import '../widgets/comic/comic_chapter_bar.dart';
 import '../widgets/comic/comic_chrome_button.dart';
 import '../widgets/comic/comic_directory_sheet.dart';
@@ -48,6 +52,7 @@ class ComicReaderPage extends StatefulWidget {
   final ReaderStore? readerStore;
   final ComicChapterLoader? chapterLoader;
   final ComicImageProviderFactory? imageProviderFactory;
+  final EinkHardwareRepository? einkHardwareRepository;
 
   /// 目录缓存，供「最近阅读/书架」下次直接续读漫画用。
   ///
@@ -69,6 +74,7 @@ class ComicReaderPage extends StatefulWidget {
     this.readerStore,
     this.chapterLoader,
     this.imageProviderFactory,
+    this.einkHardwareRepository,
     this.cache,
     this.shelfItem,
   });
@@ -120,10 +126,16 @@ class _ComicReaderPageState extends State<ComicReaderPage>
   double _lastPosition = 0;
   bool _restoring = true;
   bool _loading = true;
-  bool _pagedMode = false;
+  bool _pagedMode = true;
   bool _progressReady = false;
   bool _appActive = true;
+  bool _routeCurrent = false;
   bool _sessionActive = false;
+  int _einkRefreshInterval = const ReaderPreferences().einkRefreshInterval;
+  bool _volumeKeyTurn = const ReaderPreferences().volumeKeyTurn;
+  late final EinkHardwareRepository _einkHardware;
+  bool _ownsEinkHardware = false;
+  late final ReaderEinkCoordinator _einkCoordinator;
   DateTime _readStart = DateTime.now();
   Timer? _saveTimer;
   // 小米公平运行内存 KILL 广播的刷盘注销函数，见 reader_page.dart。
@@ -139,6 +151,11 @@ class _ComicReaderPageState extends State<ComicReaderPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final current = ModalRoute.isCurrentOf(context) ?? true;
+    if (_routeCurrent != current) {
+      _routeCurrent = current;
+      _syncVolumeKeyEnabled();
+    }
   }
 
   @override
@@ -154,6 +171,23 @@ class _ComicReaderPageState extends State<ComicReaderPage>
     _chapterIndex = widget.chapters.isEmpty
         ? 0
         : widget.startIndex.clamp(0, widget.chapters.length - 1);
+    final providedHardware = widget.einkHardwareRepository;
+    if (providedHardware != null) {
+      _einkHardware = providedHardware;
+      _ownsEinkHardware = false;
+    } else {
+      _einkHardware = PlatformEinkHardwareRepository();
+      _ownsEinkHardware = true;
+    }
+    _einkCoordinator = ReaderEinkCoordinator(
+      hardwareRepository: _einkHardware,
+      refreshInterval: () => _einkRefreshInterval,
+      isEinkEnabled: () => einkModeNotifier.value,
+      initialChapterId: widget.chapters.isEmpty
+          ? null
+          : widget.chapters[_chapterIndex].itemId,
+    );
+    unawaited(_loadEinkPreferences());
     _scroll.addListener(_onScroll);
     if (widget.chapters.isEmpty) {
       _loading = false;
@@ -170,6 +204,10 @@ class _ComicReaderPageState extends State<ComicReaderPage>
     WidgetsBinding.instance.removeObserver(this);
     _unregisterFairMemoryFlush?.call();
     _unregisterFairMemoryFlush = null;
+    _einkCoordinator.dispose();
+    if (_ownsEinkHardware && _einkHardware is PlatformEinkHardwareRepository) {
+      _einkHardware.dispose();
+    }
     _saveTimer?.cancel();
     _settleReadTime();
     _sessionActive = false;
@@ -191,6 +229,7 @@ class _ComicReaderPageState extends State<ComicReaderPage>
       _appActive = true;
       _startReadTime();
     }
+    _syncVolumeKeyEnabled();
   }
 
   @override

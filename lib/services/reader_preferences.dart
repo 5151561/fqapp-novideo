@@ -258,7 +258,7 @@ class ReaderPreferences {
     this.pageMode = ReaderPageMode.paged,
     this.pageTurnStyle = ReaderPageTurnStyle.slide,
     this.columnMode = ReaderColumnMode.auto,
-    this.volumeKeyTurn = false,
+    this.volumeKeyTurn = true,
     this.keepScreenOn = false,
     this.autoTurnSeconds = 10,
     this.dialogueHighlight = false,
@@ -522,7 +522,7 @@ class ReaderPreferences {
         (value) => value.name == preferences.get(_columnModeKey),
         orElse: () => ReaderColumnMode.auto,
       ),
-      volumeKeyTurn: _boolean(preferences, _volumeKeyTurnKey) ?? false,
+      volumeKeyTurn: _boolean(preferences, _volumeKeyTurnKey) ?? true,
       keepScreenOn: _boolean(preferences, _keepScreenOnKey) ?? false,
       autoTurnSeconds: (_number(preferences, _autoTurnSecondsKey) ?? 10)
           .round()

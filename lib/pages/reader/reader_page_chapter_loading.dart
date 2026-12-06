@@ -403,12 +403,8 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
         _selectionBarOpen = false;
       });
       // 墨水屏切章刷一次：弹窗/翻页之外的残影来源。首章打开不闪
-      // （_lastEinkRefreshChapterId 在 initState 已记为首章）。
-      if (einkModeNotifier.value &&
-          _lastEinkRefreshChapterId != chapter.itemId) {
-        _lastEinkRefreshChapterId = chapter.itemId;
-        unawaited(EinkRefreshService.instance.requestRefresh());
-      }
+      // （初始章节已在 initState 注入 _einkCoordinator）。
+      _einkCoordinator.onChapterChanged(chapter.itemId);
       if (replacement.error != null) {
         _showMessage('本章替换失败，已显示原文：${replacement.error}');
       }

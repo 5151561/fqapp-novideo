@@ -31,6 +31,8 @@ extension _ComicReaderBuild on _ComicReaderPageState {
                   onTogglePagedMode: _togglePagedMode,
                   onReload: _reloadChapter,
                   onDirectory: _showDirectory,
+                  onFullRefresh: () =>
+                      unawaited(_einkCoordinator.triggerManualRefresh()),
                   shelfAction: ValueListenableBuilder<int>(
                     valueListenable: ShelfStore.instance.listenable,
                     builder: (context, _, _) {
@@ -90,6 +92,7 @@ extension _ComicReaderBuild on _ComicReaderPageState {
       onImageReady: _updateImageSizeForGeneration,
       onImageFailed: _imageFailedForGeneration,
       onOpenImage: _showImage,
+      onTurnPage: _turnComicPage,
       providerFactory: widget.imageProviderFactory,
     );
   }

@@ -12,8 +12,12 @@ import 'eink_reading.dart';
 /// 只在墨水屏模式下由 ReaderIllustration 包一层；普通模式走原 provider，
 /// 缓存 key 不同，开关墨水屏不会互相串图。
 /// 处理失败时退回原图，不让一张插图拖垮整页。
-/// 超大图（像素数超过 2048×4096）跳过处理，避免一次拷几十 MB 内存。
+/// 超大图（像素数超过 2048×8192）跳过处理，与漫画最大解码尺寸对齐，避免一次拷过多内存。
 class EinkImageProvider extends ImageProvider<EinkImageKey> {
+  /// Maximum pixel count eligible for 16-level E-Ink dithering (matches
+  /// `defaultComicImageProvider`'s 2048×8192 decode cap).
+  static const int maxDitherPixels = 2048 * 8192;
+
   final ImageProvider<Object> inner;
 
   const EinkImageProvider(this.inner);
@@ -70,7 +74,7 @@ class EinkImageProvider extends ImageProvider<EinkImageKey> {
   Future<ui.Image> _process(ui.Image image) async {
     // 调用方（[_load]）成功后统一释放原始 clone，所以跳过处理的路径
     // 必须交回独立句柄，不能把传入的 image 原样返回。
-    if (image.width * image.height > 2048 * 4096) return image.clone();
+    if (image.width * image.height > maxDitherPixels) return image.clone();
     final bytes = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
     if (bytes == null) return image.clone();
     final rgba = bytes.buffer.asUint8List(

@@ -3,17 +3,22 @@ import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:fqapp/data/repositories/eink_hardware_repository.dart';
 import 'package:fqapp/models/chapter_media.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/comic_reader_page.dart';
 import 'package:fqapp/services/app_theme.dart';
+import 'package:fqapp/services/eink_refresh.dart';
+import 'package:fqapp/services/reader_device.dart';
 import 'package:fqapp/widgets/comic/comic_image_tile.dart';
 import 'package:fqapp/widgets/home/home_sheet.dart';
 import 'package:fqapp/widgets/reader/eink_image_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
 
@@ -28,6 +33,7 @@ void main() {
   });
   tearDownAll(() => pageImage.dispose());
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(
       AppLifecycleState.resumed,
     );
@@ -160,6 +166,112 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('漫画阅读器默认离散翻页模式，支持全刷按钮、硬件键与边缘点按无动画直跳', (
+    tester,
+  ) async {
+    einkModeNotifier.value = true;
+    SharedPreferences.setMockInitialValues({
+      'reader_eink_refresh_interval': 2,
+      'reader_volume_key_turn': true,
+    });
+    final hardware = _FakeComicEinkHardware();
+    addTearDown(hardware.close);
+
+    await tester.pumpWidget(
+      _app(
+        chapterLoader: (_) async => _images(count: 4),
+        provider: (_) => _TestImageProvider(Future.value(pageImage)),
+        hardware: hardware,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 默认开启单页翻页模式，而非长条漫连续滚动。
+    expect(find.byKey(const ValueKey('comic-reader-paged-view')), findsOneWidget);
+    expect(find.byKey(const ValueKey('comic-reader-pages')), findsNothing);
+    expect(find.text('第 1 / 4 页'), findsOneWidget);
+
+    // 顶栏提供一键全刷按钮。
+    final refreshBtn = find.byKey(const Key('comic-eink-refresh'));
+    expect(refreshBtn, findsOneWidget);
+    expect(find.byTooltip('全刷屏幕'), findsOneWidget);
+    expect(find.text('全刷'), findsOneWidget);
+
+    await tester.tap(refreshBtn);
+    await tester.pump();
+    expect(hardware.fullRefreshCalls, 1);
+
+    // 物理翻页键直跳下一页与上一页，且每 2 页触发一次周期全刷。
+    expect(hardware.volumeKeyEnabled, isTrue);
+    hardware.emitVolumeKey(1);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('第 2 / 4 页'), findsOneWidget);
+    expect(hardware.fullRefreshCalls, 1);
+
+    hardware.emitVolumeKey(1);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('第 3 / 4 页'), findsOneWidget);
+    expect(hardware.fullRefreshCalls, 2);
+
+    hardware.emitVolumeKey(-1);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('第 2 / 4 页'), findsOneWidget);
+
+    // 点按右边缘无动画直跳下一页（单帧生效，无需等待动画 settle）。
+    final viewportRect = tester.getRect(
+      find.byKey(const ValueKey('comic-reader-paged-view')),
+    );
+    await tester.tapAt(
+      Offset(viewportRect.right - 20, viewportRect.center.dy),
+    );
+    await tester.pump();
+    expect(find.text('第 3 / 4 页'), findsOneWidget);
+    expect(hardware.fullRefreshCalls, 3);
+
+    // 切章触发整屏全刷。
+    await tester.tap(find.byTooltip('下一章'));
+    await tester.pumpAndSettle();
+    expect(find.text('第二章'), findsOneWidget);
+    expect(hardware.fullRefreshCalls, 4);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('漫画全刷按钮默认调用 EinkRefreshService.instance.requestRefresh', (
+    tester,
+  ) async {
+    const channel = MethodChannel('fqapp/eink-refresh');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'isSupported') return false;
+      return null;
+    });
+    EinkRefreshService.instance.resetCacheForTesting();
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(channel, null);
+      EinkRefreshService.instance.resetCacheForTesting();
+    });
+    final before = EinkRefreshService.instance.flashRequest.value;
+
+    await tester.pumpWidget(
+      _app(
+        chapterLoader: (_) async => _images(count: 2),
+        provider: (_) => _TestImageProvider(Future.value(pageImage)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('comic-eink-refresh')));
+    await tester.pump();
+    await tester.pump();
+    expect(EinkRefreshService.instance.flashRequest.value, before + 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
 
 final _chapters = [
@@ -177,6 +289,7 @@ Widget _app({
   required ComicChapterLoader chapterLoader,
   required ComicImageProviderFactory provider,
   ThemeData? theme,
+  EinkHardwareRepository? hardware,
 }) => MaterialApp(
   theme:
       theme ??
@@ -192,8 +305,64 @@ Widget _app({
     cache: MemoryChapterCache(),
     chapterLoader: chapterLoader,
     imageProviderFactory: provider,
+    einkHardwareRepository: hardware,
   ),
 );
+
+class _FakeComicEinkHardware implements EinkHardwareRepository {
+  final ValueNotifier<int> _flash = ValueNotifier<int>(0);
+  final StreamController<int> _volume = StreamController<int>.broadcast();
+  int fullRefreshCalls = 0;
+  int hardwareRefreshCalls = 0;
+  bool volumeKeyEnabled = false;
+
+  void emitVolumeKey(int direction) {
+    if (!_volume.isClosed) _volume.add(direction);
+  }
+
+  void close() {
+    _flash.dispose();
+    if (!_volume.isClosed) unawaited(_volume.close());
+  }
+
+  @override
+  Future<bool> isHardwareRefreshSupported() async => true;
+
+  @override
+  Future<String> vendorName() async => 'fake';
+
+  @override
+  Future<bool> refreshHardwareIfSupported() async {
+    hardwareRefreshCalls++;
+    return true;
+  }
+
+  @override
+  Future<void> requestFullRefresh() async {
+    fullRefreshCalls++;
+    _flash.value++;
+  }
+
+  @override
+  ValueListenable<int> get flashRequestListenable => _flash;
+
+  @override
+  Stream<int> get volumeKeyDirections => _volume.stream;
+
+  @override
+  void setOnVolumeKey(void Function(int direction)? callback) {}
+
+  @override
+  Future<void> setVolumeKeyEnabled(bool enabled) async {
+    volumeKeyEnabled = enabled;
+  }
+
+  @override
+  ReaderDevice createDeviceSession() => ReaderDevice();
+
+  @override
+  Future<void> keepScreenOn(bool on) async {}
+}
 
 class _TestImageProvider extends ImageProvider<_TestImageProvider> {
   final Future<ui.Image> future;
