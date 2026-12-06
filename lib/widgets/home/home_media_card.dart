@@ -52,18 +52,16 @@ class StoryCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
-    final fallback = AppStyleTokens.of(context).isClassic
-        ? CustomPaint(
-            painter: ClassicHomeCoverArtwork(item.kind),
-            child: Center(
-              child: Icon(
-                homeKindIcon(item.kind),
-                color: Colors.white.withValues(alpha: 0.32),
-                size: 38,
-              ),
-            ),
-          )
-        : CustomPaint(painter: _CoverArtwork(item));
+    final fallback = CustomPaint(
+      painter: ClassicHomeCoverArtwork(item.kind),
+      child: Center(
+        child: Icon(
+          homeKindIcon(item.kind),
+          color: Colors.white.withValues(alpha: 0.32),
+          size: 38,
+        ),
+      ),
+    );
     final Widget art;
     if (item.cover.isEmpty) {
       art = fallback;
@@ -100,79 +98,6 @@ class StoryCover extends StatelessWidget {
       ),
     );
   }
-}
-
-/// 没有封面图时的档案兜底：按媒介取色的渐变 + 竖排衬线书名。
-///
-/// 旧版是「几何圆环 + 线条图标」，和档案版式的细线、编号不成体系；新版照
-/// 搬 mockup 的封面块——书名竖排在左上，底部压一道暗角收边。墨水屏不在这
-/// 里另画一套：外层 [einkCoverFilter] 统一转灰度，和 mockup 的
-/// `filter: grayscale(1)` 同一口径。
-class _CoverArtwork extends CustomPainter {
-  _CoverArtwork(this.item);
-
-  final MediaItem item;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final colors = switch (item.kind) {
-      'manga' => [const Color(0xFF6F6887), const Color(0xFF343349)],
-      _ => [const Color(0xFF6A7964), const Color(0xFF293C35)],
-    };
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = LinearGradient(
-          // mockup 的渐变角度是 160deg（略偏右下），不是对角 135deg。
-          begin: const Alignment(-0.34, -0.94),
-          end: const Alignment(0.34, 0.94),
-          colors: colors,
-        ).createShader(rect),
-    );
-
-    // 竖排书名：左上起排，最多露出封面的 74%，超出的字截断。
-    final titleSize = (size.width * 0.13).clamp(12.0, 22.0);
-    final style = homeSerifStyle(
-      size: titleSize,
-      color: const Color(0xEBFFFFFF),
-      height: 1.2,
-    ).copyWith(letterSpacing: titleSize * 0.12);
-    final left = size.width * 0.11;
-    final top = size.height * 0.09;
-    final limit = top + size.height * 0.74;
-    var y = top;
-    for (final char in item.title.characters.take(8)) {
-      if (y + titleSize * 1.2 > limit) break;
-      final glyph = TextPainter(
-        text: TextSpan(text: char, style: style),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      glyph.paint(canvas, Offset(left, y));
-      y += titleSize * 1.2;
-    }
-
-    final scrim = Rect.fromLTWH(
-      0,
-      size.height * 0.78,
-      size.width,
-      size.height * 0.22,
-    );
-    canvas.drawRect(
-      scrim,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0x00000000), Color(0x2E000000)],
-        ).createShader(scrim),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_CoverArtwork oldDelegate) =>
-      oldDelegate.item.title != item.title ||
-      oldDelegate.item.kind != item.kind;
 }
 
 /// The one book card on the shelf.

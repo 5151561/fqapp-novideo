@@ -12,7 +12,6 @@ import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/pages/shuqi_detail_page.dart';
 import 'package:fqapp/services/api_client.dart';
-import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/reader_device.dart';
 import 'package:fqapp/widgets/reader/reader_book_panel.dart';
 import 'package:fqapp/widgets/reader/reader_classic_chrome.dart';
@@ -40,7 +39,6 @@ void main() {
       'reader_page_mode': 'paged',
       'reader_page_turn_style': 'none',
     });
-    resetAppUiTestDiagnostics();
     binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     for (final channel in _channels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -227,12 +225,8 @@ Future<void> _pumpReader(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  final style = AppThemeStyleStore();
-  addTearDown(style.dispose);
-  await style.select(AppThemeStyle.classic);
   await tester.pumpWidget(
     AppUiHost(
-      store: style,
       home: ReaderPage(
         bookId: readerBookId ?? book.id,
         title: book.title,

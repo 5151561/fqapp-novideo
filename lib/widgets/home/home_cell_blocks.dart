@@ -2,13 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/home_cell.dart';
 import '../../models/media_item.dart';
-import '../../services/app_style_tokens.dart';
 import '../../models/supported_media.dart';
 import 'classic_home_rank_rail.dart';
 import 'home_archive.dart';
-import 'home_design.dart';
-import 'home_rank_shelf.dart';
-import 'home_shelf.dart';
 
 // 流尾已拆到独立文件，这里保留导出，页面沿用原 import 即可。
 export 'home_stream_footer.dart';
@@ -169,129 +165,16 @@ class _HomeRankCellState extends State<HomeRankCell> {
     if (books.isEmpty && names.length <= 1) return const SizedBox.shrink();
     final loading = _loading && selected >= 0;
     void selectVisible(int index) => _select(visibleBoards[index]);
-    final palette = HomePalette.of(context);
     final title = cell.name.isEmpty ? '排行榜' : cell.name;
-    if (AppStyleTokens.of(context).isClassic) {
-      return ClassicHomeRankRail(
-        title: title,
-        names: names,
-        selectedIndex: selected,
-        books: books,
-        loading: loading,
-        onSelect: selectVisible,
-        onOpen: widget.onOpen,
-        onMore: widget.onMore,
-      );
-    }
-    final stepped = palette.eink || MediaQuery.disableAnimationsOf(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        HomeSectionLabel(
-          code: '01 / RANKING',
-          title: title,
-          action: HomeBlockMore(onTap: widget.onMore),
-          // 首页分类条下面的第一段：顶部留白与标签条的下缘一起构成
-          // 「标签 → 排行榜」的间距，用默认 16 会空出近 38dp。
-          topPadding: 8,
-        ),
-        if (names.length > 1)
-          _BoardNames(
-            names: names,
-            selectedIndex: selected,
-            onSelect: selectVisible,
-          ),
-        const SizedBox(height: 8),
-        if (loading)
-          LayoutBuilder(
-            builder: (context, constraints) => SizedBox(
-              height: HomeRankShelf.loadingHeight(
-                context,
-                constraints.maxWidth,
-              ),
-              child: Center(
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: palette.eink ? palette.ink : HomePalette.accent,
-                  ),
-                ),
-              ),
-            ),
-          )
-        else if (books.isNotEmpty)
-          HomeRankShelf(books: books, onOpen: widget.onOpen, stepped: stepped),
-      ],
-    );
-  }
-}
-
-/// 榜名保留全部真实选项，选中态用浅底与字重区分，避免抢走书架焦点。
-class _BoardNames extends StatelessWidget {
-  const _BoardNames({
-    required this.names,
-    required this.selectedIndex,
-    required this.onSelect,
-  });
-
-  final List<String> names;
-  final int selectedIndex;
-  final ValueChanged<int> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: homeGutter),
-      child: Row(
-        children: [
-          for (var index = 0; index < names.length; index++) ...[
-            if (index > 0) const SizedBox(width: 6),
-            Semantics(
-              selected: index == selectedIndex,
-              child: HomePressable(
-                onTap: () => onSelect(index),
-                borderRadius: BorderRadius.circular(14),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 28),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 6,
-                    ),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: index == selectedIndex
-                          ? (palette.eink ? palette.mark : palette.soft)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: palette.line),
-                    ),
-                    child: Text(
-                      names[index],
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.1,
-                        fontWeight: index == selectedIndex
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                        color: index == selectedIndex
-                            ? (palette.eink ? palette.canvas : palette.ink)
-                            : palette.muted,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
+    return ClassicHomeRankRail(
+      title: title,
+      names: names,
+      selectedIndex: selected,
+      books: books,
+      loading: loading,
+      onSelect: selectVisible,
+      onOpen: widget.onOpen,
+      onMore: widget.onMore,
     );
   }
 }

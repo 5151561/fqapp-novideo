@@ -50,9 +50,7 @@ class SearchNovelRow extends StatelessWidget {
       child: JellyTapSurface(
         onTap: onTap,
         child: Container(
-          padding: EdgeInsets.symmetric(
-            vertical: style.isClassic ? style.entryGap : 13,
-          ),
+          padding: EdgeInsets.symmetric(vertical: style.entryGap),
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(color: Theme.of(context).dividerColor),
@@ -71,7 +69,7 @@ class SearchNovelRow extends StatelessWidget {
                   ),
                 ),
               ),
-              SizedBox(width: style.isClassic ? style.panelPadding : 15),
+              SizedBox(width: style.panelPadding),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -93,7 +91,7 @@ class SearchNovelRow extends StatelessWidget {
                     const SizedBox(height: 7),
                     Text(
                       joinMetaSegments([
-                        shuqiMarker(item, isClassic: style.isClassic) ?? '',
+                        shuqiMarker(item) ?? '',
                         searchMediaMeta(item),
                       ]),
                       maxLines: 1,
@@ -169,7 +167,7 @@ class SearchBookGridTile extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   joinMetaSegments([
-                    shuqiMarker(item, isClassic: style.isClassic) ?? '',
+                    shuqiMarker(item) ?? '',
                     searchMediaMeta(item),
                   ]),
                   maxLines: 1,

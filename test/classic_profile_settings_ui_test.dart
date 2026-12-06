@@ -8,9 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fqapp/pages/mine_page.dart';
 import 'package:fqapp/pages/settings_page.dart';
-import 'package:fqapp/pages/theme_page.dart';
 import 'package:fqapp/services/app_theme.dart';
-import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/book_open_preferences.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/widgets/mine/classic_mine_entries.dart';
@@ -46,7 +44,6 @@ void main() {
         .toList();
     expect(rows.map((row) => row.title), [
       '外观',
-      '主题',
       '阅读',
       '数据',
       '核心库',
@@ -75,10 +72,6 @@ void main() {
       (material.shape! as RoundedRectangleBorder).borderRadius,
       BorderRadius.circular(20),
     );
-    await tester.tap(find.byKey(const ValueKey('settings-entry-主题')));
-    await tester.pumpAndSettle();
-    expect(find.byType(ThemePage), findsOneWidget);
-    expect(find.byType(SettingsScaffold), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -144,17 +137,8 @@ void main() {
             420,
           );
         });
-        final style = ValueNotifier(AppThemeStyle.classic);
-        addTearDown(style.dispose);
-        await tester.pumpWidget(
-          ValueListenableBuilder<AppThemeStyle>(
-            valueListenable: style,
-            child: const MinePage(),
-            builder: (_, value, child) => _app(child!, style: value),
-          ),
-        );
+        await tester.pumpWidget(_app(const MinePage()));
         await tester.pumpAndSettle();
-        final state = tester.state(find.byType(MinePage));
         expect(find.byType(ClassicMineSummary), findsOneWidget);
         expect(find.byType(ClassicMineHeatmap), findsOneWidget);
         expect(find.byType(ClassicMineTopBooks), findsOneWidget);
@@ -203,17 +187,6 @@ void main() {
               .data,
           endsWith('未阅读'),
         );
-        style.value = AppThemeStyle.archive;
-        await tester.pumpAndSettle();
-        expect(tester.state(find.byType(MinePage)), same(state));
-        expect(
-          find.byKey(const ValueKey('mine-fanqie-account')),
-          findsOneWidget,
-        );
-        style.value = AppThemeStyle.classic;
-        await tester.pumpAndSettle();
-        expect(tester.state(find.byType(MinePage)), same(state));
-        expect(find.text('原有阅读记录'), findsOneWidget);
         await tester.tap(find.byTooltip('应用设置'));
         await tester.pumpAndSettle();
         expect(find.byType(SettingsPage), findsOneWidget);
@@ -224,13 +197,12 @@ void main() {
   });
 }
 
-Widget _app(Widget home, {AppThemeStyle style = AppThemeStyle.classic}) =>
-    MaterialApp(
-      theme: AppTheme.createTheme(Brightness.light, style: style),
-      themeAnimationDuration: Duration.zero,
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(disableAnimations: true),
-        child: child!,
-      ),
-      home: home,
-    );
+Widget _app(Widget home) => MaterialApp(
+  theme: AppTheme.createTheme(Brightness.light),
+  themeAnimationDuration: Duration.zero,
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(disableAnimations: true),
+    child: child!,
+  ),
+  home: home,
+);

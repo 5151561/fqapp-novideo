@@ -322,7 +322,6 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     _locationHighlight = null;
     _progressPreviewActive = false;
     _pendingChapterPreview = null;
-    _chapterPreviewFraction = null;
     AiReadingController.instance.cancelPrefetch();
     _aiPreviewSourceStart = null;
     _aiPreviewSourceEnd = null;

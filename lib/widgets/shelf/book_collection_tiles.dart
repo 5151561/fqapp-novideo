@@ -129,7 +129,7 @@ class ShelfNovelRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final style = AppStyleTokens.of(context);
     final metaText = joinMetaSegments([
-      shuqiMarker(item, isClassic: style.isClassic) ?? '',
+      shuqiMarker(item) ?? '',
       if (cached) '缓存',
       if (meta != null && meta!.isNotEmpty) meta!,
       if (fanqieImported) '番茄导入',
@@ -142,9 +142,7 @@ class ShelfNovelRow extends StatelessWidget {
         child: JellyTapSurface(
           onTap: onTap,
           child: Container(
-            padding: EdgeInsets.symmetric(
-              vertical: style.isClassic ? style.entryGap : 13,
-            ),
+            padding: EdgeInsets.symmetric(vertical: style.entryGap),
             decoration: BoxDecoration(
               border: Border(
                 bottom: BorderSide(color: Theme.of(context).dividerColor),
@@ -180,7 +178,7 @@ class ShelfNovelRow extends StatelessWidget {
                       ),
                   ],
                 ),
-                SizedBox(width: style.isClassic ? style.panelPadding : 15),
+                SizedBox(width: style.panelPadding),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -303,9 +301,8 @@ class ShelfBookGridTile extends StatelessWidget {
   Widget _metadata(BuildContext context, {double? height}) {
     // The grid footer carries the same facts as the list row's meta line, so
     // the 番茄导入 marker never disappears when the user switches to a grid.
-    final style = AppStyleTokens.of(context);
     final metaText = joinMetaSegments([
-      shuqiMarker(item, isClassic: style.isClassic) ?? '',
+      shuqiMarker(item) ?? '',
       if (cached) '缓存',
       if (meta != null && meta!.isNotEmpty) meta!,
       if (fanqieImported) '番茄导入',

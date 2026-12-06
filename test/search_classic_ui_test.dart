@@ -8,7 +8,6 @@ import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/search_discovery.dart';
 import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/search_page.dart';
-import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/book_open_preferences.dart';
 import 'package:fqapp/services/search_history_store.dart';
 import 'package:fqapp/widgets/home/home_hero.dart';
@@ -16,9 +15,6 @@ import 'package:fqapp/widgets/home/home_media_card.dart';
 import 'package:fqapp/widgets/search/classic_search_content_toolbar.dart';
 import 'package:fqapp/widgets/search/classic_search_result_row.dart';
 import 'package:fqapp/widgets/search/classic_search_scope_bar.dart';
-import 'package:fqapp/widgets/search/search_media_tile.dart';
-import 'package:fqapp/widgets/search/search_score_filter.dart';
-import 'package:fqapp/widgets/wenku/book_collection_layout.dart';
 
 import 'support/app_ui_host.dart';
 import 'support/search_finders.dart';
@@ -39,7 +35,6 @@ void main() {
   ) async {
     await tester.pumpWidget(
       _host(
-        AppThemeStyle.classic,
         SearchPage(
           initialQuery: '测试',
           searchLoader: _loader((query, {required tabType, required offset}) {
@@ -79,57 +74,6 @@ void main() {
     expect(tester.getSize(searchBar).height, HomeHero.searchBarHeight);
   });
 
-  testWidgets('switching style keeps the query, results and request count', (
-    tester,
-  ) async {
-    final store = _store(AppThemeStyle.classic);
-    final requests = <String>[];
-    await tester.pumpWidget(
-      _hostStore(
-        store,
-        SearchPage(
-          initialQuery: '旧词',
-          searchLoader: _loader((query, {required tabType, required offset}) {
-            requests.add(query);
-            return [
-              SearchTab(
-                title: '综合',
-                items: [_item(query, '$query 作品')],
-                hasMore: false,
-              ),
-            ];
-          }),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(requests, ['旧词']);
-
-    await tester.enterText(find.byKey(const Key('search-input')), '新词');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
-    await tester.pumpAndSettle();
-    expect(requests, ['旧词', '新词']);
-    expect(find.text('新词 作品'), findsOneWidget);
-    expect(find.byType(ClassicSearchResultRow), findsOneWidget);
-
-    await store.select(AppThemeStyle.archive);
-    await tester.pumpAndSettle();
-    expect(find.byType(ClassicSearchScopeBar), findsNothing);
-    expect(find.byType(BookCollectionView), findsOneWidget);
-    expect(find.text('新词 作品'), findsOneWidget);
-    expect(
-      tester.widget<TextField>(find.byType(TextField)).controller!.text,
-      '新词',
-    );
-
-    await store.select(AppThemeStyle.classic);
-    await tester.pumpAndSettle();
-    expect(find.byType(ClassicSearchScopeBar), findsOneWidget);
-    expect(find.byType(ClassicSearchResultRow), findsOneWidget);
-    expect(find.text('新词 作品'), findsOneWidget);
-    expect(requests, ['旧词', '新词'], reason: '换样式不重发请求');
-  });
-
   testWidgets('classic categories and the source switch reuse one state', (
     tester,
   ) async {
@@ -137,7 +81,6 @@ void main() {
     final shuqiCalls = <String>[];
     await tester.pumpWidget(
       _host(
-        AppThemeStyle.classic,
         SearchPage(
           initialQuery: '测试',
           searchLoader: _loader((query, {required tabType, required offset}) {
@@ -199,7 +142,6 @@ void main() {
   ) async {
     await tester.pumpWidget(
       _host(
-        AppThemeStyle.classic,
         SearchPage(
           initialQuery: '评分',
           searchLoader: _loader((query, {required tabType, required offset}) {
@@ -241,7 +183,6 @@ void main() {
     final keywords = <String>[];
     await tester.pumpWidget(
       _host(
-        AppThemeStyle.classic,
         SearchPage(
           initialQuery: 'ID: 1984',
           idSearchLoader: (id) async {
@@ -282,7 +223,6 @@ void main() {
     final offsets = <int>[];
     await tester.pumpWidget(
       _host(
-        AppThemeStyle.classic,
         SearchPage(
           initialQuery: '分页',
           searchLoader: _loader((query, {required tabType, required offset}) {
@@ -315,7 +255,6 @@ void main() {
     final requests = <(String, int)>[];
     await tester.pumpWidget(
       _host(
-        AppThemeStyle.classic,
         SearchPage(
           initialQuery: '旧',
           searchLoader:
@@ -376,7 +315,6 @@ void main() {
     final queries = <String>[];
     await tester.pumpWidget(
       _host(
-        AppThemeStyle.classic,
         SearchPage(
           historyStore: _MemoryHistory(['修仙', '夜行司']),
           suggestLoader: (query) async => const [
@@ -438,7 +376,6 @@ void main() {
   ) async {
     await tester.pumpWidget(
       _host(
-        AppThemeStyle.classic,
         SearchPage(
           initialQuery: '测试',
           searchLoader: _loader((query, {required tabType, required offset}) {
@@ -474,7 +411,6 @@ void main() {
   ) async {
     await tester.pumpWidget(
       _host(
-        AppThemeStyle.classic,
         SearchPage(
           hotSearchLoader: () async =>
               const HotSearch(entries: [HotSearchEntry(title: '热搜词')]),
@@ -504,46 +440,9 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
-
-  testWidgets('archive search keeps the existing collection shell', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _host(
-        AppThemeStyle.archive,
-        SearchPage(
-          initialQuery: '测试',
-          searchLoader: _loader((query, {required tabType, required offset}) {
-            return [
-              SearchTab(
-                title: '综合',
-                items: [_item('book', '档案作品', score: 9.1)],
-                hasMore: false,
-              ),
-            ];
-          }),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.byType(BookCollectionView), findsOneWidget);
-    expect(find.byType(SearchNovelRow), findsOneWidget);
-    expect(find.byType(SearchScoreFilter), findsOneWidget);
-    expect(find.byType(ClassicSearchScopeBar), findsNothing);
-    expect(find.byType(ClassicSearchContentToolbar), findsNothing);
-    expect(find.text('档案作品'), findsOneWidget);
-  });
 }
 
-AppThemeStyleStore _store(AppThemeStyle style) =>
-    AppThemeStyleStore()..value = style;
-
-Widget _host(AppThemeStyle style, Widget home) =>
-    _hostStore(_store(style), home);
-
-Widget _hostStore(AppThemeStyleStore store, Widget home) =>
-    AppUiHost(store: store, home: home);
+Widget _host(Widget home) => AppUiHost(home: home);
 
 Future<void> _selectClassicScore(WidgetTester tester, String label) async {
   await tester.tap(find.byKey(const Key('search-minimum-score')));

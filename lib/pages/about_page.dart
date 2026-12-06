@@ -13,16 +13,13 @@
 // (赞赏) stay on both presentations.
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../widgets/app_ui/app_ui_scope.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/settings/classic_settings_icons.dart';
-import '../widgets/settings/settings_adaptive.dart';
 import '../widgets/settings/settings_archive_page.dart';
 import '../widgets/settings/settings_widgets.dart';
 import '../widgets/wenku/wenku_ui.dart';
@@ -56,7 +53,6 @@ class AboutPage extends StatelessWidget {
     final theme = Theme.of(context);
     final palette = HomePalette.of(context);
     final scheme = theme.colorScheme;
-    final classic = AppUiScope.isClassic(context);
 
     return SettingsArchivePage(
       title: '关于',
@@ -78,13 +74,6 @@ class AboutPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          // The archive page labels its info panel; the pre-#291 page put the
-          // grouped card straight under the intro paragraph.
-          if (!classic) ...[
-            const SizedBox(height: 12),
-            const SettingsSection(title: '应用信息', code: 'FQAPP / ABOUT'),
-            const SizedBox(height: 14),
-          ],
           const _AboutInfoCard(),
           const SizedBox(height: 20),
           const _SupportCard(),
@@ -155,10 +144,7 @@ class AboutPage extends StatelessWidget {
 class _AboutInfoCard extends StatelessWidget {
   const _AboutInfoCard();
 
-  /// Fixed chrome around the version row: card gutters, the 38dp icon tile (or
-  /// the 21dp archive glyph), the gaps and the trailing copy glyph/chevron.
   static const _classicChrome = 16 + 16 + 38 + 12 + 12 + 6 + 15;
-  static const _archiveChrome = 16 + 16 + 21 + 12 + 8 + 8 + 14 + 6 + 15;
 
   static double _textWidth(BuildContext context, String text, TextStyle style) {
     final painter = TextPainter(
@@ -174,31 +160,21 @@ class _AboutInfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final classic = AppUiScope.isClassic(context);
-    final scheme = Theme.of(context).colorScheme;
     final palette = HomePalette.of(context);
     final versionStyle = const TextStyle(fontSize: 13);
     final titleStyle = const TextStyle(
       fontSize: 15,
       fontWeight: FontWeight.w600,
     );
-    final muted = classic ? palette.muted : scheme.onSurfaceVariant;
+    final muted = palette.muted;
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Keep the version inline while it and the row title fit; otherwise
-        // move it to the subtitle so 320dp / 2× text cannot overflow the row
-        // (the trailing row has natural width and cannot shrink).
-        final chrome = classic ? _classicChrome : _archiveChrome;
         final needed =
-            chrome +
+            _classicChrome +
             _textWidth(context, '当前版本', titleStyle) +
             _textWidth(context, AboutPage.versionText, versionStyle);
         final inline = constraints.maxWidth >= needed;
-        final copyIcon = Icon(
-          LucideIcons.copy,
-          size: 15,
-          color: classic ? palette.muted : scheme.onSurfaceVariant,
-        );
+        final copyIcon = Icon(LucideIcons.copy, size: 15, color: muted);
         final rows = <Widget>[
           _InfoRow(
             icon: LucideIcons.badge_check,
@@ -260,23 +236,12 @@ class _AboutInfoCard extends StatelessWidget {
             ),
           ),
         ];
-        if (classic) return SettingsGroupCard(children: rows);
-        return ContentPanel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: rows,
-          ),
-        );
+        return SettingsGroupCard(children: rows);
       },
     );
   }
 }
 
-/// Information row: leading icon, title/subtitle and an optional trailing
-/// value. The whole row is the tap target.
-///
-/// Classic renders the pre-#291 `SettingsRow` (soft icon tile, 38dp square);
-/// archive keeps the Wenku8 inline row.
 class _InfoRow extends StatelessWidget {
   const _InfoRow({
     required this.icon,
@@ -294,60 +259,13 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (AppUiScope.isClassic(context)) {
-      return SettingsRow(
-        icon: classicSettingsIcon(title, icon),
-        iconTile: true,
-        title: title,
-        subtitle: subtitle,
-        trailing: trailing,
-        onTap: onTap,
-      );
-    }
-    final scheme = Theme.of(context).colorScheme;
-    final content = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          ArchiveIcon(icon, size: 21),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppText(
-                  title,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 5),
-                  AppText(
-                    subtitle!,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
-          if (onTap != null) ...[
-            const SizedBox(width: 8),
-            const ArchiveIcon(CupertinoIcons.chevron_right, size: 14),
-          ],
-        ],
-      ),
-    );
-    if (onTap == null) return content;
-    return Semantics(
-      button: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(4),
-        onTap: onTap,
-        child: content,
-      ),
+    return SettingsRow(
+      icon: classicSettingsIcon(title, icon),
+      iconTile: true,
+      title: title,
+      subtitle: subtitle,
+      trailing: trailing,
+      onTap: onTap,
     );
   }
 }

@@ -28,24 +28,16 @@ String _text(String text) => ChapterContent.fromPlainText(
   illustrationsChecked: true,
 ).toCacheText();
 
-Widget _app(Widget body, {double scale = 1, bool classic = true}) =>
-    MaterialApp(
-      theme: ThemeData(
-        extensions: [
-          if (classic)
-            const AppStyleTokens.classic()
-          else
-            const AppStyleTokens.archive(),
-        ],
-      ),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(textScaler: TextScaler.linear(scale)),
-        child: child!,
-      ),
-      home: Scaffold(body: body),
-    );
+Widget _app(Widget body, {double scale = 1}) => MaterialApp(
+  theme: ThemeData(extensions: const [AppStyleTokens()]),
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(
+      context,
+    ).copyWith(textScaler: TextScaler.linear(scale)),
+    child: child!,
+  ),
+  home: Scaffold(body: body),
+);
 
 void main() {
   testWidgets('classic reader aligns a two-column grid inside equal gutters', (
@@ -250,28 +242,4 @@ void main() {
     expect(find.textContaining('缓存完成'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-
-  for (final shell in ChapterCacheShell.values) {
-    testWidgets('$shell archive retains its existing cache content', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        _app(
-          ChapterCacheSheet(
-            book: _book(122),
-            currentIndex: 0,
-            cache: MemoryChapterCache(),
-            loader: (_) async => _text('正文'),
-            shell: shell,
-          ),
-          classic: false,
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('classic-cache-content')), findsNothing);
-      expect(find.byType(Wrap), findsOneWidget);
-      expect(find.textContaining('关闭此面板会停止下载'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  }
 }

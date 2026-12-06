@@ -1,8 +1,6 @@
 import '../widgets/tablet_layout.dart';
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
-import '../services/sync/multi_device_sync_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:material_ui/material_ui.dart';
@@ -16,7 +14,6 @@ import '../models/shelf_view_state.dart';
 import '../models/shuqi_book.dart';
 import '../services/app_log.dart';
 import '../services/fanqie_sync_service.dart';
-import '../services/app_style_tokens.dart';
 import '../services/app_theme.dart';
 import '../services/book_open_preferences.dart';
 import '../services/book_updates.dart';
@@ -37,30 +34,15 @@ import '../services/shelf_view_store.dart';
 import '../services/update_check_gate.dart';
 import '../widgets/bookshelf_card.dart';
 import '../widgets/home/home_design.dart';
-import '../widgets/shelf/book_collection_tiles.dart';
-import '../widgets/shelf/shelf_collection_view.dart';
 import '../widgets/shelf/shelf_design.dart';
-import '../widgets/shelf/shelf_empty.dart';
 import '../widgets/shelf/shelf_groups_sheet.dart';
 import '../widgets/shelf/shelf_kind_filter.dart';
-import '../widgets/shelf/shelf_performance_scope.dart';
 import '../widgets/tab_swipe_area.dart';
 import '../widgets/sliding_tab_indicator.dart';
-import '../widgets/wenku/archive_shelf.dart';
-import '../widgets/wenku/book_collection_layout.dart';
 import '../widgets/wenku/shelf_options_sheet.dart';
-import '../widgets/wenku/shelf_toolbar.dart';
 import '../widgets/wenku/src/app_text.dart';
 import '../widgets/wenku/src/archive_shelf_entry.dart';
-import '../widgets/wenku/src/dock_layout.dart';
-import '../widgets/wenku/wenku_archive.dart';
-import '../widgets/wenku/wenku_feature.dart';
-import '../widgets/wenku/wenku_glass.dart';
-import '../widgets/wenku/wenku_icons.dart';
-import '../widgets/wenku/wenku_loading.dart';
 import '../widgets/wenku/wenku_overlay.dart';
-import '../widgets/wenku/wenku_reveal.dart';
-import '../widgets/wenku/wenku_segments.dart';
 import 'cached_book_reader.dart';
 import 'library_cached_view.dart';
 import 'detail_page.dart';
@@ -71,28 +53,13 @@ part 'library_classic_chrome.dart';
 part 'library_classic_views.dart';
 part 'library_classic_widgets.dart';
 part 'library_page_actions.dart';
-part 'library_shelf_chrome.dart';
 part 'library_shelf_entry.dart';
-part 'library_shelf_views.dart';
 
 /// 经典主题 tab 下划线在两个标签之间滑动所需的时间。它比文字动画长，因为
 /// 下划线要走过一段看得见的距离。
 const _classicUnderlineDuration = Duration(milliseconds: 300);
 
-/// 「更多」菜单只保留 fqapp 有数据源的入口。版式已移进视图弹层
-/// （design §1.3 #10），菜单不再承载 switchGrid/switchDouble/switchList。
-enum _MenuAction {
-  importBook('导入图书', CupertinoIcons.arrow_down_doc),
-  cachedBooks('离线缓存', CupertinoIcons.tray_arrow_down),
-  clearHistory('清空历史', CupertinoIcons.trash);
-
-  const _MenuAction(this.label, this.icon);
-
-  final String label;
-  final IconData icon;
-}
-
-/// 书架页：同一份状态下切换档案书架与旧版经典书架（三 tab）。
+/// 书架页（统一经典 E-Ink 布局）。
 ///
 /// 经典版式由 [ClassicShelfLayout] 独立持久化，使用原三档卡片与页头；
 /// 档案版式、排序、阅读状态、来源、分类、宫格密度与立体书架参数来自
@@ -163,16 +130,14 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
     active: _tab == _cachedTabIndex,
     readerStore: widget.readerStore,
     onBrowse: widget.onBrowse,
-    emptyBuilder: AppStyleTokens.of(context).isClassic
-        ? (_) => _ClassicEmptyNotice(
-            icon: LucideIcons.book_open,
-            title: '暂无已缓存内容',
-            message: '去书城发现故事，缓存后可离线阅读',
-            actionLabel: '去书城找书',
-            actionKey: const Key('cached-browse-button'),
-            onAction: widget.onBrowse,
-          )
-        : null,
+    emptyBuilder: (_) => _ClassicEmptyNotice(
+      icon: LucideIcons.book_open,
+      title: '暂无已缓存内容',
+      message: '去书城发现故事，缓存后可离线阅读',
+      actionLabel: '去书城找书',
+      actionKey: const Key('cached-browse-button'),
+      onAction: widget.onBrowse,
+    ),
   );
 
   /// The anchors of the classic tab buttons, used to place the underline.
@@ -331,12 +296,6 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
   Set<String> _cachedContentKeys = const {};
   bool _cacheScanComplete = false;
   bool _cacheScanFailed = false;
-
-  /// 立体书架只在首次出现时播放入场；切 tab / 隐藏后回来不重播。
-  bool _carouselEntrancePlayed = false;
-
-  /// 最近一次宫格几何，供视图弹层的密度预览使用。
-  BookGridViewport? _gridViewport;
 
   late final Listenable _historyChanges;
   late final Listenable _readTimeChanges;
@@ -617,53 +576,10 @@ class _LibraryPageState extends State<LibraryPage>
         WidgetsBindingObserver,
         _LibraryPageStateBase,
         _LibraryPageActions,
-        _LibraryShelfChrome,
-        _LibraryShelfViews,
         _LibraryClassicChrome,
         _LibraryClassicViews {
   @override
   Widget build(BuildContext context) {
-    final classic = AppStyleTokens.of(context).isClassic;
-    final topInset = featurePadding(context).top;
-    final archiveContent = ShelfPerformanceScope(
-      shelf3d: ShelfViewStore.instance.state.shelf3d,
-      child: Column(
-        children: [
-          ...[
-            Padding(
-              padding: EdgeInsets.fromLTRB(24, topInset, 24, 0),
-              child: _editing ? _editBar(context) : _tabSegments(context),
-            ),
-            // 一级 tab 与内容区间距 8 → 6（issue #478）：dense 胶囊已经矮了
-            // 6dp，再收紧夹缝让顶部整块回到“切换器”的体积。
-            const SizedBox(height: 6),
-          ],
-          Expanded(
-            child: TabSwipeArea(
-              index: _tab,
-              count: _tabTitles.length,
-              onSelect: _selectTab,
-              onProgress: (value) {
-                if (_tabProgress.value != value) {
-                  _tabProgress.value = value;
-                }
-              },
-              // 编辑态里横向拖动留给列表自身（多选/滑动删除的起手）。
-              enabled: !_editing,
-              child: _tab == _cachedTabIndex
-                  ? _cachedView()
-                  : RefreshIndicator(
-                      onRefresh: () async {
-                        await _refreshUpdates(force: true);
-                        await MultiDeviceSyncService.instance.sync();
-                      },
-                      child: _content(context),
-                    ),
-            ),
-          ),
-        ],
-      ),
-    );
     return PopScope<Object?>(
       // 编辑态拦下系统返回 / 侧滑：先退出编辑态，而不是把整页 pop 掉。
       // 书架页是 RootShell 保活容器（移动端 Stack+Offstage / 桌面
@@ -673,13 +589,7 @@ class _LibraryPageState extends State<LibraryPage>
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _editing) _exitEdit();
       },
-      child: classic
-          ? _classicPage(context)
-          : WenkuPage(
-              header: _header(context),
-              bottomNavigationBar: _editing ? _editBottomBar(context) : null,
-              child: archiveContent,
-            ),
+      child: _classicPage(context),
     );
   }
 }

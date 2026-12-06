@@ -19,8 +19,6 @@ import 'package:fqapp/services/ai_reading/ai_prompt.dart';
 import 'package:fqapp/services/ai_reading/ai_settings.dart';
 import 'package:fqapp/services/ai_reading/ai_models.dart';
 import 'package:fqapp/services/app_style_tokens.dart';
-import 'package:fqapp/services/app_theme_style.dart';
-import 'package:fqapp/widgets/app_ui/app_ui_scope.dart';
 import 'package:fqapp/pages/ai_reading/settings/ai_sandbox_style.dart';
 
 import '../support/secure_key_storage_mock.dart';
@@ -148,7 +146,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         navigatorObservers: [?observer],
-        theme: theme ?? ThemeData(extensions: [const AppStyleTokens.classic()]),
+        theme: theme ?? ThemeData(extensions: const [AppStyleTokens()]),
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -197,17 +195,8 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetViewPadding);
-      final style = AppThemeStyleStore()..value = AppThemeStyle.classic;
-      addTearDown(style.dispose);
       Widget app() => MaterialApp(
-        theme: ThemeData(
-          extensions: [
-            style.value == AppThemeStyle.classic
-                ? const AppStyleTokens.classic()
-                : const AppStyleTokens.archive(),
-          ],
-        ),
-        builder: (context, child) => AppUiScope(store: style, child: child!),
+        theme: ThemeData(extensions: const [AppStyleTokens()]),
         home: const DeveloperToolsPage(),
       );
       await tester.pumpWidget(app());
@@ -256,27 +245,6 @@ void main() {
       await settle(tester);
       await tester.pumpWidget(const SizedBox.shrink());
       await settle(tester);
-      style.value = AppThemeStyle.archive;
-      await tester.pumpWidget(app());
-      await settle(tester);
-      expect(
-        tester
-            .getTopLeft(find.byKey(const ValueKey('sandbox-provider-summary')))
-            .dy,
-        inInclusiveRange(100, 108),
-      );
-      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-      addTearDown(tester.view.resetViewInsets);
-      await settle(tester);
-      expect(
-        tester
-            .getTopLeft(find.byKey(const ValueKey('sandbox-provider-summary')))
-            .dy,
-        inInclusiveRange(100, 108),
-      );
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await settle(tester);
     },
   );
 
@@ -287,52 +255,46 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      for (final classic in [true, false]) {
-        for (final dark in [false, true]) {
-          await tester.pumpWidget(
-            MaterialApp(
-              theme: ThemeData(
-                brightness: dark ? Brightness.dark : Brightness.light,
-                extensions: [
-                  classic
-                      ? const AppStyleTokens.classic()
-                      : const AppStyleTokens.archive(),
-                ],
-              ),
-              home: Scaffold(
-                body: MediaQuery(
-                  data: const MediaQueryData(textScaler: TextScaler.linear(2)),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: AiSandboxProviderSummary(
-                      provider: 'DeepSeek compatible custom provider',
-                      model: 'deepseek-flash-long-model-name',
-                      onViewRequest: () {},
-                    ),
+      for (final dark in [false, true]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(
+              brightness: dark ? Brightness.dark : Brightness.light,
+              extensions: const [AppStyleTokens()],
+            ),
+            home: Scaffold(
+              body: MediaQuery(
+                data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: AiSandboxProviderSummary(
+                    provider: 'DeepSeek compatible custom provider',
+                    model: 'deepseek-flash-long-model-name',
+                    onViewRequest: () {},
                   ),
                 ),
               ),
             ),
-          );
-          await settle(tester);
-          final provider = tester.widget<Text>(
-            find.text('DeepSeek compatible custom provider'),
-          );
-          final model = tester.widget<Text>(
-            find.text('deepseek-flash-long-model-name'),
-          );
-          expect(provider.style!.fontSize, 13);
-          expect(provider.style!.fontWeight, FontWeight.w500);
-          expect(model.style!.fontSize, 12);
-          expect(model.style!.color, isNot(provider.style!.color));
-          expect(find.byType(Icon), findsOneWidget);
-          expect(
-            tester.getRect(find.byType(Icon)).right,
-            lessThan(tester.getRect(find.text(provider.data!)).left),
-          );
-          expect(find.text('查看请求').hitTestable(), findsOneWidget);
-          expect(tester.takeException(), isNull);
-        }
+          ),
+        );
+        await settle(tester);
+        final provider = tester.widget<Text>(
+          find.text('DeepSeek compatible custom provider'),
+        );
+        final model = tester.widget<Text>(
+          find.text('deepseek-flash-long-model-name'),
+        );
+        expect(provider.style!.fontSize, 13);
+        expect(provider.style!.fontWeight, FontWeight.w500);
+        expect(model.style!.fontSize, 12);
+        expect(model.style!.color, Colors.black);
+        expect(find.byType(Icon), findsOneWidget);
+        expect(
+          tester.getRect(find.byType(Icon)).right,
+          lessThan(tester.getRect(find.text(provider.data!)).left),
+        );
+        expect(find.text('查看请求').hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
       }
       await tester.pumpWidget(const SizedBox.shrink());
       await settle(tester);
@@ -562,73 +524,64 @@ void main() {
         aiSandboxSample,
         aiSandboxExampleResponse,
       );
-      for (final classic in [true, false]) {
-        for (final dark in [false, true]) {
-          await tester.pumpWidget(
-            MaterialApp(
-              theme: ThemeData(
-                brightness: dark ? Brightness.dark : Brightness.light,
-                extensions: [
-                  classic
-                      ? const AppStyleTokens.classic()
-                      : const AppStyleTokens.archive(),
-                ],
-              ),
-              builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(
-                  context,
-                ).copyWith(textScaler: TextScaler.linear(2)),
-                child: child!,
-              ),
-              home: Scaffold(
-                body: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: AiSandboxResultView(
-                    key: ValueKey('$classic-$dark'),
-                    result: result,
-                  ),
+      for (final dark in [false, true]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(
+              brightness: dark ? Brightness.dark : Brightness.light,
+              extensions: const [AppStyleTokens()],
+            ),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(2)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: AiSandboxResultView(
+                  key: ValueKey('classic-$dark'),
+                  result: result,
                 ),
               ),
             ),
-          );
-          await settle(tester);
-          expect(find.byType(Tab), findsNWidgets(2));
-          expect(find.text('原始 JSON'), findsNothing);
-          final preview = tester.widget<SelectableText>(
-            find.byKey(const ValueKey('sandbox-preview')),
-          );
-          final highlight = preview.textSpan!.children!
-              .whereType<TextSpan>()
-              .firstWhere((span) => span.text == '已经');
-          expect(
-            highlight.style!.backgroundColor,
-            dark ? const Color(0xFF52332D) : const Color(0xFFFFEBE4),
-          );
-          final tabs = tester.widget<TabBar>(find.byType(TabBar));
-          expect(tabs.indicatorWeight, 2);
-          expect(tabs.labelColor, isNot(tabs.unselectedLabelColor));
-          await tester.tap(find.text('修改详情'));
-          await settle(tester);
-          expect(find.byKey(const ValueKey('sandbox-preview')), findsNothing);
-          final original = tester.widget<SelectableText>(
-            find.byWidgetPredicate(
-              (widget) => widget is SelectableText && widget.data == '以经',
-            ),
-          );
-          expect(original.style!.decoration, TextDecoration.lineThrough);
-          expect(
-            tester
-                .widget<SelectableText>(
-                  find.byWidgetPredicate(
-                    (widget) => widget is SelectableText && widget.data == '已经',
-                  ),
-                )
-                .style!
-                .fontWeight,
-            FontWeight.w500,
-          );
-          expect(tester.takeException(), isNull);
-        }
+          ),
+        );
+        await settle(tester);
+        expect(find.byType(Tab), findsNWidgets(2));
+        expect(find.text('原始 JSON'), findsNothing);
+        final preview = tester.widget<SelectableText>(
+          find.byKey(const ValueKey('sandbox-preview')),
+        );
+        final highlight = preview.textSpan!.children!
+            .whereType<TextSpan>()
+            .firstWhere((span) => span.text == '已经');
+        expect(highlight.style!.backgroundColor, Colors.white);
+        final tabs = tester.widget<TabBar>(find.byType(TabBar));
+        expect(tabs.indicatorWeight, 2);
+        expect(tabs.labelColor, Colors.black);
+        await tester.tap(find.text('修改详情'));
+        await settle(tester);
+        expect(find.byKey(const ValueKey('sandbox-preview')), findsNothing);
+        final original = tester.widget<SelectableText>(
+          find.byWidgetPredicate(
+            (widget) => widget is SelectableText && widget.data == '以经',
+          ),
+        );
+        expect(original.style!.decoration, TextDecoration.lineThrough);
+        expect(
+          tester
+              .widget<SelectableText>(
+                find.byWidgetPredicate(
+                  (widget) => widget is SelectableText && widget.data == '已经',
+                ),
+              )
+              .style!
+              .fontWeight,
+          FontWeight.w500,
+        );
+        expect(tester.takeException(), isNull);
       }
       await tester.pumpWidget(
         MaterialApp(
@@ -1156,14 +1109,10 @@ void main() {
       await tester.pumpWidget(
         ValueListenableBuilder<bool>(
           valueListenable: style,
-          builder: (context, archive, _) => MaterialApp(
+          builder: (context, dark, _) => MaterialApp(
             theme: ThemeData(
-              brightness: archive ? Brightness.dark : Brightness.light,
-              extensions: [
-                archive
-                    ? const AppStyleTokens.archive()
-                    : const AppStyleTokens.classic(),
-              ],
+              brightness: dark ? Brightness.dark : Brightness.light,
+              extensions: const [AppStyleTokens()],
             ),
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(

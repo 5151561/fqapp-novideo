@@ -19,14 +19,10 @@ import 'pages/api_service_page.dart';
 import 'pages/cached_books_page.dart';
 import 'pages/library_page.dart';
 import 'pages/mine_page.dart';
-import 'pages/theme_page.dart';
 import 'services/app_log.dart';
 import 'services/frame_stats.dart';
 import 'services/shell_visibility.dart';
 import 'services/app_theme.dart';
-import 'services/app_theme_style.dart';
-import 'services/appearance_prewarm.dart';
-import 'services/app_style_tokens.dart';
 import 'services/api_client.dart';
 import 'services/ai_reading/ai_controller.dart';
 import 'services/sync/multi_device_sync_service.dart';
@@ -36,7 +32,6 @@ import 'services/fair_memory.dart';
 import 'services/home_feed_cache.dart';
 import 'services/haptic_preferences.dart';
 import 'services/library_store.dart';
-import 'services/legacy_ui_notice.dart';
 import 'services/rank_cache.dart';
 import 'services/system_share.dart';
 import 'services/poster_cache.dart';
@@ -46,10 +41,8 @@ import 'services/shelf_view_store.dart';
 import 'services/secure_key_provider.dart';
 import 'services/startup_failure.dart';
 import 'services/third_party_licenses.dart';
-import 'widgets/app_ui/app_ui_scope.dart';
 import 'widgets/shell_dock.dart';
 import 'widgets/home/home_design.dart';
-import 'widgets/home/home_skeleton.dart';
 import 'widgets/home/classic_home_skeleton.dart';
 
 Future<void> main() async {
@@ -66,13 +59,6 @@ Future<void> main() async {
     } catch (error, stack) {
       AppLog.e('main', '启动装配失败，继续挂载界面', error: error, stack: stack);
     }
-    // 首帧主题：本地数据还没读完就画骨架，会让「系统浅色 + 应用内强制深色 /
-    // 墨水屏」的用户先闪一整屏浅色。外观偏好只有几个键，读它比整包本地数据
-    // 快得多，所以先单独预热一次，再进 runApp。
-    //
-    // 但这条 I/O 走平台通道，不能无上限地挡住 runApp：超时就用默认值启动，
-    // `_loadLocalData` 后面还会再读一次并纠正。
-    await primeWithBudget(const Duration(milliseconds: 300));
     runApp(const ProviderScope(child: FqApp()));
   }, (error, stack) => AppLog.e('zone', '未捕获异步异常', error: error, stack: stack));
 }
@@ -129,14 +115,10 @@ Future<void> _loadLocalData() async {
     }
   }
 
-  // SharedPreferences 与主题样式原本串在并行段之后：闸门要等它们依次返回，
-  // 冷启动因此多出两轮顺序 I/O。并入并行段后，闸门时长从「两段串行」变成
-  // 「取最慢的一段」——等待感来自最慢的那项，不是项数之和（#318）。
   final spFuture = StartupFailure.run(
     StartupStage.sharedPreferences,
     SharedPreferences.getInstance,
   );
-  final themeStyleFuture = AppThemeStyleStore.instance.load();
 
   await Future.wait<void>([
     // Load before interactive pages mount, so a saved opt-out applies at launch.
@@ -165,12 +147,8 @@ Future<void> _loadLocalData() async {
     }),
     // AI 设置/缓存/反馈箱：失败只让 AI 功能退化，不能拖住阅读。
     optional(AiReadingController.instance.init),
-    // 主题样式与 SharedPreferences 一并并行：两者都是启动链上的必要项，
-    // 不该排在并行段之后串行等。prefs 读失败即启动失败(失败页 + 重试);
-    // 样式 store 是可选外观偏好,内部吞错,读失败只回落默认外观(#421)。
     spFuture,
     optional(() async => TabletPreferences.instance.load(await spFuture)),
-    themeStyleFuture,
   ]);
   // Until the saved profile loads, retain history so a startup write cannot
   // turn old cloud records into deletions.
@@ -195,26 +173,20 @@ class FqApp extends StatefulWidget {
     super.key,
     this.initializer,
     this.backendStarter,
-    this.styleStore,
   });
 
   /// Test seams for the real production tree. Production leaves them null:
-  /// startup uses [_initializeLocalData] and the real backend, and appearance
-  /// reads the device-wide [AppThemeStyleStore.instance].
+  /// startup uses [_initializeLocalData] and the real backend.
   @visibleForTesting
   final Future<void> Function()? initializer;
   @visibleForTesting
   final Future<void> Function()? backendStarter;
-  @visibleForTesting
-  final AppThemeStyleStore? styleStore;
 
   @override
   State<FqApp> createState() => _FqAppState();
 }
 
 class _FqAppState extends State<FqApp> {
-  AppThemeStyleStore get _styleStore =>
-      widget.styleStore ?? AppThemeStyleStore.instance;
   final _navigatorKey = GlobalKey<NavigatorState>();
 
   Future<void> _initializeData() =>
@@ -228,61 +200,50 @@ class _FqAppState extends State<FqApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _styleStore,
-      builder: (context, _) {
-        return MaterialApp(
-          navigatorKey: _navigatorKey,
-          navigatorObservers: [],
-          builder: (context, child) {
-            final media = MediaQuery.of(context);
-            final palette = HomePalette.of(context);
-            final content = TabletLayout(
-              preference: TabletPreferences.instance.enabled,
-              child: child ?? const SizedBox.shrink(),
-            );
-            // Global disableAnimations: true guarantees zero transition /
-            // ripple / shimmer ghosting across every route, sheet, dialog,
-            // and widget on dedicated E-Ink hardware.
-            return MediaQuery(
-              data: media.copyWith(disableAnimations: true),
-              child: AppUiScope(
-                store: _styleStore,
-                child: AnnotatedRegion<SystemUiOverlayStyle>(
-                  // Routes without an AppBar need a live fallback above the
-                  // Navigator; the covered root route cannot paint its style.
-                  value: SystemUiOverlayStyle.dark.copyWith(
-                    statusBarColor: palette.canvas,
-                    systemNavigationBarColor: palette.canvas,
-                    systemNavigationBarDividerColor: palette.canvas,
-                    systemNavigationBarIconBrightness: Brightness.dark,
-                  ),
-                  child: content,
-                ),
-              ),
-            );
-          },
-          title: '什锦铺',
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.createTheme(
-            Brightness.light,
-            style: _styleStore.value,
-          ),
-          themeMode: ThemeMode.light,
-          themeAnimationDuration: Duration.zero,
-          // 全 App 文案是中文，系统文本菜单（复制/粘贴/全选）与 Material
-          // 内置文案也必须跟着中文：缺 delegates 时一律回退英文（#79）。
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: AppBootstrap(
-            backendStarter:
-                widget.backendStarter ?? BackendService.instance.start,
-            initializer: _initializeData,
-            child: RootShell(backendStarter: widget.backendStarter),
+    return MaterialApp(
+      navigatorKey: _navigatorKey,
+      navigatorObservers: [],
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        final palette = HomePalette.of(context);
+        final content = TabletLayout(
+          preference: TabletPreferences.instance.enabled,
+          child: child ?? const SizedBox.shrink(),
+        );
+        // Global disableAnimations: true guarantees zero transition /
+        // ripple / shimmer ghosting across every route, sheet, dialog,
+        // and widget on dedicated E-Ink hardware.
+        return MediaQuery(
+          data: media.copyWith(disableAnimations: true),
+          child: AnnotatedRegion<SystemUiOverlayStyle>(
+            // Routes without an AppBar need a live fallback above the
+            // Navigator; the covered root route cannot paint its style.
+            value: SystemUiOverlayStyle.dark.copyWith(
+              statusBarColor: palette.canvas,
+              systemNavigationBarColor: palette.canvas,
+              systemNavigationBarDividerColor: palette.canvas,
+              systemNavigationBarIconBrightness: Brightness.dark,
+            ),
+            child: content,
           ),
         );
       },
+      title: '什锦铺',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.createTheme(Brightness.light),
+      themeMode: ThemeMode.light,
+      themeAnimationDuration: Duration.zero,
+      // 全 App 文案是中文，系统文本菜单（复制/粘贴/全选）与 Material
+      // 内置文案也必须跟着中文：缺 delegates 时一律回退英文（#79）。
+      locale: const Locale('zh', 'CN'),
+      supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: AppBootstrap(
+        backendStarter:
+            widget.backendStarter ?? BackendService.instance.start,
+        initializer: _initializeData,
+        child: RootShell(backendStarter: widget.backendStarter),
+      ),
     );
   }
 }
@@ -488,9 +449,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
                   // `pumpAndSettle()` 等它停下来（会卡到超时），要用有界推进
                   // 推到目标出现为止（见 test/support/pump_until.dart 的
                   // pumpUntilFound）。
-                  child: AppStyleTokens.of(context).isClassic
-                      ? const ClassicHomeSkeleton()
-                      : const HomeSkeleton(),
+                  child: const ClassicHomeSkeleton(),
                 ),
               ],
             ),
@@ -512,7 +471,6 @@ class RootShell extends StatefulWidget {
 
 class _RootShellState extends State<RootShell> {
   int _index = 0;
-  bool _legacyNoticeScheduled = false;
 
   /// 已挂载过的 tab。未访问的页不进 Stack，避免提前挂载。
   final Set<int> _visitedTabs = {0};
@@ -586,7 +544,6 @@ class _RootShellState extends State<RootShell> {
     try {
       await (widget.backendStarter ?? BackendService.instance.start)();
       // 成功路径不再有整屏闸门，界面不需要为此重建；只有失败才要换屏。
-      if (mounted) _scheduleLegacyUiNotice();
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -594,44 +551,6 @@ class _RootShellState extends State<RootShell> {
         });
       }
     }
-  }
-
-  void _scheduleLegacyUiNotice() {
-    if (_legacyNoticeScheduled) return;
-    _legacyNoticeScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_maybeShowLegacyUiNotice());
-    });
-  }
-
-  Future<void> _maybeShowLegacyUiNotice() async {
-    if (!mounted || !await LegacyUiNotice.shouldShow()) return;
-    if (!mounted) return;
-    // Mark before showing: if the process is killed while the dialog is on
-    // screen, the next launch must not show it again.
-    await LegacyUiNotice.markSeen();
-    if (!mounted) return;
-    final goToTheme = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('界面UI已升级'),
-        content: const Text('新版默认使用档案界面。想继续使用经典界面，可以到「设置 → 主题」切换。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('知道了'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('去设置'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || goToTheme != true) return;
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const ThemePage()));
   }
 
   @override

@@ -29,9 +29,5 @@ String mediaLengthLabel(MediaItem item) =>
 String joinMetaSegments(List<String> segments) =>
     segments.where((s) => s.isNotEmpty).join(' · ');
 
-/// The 「书旗」 marker, shown only in the classic style.
-///
-/// 书旗 is a separate source, not a category: the label says so, and the
-/// classic style is the only one where the source is spelled out.
-String? shuqiMarker(MediaItem item, {required bool isClassic}) =>
-    isClassic && isShuqiItem(item) ? '书旗' : null;
+/// The 「书旗」 source marker.
+String? shuqiMarker(MediaItem item) => isShuqiItem(item) ? '书旗' : null;

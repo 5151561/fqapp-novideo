@@ -1,13 +1,11 @@
 import '../widgets/tablet_layout.dart';
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../models/media_item.dart';
 import '../models/reading_stats.dart';
-import '../services/app_style_tokens.dart';
 import '../services/book_open_preferences.dart';
 import '../services/library_store.dart';
 import '../services/media_history_store.dart';
@@ -18,14 +16,9 @@ import '../widgets/mine/classic_mine_heatmap.dart';
 import '../widgets/mine/classic_mine_summary.dart';
 import '../widgets/mine/classic_mine_top_books.dart';
 import '../widgets/mine/fanqie_account_card.dart';
-import '../widgets/mine/mine_entries.dart';
-import '../widgets/wenku/wenku_ui.dart';
 import 'detail_page.dart';
-import 'reading_statistics_page.dart';
 import 'settings_page.dart';
 
-/// Both presentations keep one page state. Classic restores the statistics-first
-/// page from issue #288 (f329399), while archive keeps its separate stats route.
 class MinePage extends StatefulWidget {
   const MinePage({super.key});
 
@@ -41,11 +34,6 @@ class _MinePageState extends State<MinePage> {
   bool _visible = false;
   bool _storeDirty = true;
 
-  @override
-  void initState() {
-    super.initState();
-  }
-
   void _bindStore() {
     final store = LibraryStore.instance;
     if (_historyChanges != null || !store.isInitialized) return;
@@ -57,9 +45,7 @@ class _MinePageState extends State<MinePage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _bindStore();
-    final visible =
-        TickerMode.valuesOf(context).enabled &&
-        AppStyleTokens.of(context).isClassic;
+    final visible = TickerMode.valuesOf(context).enabled;
     final becameVisible = visible && !_visible;
     _visible = visible;
     if (!visible) {
@@ -81,8 +67,6 @@ class _MinePageState extends State<MinePage> {
     if (!mounted || !_visible) return;
     _reloadTimer?.cancel();
     final store = LibraryStore.instance;
-    // 装配降级时 store 可能还没就绪：保留 dirty，等下一次依赖变化再算，
-    // 否则经典「我的」会一直停在空统计。
     if (!store.isInitialized) return;
     _storeDirty = false;
     setState(
@@ -102,8 +86,6 @@ class _MinePageState extends State<MinePage> {
     super.dispose();
   }
 
-  // 刷新节奏（250ms 防抖 + TickerMode 可见性门）与 reading_statistics_page
-  // 同构；两处抽取见后续 issue。
   void _openEntry(Map<String, dynamic> entry) => openBookDetail(
     context,
     MediaItem(
@@ -121,119 +103,10 @@ class _MinePageState extends State<MinePage> {
 
   @override
   Widget build(BuildContext context) {
-    final style = AppStyleTokens.of(context);
-    if (style.isClassic) {
-      final palette = HomePalette.of(context);
-      final today = DateUtils.dateOnly(DateTime.now());
-      final rank = _stats.rank;
-      if (TabletLayout.activeOf(context)) {
-        return Scaffold(
-          backgroundColor: palette.canvas,
-          appBar: AppBar(
-            title: const Text('我的'),
-            centerTitle: false,
-            backgroundColor: palette.canvas,
-            surfaceTintColor: Colors.transparent,
-            scrolledUnderElevation: 0,
-            actions: [
-              IconButton(
-                key: const ValueKey('classic-mine-settings'),
-                tooltip: '应用设置',
-                icon: const Icon(LucideIcons.settings, size: 21),
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
-                ),
-              ),
-              const SizedBox(width: 4),
-            ],
-          ),
-          body: LayoutBuilder(
-            builder: (context, constraints) {
-              final wide = constraints.maxWidth >= 960;
-              if (wide) {
-                return ListView(
-                  key: const PageStorageKey('my-page-classic'),
-                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-                  children: [
-                    Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1180),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              key: const Key('windows-mine-two-column'),
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  flex: 6,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      if (FanqieAccountCard.supported)
-                                        const FanqieAccountCard(classic: true),
-                                      ClassicMineSummary(
-                                        stats: _stats,
-                                        today: today,
-                                      ),
-                                      ClassicMineHeatmap(
-                                        stats: _stats,
-                                        today: today,
-                                      ),
-                                      ClassicMineTopBooks(
-                                        rank: rank,
-                                        onOpen: _openEntry,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 24),
-                                const Expanded(
-                                  flex: 4,
-                                  child: ClassicMineEntries(),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              }
-              return ListView(
-                key: const PageStorageKey('my-page-classic'),
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  0,
-                  16,
-                  homeBottomClearance(context),
-                ),
-                children: [
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 760),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (FanqieAccountCard.supported)
-                            const FanqieAccountCard(classic: true),
-                          ClassicMineSummary(stats: _stats, today: today),
-                          ClassicMineHeatmap(stats: _stats, today: today),
-                          ClassicMineTopBooks(rank: rank, onOpen: _openEntry),
-                          const ClassicMineEntries(),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        );
-      }
+    final palette = HomePalette.of(context);
+    final today = DateUtils.dateOnly(DateTime.now());
+    final rank = _stats.rank;
+    if (TabletLayout.activeOf(context)) {
       return Scaffold(
         backgroundColor: palette.canvas,
         appBar: AppBar(
@@ -257,207 +130,135 @@ class _MinePageState extends State<MinePage> {
         ),
         body: LayoutBuilder(
           builder: (context, constraints) {
-            // 600dp 起按平板处理,更窄才启用手机顺序。
-            final phone = constraints.maxWidth < 600;
+            final wide = constraints.maxWidth >= 960;
+            if (wide) {
+              return ListView(
+                key: const PageStorageKey('my-page-classic'),
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                children: [
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1180),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            key: const Key('windows-mine-two-column'),
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                flex: 6,
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    if (FanqieAccountCard.supported)
+                                      const FanqieAccountCard(classic: true),
+                                    ClassicMineSummary(
+                                      stats: _stats,
+                                      today: today,
+                                    ),
+                                    ClassicMineHeatmap(
+                                      stats: _stats,
+                                      today: today,
+                                    ),
+                                    ClassicMineTopBooks(
+                                      rank: rank,
+                                      onOpen: _openEntry,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 24),
+                              const Expanded(
+                                flex: 4,
+                                child: ClassicMineEntries(),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }
             return ListView(
               key: const PageStorageKey('my-page-classic'),
-              padding: EdgeInsets.only(bottom: homeBottomClearance(context)),
-              children: [
-                if (FanqieAccountCard.supported)
-                  const FanqieAccountCard(classic: true),
-                ClassicMineSummary(stats: _stats, today: today),
-                if (phone) const ClassicMinePrimaryTools(),
-                ClassicMineHeatmap(stats: _stats, today: today),
-                ClassicMineTopBooks(
-                  rank: rank,
-                  onOpen: _openEntry,
-                  previewCount: phone
-                      ? 3
-                      : ClassicMineTopBooks.defaultPreviewCount,
-                ),
-                ClassicMineEntries(showTools: !phone),
-              ],
-            );
-          },
-        ),
-      );
-    }
-    if (TabletLayout.activeOf(context)) {
-      final statsEntry = FeatureEntry(
-        key: const ValueKey('mine-statistics'),
-        title: '统计',
-        subtitle: '阅读记录、藏书与阅读时长',
-        icon: CupertinoIcons.chart_bar,
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (_) => const ReadingStatisticsPage(),
-          ),
-        ),
-      );
-      Widget buildDesktopBody() => LayoutBuilder(
-        builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 920;
-          if (wide) {
-            return ListView(
-              key: const PageStorageKey('my-page'),
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                0,
+                16,
+                homeBottomClearance(context),
+              ),
               children: [
                 Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1120),
+                    constraints: const BoxConstraints(maxWidth: 760),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          key: const Key('windows-mine-two-column'),
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              flex: 5,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  const _ArchiveIdentity(),
-                                  SizedBox(height: style.sectionGap),
-                                  statsEntry,
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 20),
-                            const Expanded(flex: 6, child: MineEntries()),
-                          ],
-                        ),
+                        if (FanqieAccountCard.supported)
+                          const FanqieAccountCard(classic: true),
+                        ClassicMineSummary(stats: _stats, today: today),
+                        ClassicMineHeatmap(stats: _stats, today: today),
+                        ClassicMineTopBooks(rank: rank, onOpen: _openEntry),
+                        const ClassicMineEntries(),
                       ],
                     ),
                   ),
                 ),
               ],
             );
-          }
-          return Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: ListView(
-                key: const PageStorageKey('my-page'),
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                children: [
-                  const _ArchiveIdentity(),
-                  SizedBox(height: style.sectionGap),
-                  statsEntry,
-                  SizedBox(height: style.entryGap),
-                  const MineEntries(),
-                ],
-              ),
-            ),
-          );
-        },
-      );
-      return WenkuPage(
-        header: const Align(
-          alignment: Alignment.centerLeft,
-          child: ArchiveMasthead(title: '我的', code: '04 / PERSONAL ARCHIVE'),
-        ),
-        child: Padding(
-          padding: EdgeInsets.only(top: featurePadding(context).top),
-          child: buildDesktopBody(),
+          },
         ),
       );
     }
-    return WenkuPage(
-      header: const Align(
-        alignment: Alignment.centerLeft,
-        child: ArchiveMasthead(title: '我的', code: '04 / PERSONAL ARCHIVE'),
-      ),
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: ListView(
-            key: const PageStorageKey('my-page'),
-            padding: featurePadding(
+    return Scaffold(
+      backgroundColor: palette.canvas,
+      appBar: AppBar(
+        title: const Text('我的'),
+        centerTitle: false,
+        backgroundColor: palette.canvas,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        actions: [
+          IconButton(
+            key: const ValueKey('classic-mine-settings'),
+            tooltip: '应用设置',
+            icon: const Icon(LucideIcons.settings, size: 21),
+            onPressed: () => Navigator.push(
               context,
-            ).copyWith(bottom: DockLayout.scrollPaddingOf(context)),
-            children: [
-              const _ArchiveIdentity(),
-              SizedBox(height: style.sectionGap),
-              FeatureEntry(
-                key: const ValueKey('mine-statistics'),
-                title: '统计',
-                subtitle: '阅读记录、藏书与阅读时长',
-                icon: CupertinoIcons.chart_bar,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const ReadingStatisticsPage(),
-                  ),
-                ),
-              ),
-              SizedBox(height: style.entryGap),
-              const MineEntries(),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 档案风格「我的」顶部：番茄账号卡片；Linux 没有番茄登录，保留本地档案卡。
-class _ArchiveIdentity extends StatelessWidget {
-  const _ArchiveIdentity();
-
-  @override
-  Widget build(BuildContext context) => FanqieAccountCard.supported
-      ? const FanqieAccountCard(classic: false)
-      : const _LocalIdentityPanel();
-}
-
-class _LocalIdentityPanel extends StatelessWidget {
-  const _LocalIdentityPanel();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ContentPanel(
-      key: const ValueKey('mine-local-identity'),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Image.asset(
-              'assets/images/app_logo.webp',
-              width: 56,
-              height: 56,
-              fit: BoxFit.cover,
-              cacheWidth: (56 * MediaQuery.devicePixelRatioOf(context)).ceil(),
-              cacheHeight: (56 * MediaQuery.devicePixelRatioOf(context)).ceil(),
-              excludeFromSemantics: true,
+              MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
             ),
           ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  '什锦铺',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  '本地阅读档案 · 小说、短篇与漫画',
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.6,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          const SizedBox(width: 4),
         ],
+      ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          // 600dp 起按平板处理,更窄才启用手机顺序。
+          final phone = constraints.maxWidth < 600;
+          return ListView(
+            key: const PageStorageKey('my-page-classic'),
+            padding: EdgeInsets.only(bottom: homeBottomClearance(context)),
+            children: [
+              if (FanqieAccountCard.supported)
+                const FanqieAccountCard(classic: true),
+              ClassicMineSummary(stats: _stats, today: today),
+              if (phone) const ClassicMinePrimaryTools(),
+              ClassicMineHeatmap(stats: _stats, today: today),
+              ClassicMineTopBooks(
+                rank: rank,
+                onOpen: _openEntry,
+                previewCount: phone
+                    ? 3
+                    : ClassicMineTopBooks.defaultPreviewCount,
+              ),
+              ClassicMineEntries(showTools: !phone),
+            ],
+          );
+        },
       ),
     );
   }

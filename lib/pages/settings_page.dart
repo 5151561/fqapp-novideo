@@ -26,15 +26,12 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
-import '../services/app_theme_style.dart';
-import '../services/app_style_tokens.dart';
 import '../services/book_open_preferences.dart';
 import '../services/haptic_preferences.dart';
 import '../services/library_store.dart';
 import '../widgets/settings/settings_archive_rows.dart';
 import '../widgets/settings/settings_widgets.dart';
 import '../widgets/settings/classic_settings_icons.dart';
-import '../widgets/wenku/wenku_ui.dart';
 import 'about_page.dart';
 import 'core_library_page.dart';
 import 'api_service_page.dart';
@@ -43,7 +40,6 @@ import 'library_backup_page.dart';
 import 'multi_device_sync_page.dart';
 import 'settings_category_page.dart';
 import 'text_replacement_page.dart';
-import 'theme_page.dart';
 import 'reader_preferences_page.dart';
 import 'ai_reading/settings/ai_settings_page.dart';
 
@@ -75,7 +71,6 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _buildContent(BuildContext context) {
-    final style = AppStyleTokens.of(context);
     final categories = <SettingsCategory>[
       SettingsCategory(
         icon: SettingsCategoryIcons.appearance,
@@ -85,14 +80,6 @@ class _SettingsPageState extends State<SettingsPage> {
           _tabletModeItem(),
           if (HapticPreferences.supported) _hapticsItem(),
         ],
-      ),
-      SettingsCategory(
-        icon: CupertinoIcons.paintbrush,
-        title: '主题',
-        subtitle: '经典主题、档案主题',
-        value: AppThemeStyleStore.instance.value.label,
-        pageBuilder: (_) => const ThemePage(),
-        items: const [],
       ),
       SettingsCategory(
         icon: SettingsCategoryIcons.reading,
@@ -188,67 +175,30 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     ];
 
-    // Keep the desktop body at one element path while switching themes: its
-    // nested Navigator owns the theme picker and must not be recreated mid-tap.
-
-    if (style.isClassic) {
-      // Restore the single grouped card from f329399, not rounded archive
-      // FeatureEntry cards. The category models still own all current actions.
-      final classicCategories = [
-        for (final category in categories) _classicCategory(category),
-      ];
-      return SettingsScaffold(
-        title: '设置',
-        body: ListView(
-          key: const PageStorageKey('settings-classic'),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          children: [
-            SettingsGroupCard(
-              children: [
-                for (final category in classicCategories)
-                  SettingsRow(
-                    key: ValueKey('settings-entry-${category.title}'),
-                    icon: category.icon,
-                    iconTile: true,
-                    title: category.title,
-                    subtitle: category.subtitle,
-                    value: category.value,
-                    onTap: () => _openCategory(context, category),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      );
-    }
-
-    return WenkuPage(
-      header: _header(context),
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: ListView(
-            key: const PageStorageKey('settings'),
-            padding: featurePadding(context),
+    final classicCategories = [
+      for (final category in categories) _classicCategory(category),
+    ];
+    return SettingsScaffold(
+      title: '设置',
+      body: ListView(
+        key: const PageStorageKey('settings-classic'),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        children: [
+          SettingsGroupCard(
             children: [
-              for (var index = 0; index < categories.length; index++) ...[
-                if (index > 0) SizedBox(height: style.entryGap),
-                FeatureEntry(
-                  key: ValueKey('settings-entry-${categories[index].title}'),
-                  title: categories[index].title,
-                  subtitle: categories[index].subtitle,
-                  icon: categories[index].icon,
-                  // The current theme is a value, not a control: it belongs
-                  // next to the chevron, and the chevron has to land in the
-                  // same place as every other row's.
-                  trailingText: categories[index].value,
-                  onTap: () => _openCategory(context, categories[index]),
+              for (final category in classicCategories)
+                SettingsRow(
+                  key: ValueKey('settings-entry-${category.title}'),
+                  icon: category.icon,
+                  iconTile: true,
+                  title: category.title,
+                  subtitle: category.subtitle,
+                  value: category.value,
+                  onTap: () => _openCategory(context, category),
                 ),
-              ],
             ],
           ),
-        ),
+        ],
       ),
     );
   }
@@ -263,28 +213,6 @@ class _SettingsPageState extends State<SettingsPage> {
         itemsBuilder: category.itemsBuilder,
         pageBuilder: category.pageBuilder,
       );
-
-  /// Settings is opened as a route (the “我的” entry and the Windows rail),
-  /// so the upstream tab-style [ArchiveMasthead] needs a way back. The
-  /// masthead stays untouched; the back button only appears when this page
-  /// actually sits on top of another route.
-  static Widget _header(BuildContext context) {
-    const masthead = ArchiveMasthead(title: '设置', code: '04 / SYSTEM PROFILE');
-    if (!Navigator.of(context).canPop()) {
-      return const Align(alignment: Alignment.centerLeft, child: masthead);
-    }
-    return Row(
-      children: [
-        GlassIconButton(
-          icon: CupertinoIcons.back,
-          label: '返回',
-          onPressed: () => Navigator.maybePop(context),
-        ),
-        const SizedBox(width: 8),
-        const Expanded(child: masthead),
-      ],
-    );
-  }
 
   static void _openCategory(BuildContext context, SettingsCategory cat) {
     final pageBuilder = cat.pageBuilder;

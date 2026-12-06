@@ -15,7 +15,6 @@
 // - The classic style keeps the original SettingsScaffold shell, summary card
 //   and SettingsGroupCard rows; both presentations share this page's State.
 //   Export, open-cached-reader, clear, delete and byte stats are unchanged.
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
@@ -25,8 +24,6 @@ import '../services/book_txt_export.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/library_store.dart';
 import '../services/shuqi_reader_source.dart';
-import '../widgets/app_ui/app_ui_scope.dart';
-import '../widgets/cache/cache_list_anchor.dart';
 import '../widgets/cache/cache_page_widgets.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/settings/settings_widgets.dart';
@@ -76,14 +73,7 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
   int _generation = 0;
   BookTxtExport? _export;
   String? _exportBookId;
-
-  /// Owned above the shell branch so switching the presentation style moves
-  /// the same content element (and its scroll/export state) between the
-  /// classic AppBar shell and the archive header.
-  final _contentKey = GlobalKey(debugLabel: 'cached-books-content');
-  final _anchor = CacheListAnchor(debugLabel: 'cached-books');
-  bool? _layoutClassic;
-  bool? _appliedClassic;
+  final _scroll = ScrollController();
 
   @override
   void initState() {
@@ -93,42 +83,9 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final classic = AppUiScope.isClassic(context);
-    final previous = _layoutClassic;
-    _layoutClassic = classic;
-    if (previous == null || previous == classic) return;
-    // Capture the old row before this build replaces the list. Restoring waits
-    // for the new layout, when row heights and maxScrollExtent are known.
-    final content = _contentKey.currentContext;
-    if (content != null) {
-      _anchor.capture(content, _books.map((item) => 'book:${item.book.id}'));
-    }
-    _restoreAnchorAfterLayout();
-  }
-
-  /// The scope notifies before the page rebuilds, so the first post-frame
-  /// callback can still see the old list. Wait until this page has actually
-  /// built the target style, then restore into the new ScrollPosition.
-  void _restoreAnchorAfterLayout() {
-    final target = _layoutClassic;
-    if (target == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _layoutClassic != target) return;
-      if (_appliedClassic != target) {
-        _restoreAnchorAfterLayout();
-        return;
-      }
-      final content = _contentKey.currentContext;
-      if (content != null) _anchor.restore(content);
-    });
-  }
-
-  @override
   void dispose() {
+    _scroll.dispose();
     _store.changes.removeListener(_reload);
-    _anchor.dispose();
     // 取文阶段离开页面会中止导出；写入阶段由 PopScope 留在页面等待结果。
     _export?.removeListener(_onExportChanged);
     _export?.dispose();
@@ -388,74 +345,9 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
     );
   }
 
-  /// Archive row: ContentPanel with the upstream archive row rhythm.
-  Widget _archiveBookCard(
-    CachedBookSummary item,
-    ColorScheme scheme,
-    Color deleteColor,
-  ) {
-    final progress = _exportProgress(
-      item,
-      classic: false,
-      color: scheme.primary,
-    );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: ContentPanel(
-        onTap: () => _open(item.book),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                ArchiveIcon(LucideIcons.book_open, size: 21),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AppText(
-                        item.book.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 7),
-                      AppText(
-                        '${_sourceLabel(item.book)} · '
-                        '${item.stats.chapterCount}/'
-                        '${item.book.chapters.length} 章'
-                        ' · ${formatCacheBytes(item.stats.byteCount)}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.5,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                _bookActions(
-                  item,
-                  muted: scheme.onSurfaceVariant,
-                  deleteColor: deleteColor,
-                ),
-              ],
-            ),
-            ?progress,
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _anchoredBook(CachedBookSummary item, Widget child) => KeyedSubtree(
-    key: _anchor.itemKey('book:${item.book.id}', title: item.book.title),
-    child: KeyedSubtree(
-      key: ValueKey('cached-book-row-${item.book.id}'),
-      child: child,
-    ),
+    key: ValueKey('cached-book-row-${item.book.id}'),
+    child: child,
   );
 
   /// Classic row: the original canvas settings card (38dp icon tile, 15sp
@@ -493,169 +385,59 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
     );
   }
 
-  /// The list padding follows the discrete style, not the animated theme
-  /// tokens: a style switch must settle the new indent in the same frame as
-  /// the list, or the post-frame anchor restore would land 8dp off once
-  /// `featurePadding` finishes animating between 20 and 12.
-  EdgeInsets _listPadding(BuildContext context) {
-    final classic = AppUiScope.isClassic(context);
-    final tokens = AppUiScope.presentationOf(context).tokens;
-    final media = MediaQuery.of(context);
-    return EdgeInsets.fromLTRB(
-      tokens.pageGutter,
-      media.padding.top + FrostedHeader.toolbarHeight + (classic ? 12 : 20),
-      tokens.pageGutter,
-      media.padding.bottom + 32,
-    );
-  }
-
-  Widget _body(ColorScheme scheme, {required bool classic}) {
+  Widget _body() {
     if (_loading) return const Center(child: CircularProgressIndicator());
-    if (classic) {
-      if (_error case final error?) {
-        return CacheErrorState(message: error, onRetry: _reload);
-      }
-      if (_books.isEmpty) {
-        return const CacheEmptyState(
-          icon: LucideIcons.hard_drive_download,
-          title: '暂无缓存章节',
-          message: '阅读小说后会自动保存，详情页「下载」会保存整本；下载的章节不会被自动清理。',
-        );
-      }
-      final palette = HomePalette.of(context);
-      final count = _books.fold(
-        0,
-        (sum, item) => sum + item.stats.chapterCount,
-      );
-      final bytes = _books.fold(0, (sum, item) => sum + item.stats.byteCount);
-      return ListView(
-        key: const ValueKey('cached-books-scroll'),
-        controller: _anchor.scroll,
-        padding: _listPadding(context),
-        children: [
-          CacheSummaryCard(
-            icon: LucideIcons.book_open,
-            title: '已缓存 ${_books.length} 本 · 共 $count 章',
-            subtitle: '占用空间：${formatCacheBytes(bytes)} · 点击可离线续读',
-          ),
-          const SizedBox(height: 12),
-          for (final item in _books)
-            _anchoredBook(item, _classicBookCard(item, palette)),
-        ],
-      );
-    }
     if (_error case final error?) {
-      return ListView(
-        padding: featurePadding(context),
-        children: [
-          FeatureError(error),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: GlassTextButton(
-              onPressed: _reload,
-              child: const AppText('重试'),
-            ),
-          ),
-        ],
+      return CacheErrorState(message: error, onRetry: _reload);
+    }
+    if (_books.isEmpty) {
+      return const CacheEmptyState(
+        icon: LucideIcons.hard_drive_download,
+        title: '暂无缓存章节',
+        message: '阅读小说后会自动保存，详情页「下载」会保存整本；下载的章节不会被自动清理。',
       );
     }
+    final palette = HomePalette.of(context);
     final count = _books.fold(0, (sum, item) => sum + item.stats.chapterCount);
     final bytes = _books.fold(0, (sum, item) => sum + item.stats.byteCount);
-    final deleteColor = _deleteColor(context);
     return ListView(
       key: const ValueKey('cached-books-scroll'),
-      controller: _anchor.scroll,
-      padding: _listPadding(context),
+      controller: _scroll,
+      padding: featurePadding(context),
       children: [
-        ArchiveSection(
-          title: '本地存储',
-          code: 'ARCHIVE / LOCAL STORAGE',
-          subtitle: _books.isEmpty
-              ? ''
-              : '已缓存 ${_books.length} 本 · 共 $count 章 · '
-                    '${formatCacheBytes(bytes)}',
+        CacheSummaryCard(
+          icon: LucideIcons.book_open,
+          title: '已缓存 ${_books.length} 本 · 共 $count 章',
+          subtitle: '占用空间：${formatCacheBytes(bytes)} · 点击可离线续读',
         ),
-        const SizedBox(height: 14),
-        AppText(
-          '已缓存正文与插图可离线阅读。清理缓存不会移出书架，也不会删除阅读进度。',
-          style: TextStyle(
-            fontSize: 13,
-            height: 1.7,
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 22),
-        if (_books.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: AppText(
-              '暂无缓存章节',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-            ),
-          )
-        else
-          for (final item in _books)
-            _anchoredBook(item, _archiveBookCard(item, scheme, deleteColor)),
-        if (_books.isEmpty) ...[
-          const SizedBox(height: 10),
-          AppText(
-            '阅读小说后会自动保存，详情页「下载」会保存整本；下载的章节不会被自动清理。',
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.7,
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-        ],
+        const SizedBox(height: 12),
+        for (final item in _books)
+          _anchoredBook(item, _classicBookCard(item, palette)),
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final classic = AppUiScope.isClassic(context);
-    _appliedClassic = classic;
-    final scheme = Theme.of(context).colorScheme;
-    final body = KeyedSubtree(
-      key: _contentKey,
-      child: _body(scheme, classic: classic),
-    );
     final writing = _export?.value.writing == true;
-    final Widget page;
-    if (classic) {
-      final palette = HomePalette.of(context);
-      final disabled = _books.isEmpty;
-      page = ClassicFeaturePage(
-        title: '小说离线缓存',
-        actions: [
-          IconButton(
-            tooltip: '清空全部缓存',
-            onPressed: disabled ? null : () => _clear(),
-            icon: Icon(
-              LucideIcons.trash,
-              color: disabled
-                  ? palette.muted.withValues(alpha: 0.4)
-                  : _deleteColor(context),
-            ),
+    final palette = HomePalette.of(context);
+    final disabled = _books.isEmpty;
+    final page = ClassicFeaturePage(
+      title: '小说离线缓存',
+      actions: [
+        IconButton(
+          tooltip: '清空全部缓存',
+          onPressed: disabled ? null : () => _clear(),
+          icon: Icon(
+            LucideIcons.trash,
+            color: disabled
+                ? palette.muted.withValues(alpha: 0.4)
+                : _deleteColor(context),
           ),
-        ],
-        child: body,
-      );
-    } else {
-      page = ArchiveFeaturePage(
-        title: '小说离线缓存',
-        code: 'ARCHIVE / LOCAL STORAGE',
-        canPop: !writing,
-        actions: [
-          GlassIconButton(
-            icon: CupertinoIcons.trash,
-            label: '清空全部缓存',
-            onPressed: _books.isEmpty ? null : () => _clear(),
-          ),
-        ],
-        child: body,
-      );
-    }
+        ),
+      ],
+      child: _body(),
+    );
     return PopScope(
       canPop: !writing,
       onPopInvokedWithResult: (didPop, _) {

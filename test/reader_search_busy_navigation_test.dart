@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/chapter_ideas.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
-import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/widgets/reader/reader_toast.dart';
 import 'package:fqapp/widgets/reader/reader_full_search_panel.dart';
 import 'package:fqapp/services/reader_device.dart';
@@ -21,8 +20,6 @@ void main() {
     setSingleChapterPrefs({'reader_page_mode': 'paged'});
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
-    final style = AppThemeStyleStore();
-    await style.select(AppThemeStyle.classic);
     final pending = Completer<String>();
     addTearDown(() async {
       if (!pending.isCompleted) pending.complete('第二章正文。');
@@ -31,12 +28,10 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
-      style.dispose();
     });
     const query = '缓存中的命中';
     await tester.pumpWidget(
       AppUiHost(
-        store: style,
         home: ReaderPage(
           bookId: 'busy-search-navigation',
           title: '并发换章回归',
@@ -98,8 +93,6 @@ void main() {
     tester,
   ) async {
     setSingleChapterPrefs({'reader_page_mode': 'paged'});
-    final style = AppThemeStyleStore();
-    await style.select(AppThemeStyle.classic);
     final cache = MemoryChapterCache();
     var failTarget = false;
     var targetLoads = 0;
@@ -107,11 +100,9 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 4));
-      style.dispose();
     });
     await tester.pumpWidget(
       AppUiHost(
-        store: style,
         home: ReaderPage(
           bookId: 'search-target-load-error',
           title: '搜索加载失败',

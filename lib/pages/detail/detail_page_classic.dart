@@ -130,16 +130,13 @@ extension _DetailPageClassic on _DetailPageState {
             ),
             slivers: [
               SliverToBoxAdapter(
-                child: KeyedSubtree(
-                  key: contentAnchorKey('hero'),
-                  child: DetailHero(
-                    item: widget.item,
-                    detail: _bookDetail,
-                    onOpenAuthor: _openAuthorAction,
-                    lastChapterTitle: _latestChapterTitle,
-                    // 标签整宽下移只针对窄屏手机;≥600dp 的经典平板版式保持原样。
-                    tagsBelowCover: MediaQuery.sizeOf(context).width < 600,
-                  ),
+                child: DetailHero(
+                  item: widget.item,
+                  detail: _bookDetail,
+                  onOpenAuthor: _openAuthorAction,
+                  lastChapterTitle: _latestChapterTitle,
+                  // 标签整宽下移只针对窄屏手机;≥600dp 的经典平板版式保持原样。
+                  tagsBelowCover: MediaQuery.sizeOf(context).width < 600,
                 ),
               ),
               SliverToBoxAdapter(
@@ -171,28 +168,16 @@ extension _DetailPageClassic on _DetailPageState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        KeyedSubtree(
-          key: contentAnchorKey('synopsis'),
-          child: _classicIntroSection(),
+        _classicIntroSection(),
+        _classicDirectorySection(),
+        _reviewsSection(
+          palette,
+          hasReviews: hasReviews,
+          showEmpty: false,
         ),
-        KeyedSubtree(
-          key: contentAnchorKey('directory'),
-          child: _classicDirectorySection(),
-        ),
-        KeyedSubtree(
-          key: contentAnchorKey('reviews'),
-          child: _reviewsSection(
-            palette,
-            hasReviews: hasReviews,
-            showEmpty: false,
-          ),
-        ),
-        KeyedSubtree(
-          key: contentAnchorKey('id'),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: homeGutter),
-            child: DetailIdRow(id: _contentId),
-          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: homeGutter),
+          child: DetailIdRow(id: _contentId),
         ),
       ],
     );

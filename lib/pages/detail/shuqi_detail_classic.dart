@@ -106,10 +106,7 @@ extension _ShuqiDetailClassic on _ShuqiDetailPageState {
           ),
           slivers: [
             SliverToBoxAdapter(
-              child: KeyedSubtree(
-                key: contentAnchorKey('header'),
-                child: _classicHeader(context, palette, book, toc),
-              ),
+              child: _classicHeader(context, palette, book, toc),
             ),
             SliverToBoxAdapter(child: _classicTocStatus(palette)),
             if (showingChapters)
@@ -225,7 +222,6 @@ extension _ShuqiDetailClassic on _ShuqiDetailPageState {
           ],
           const SizedBox(height: 16),
           Row(
-            key: contentAnchorKey('directory'),
             children: [
               Flexible(
                 child: Text(
@@ -301,45 +297,42 @@ extension _ShuqiDetailClassic on _ShuqiDetailPageState {
     ShuqiChapter chapter,
     int index,
   ) {
-    return KeyedSubtree(
-      key: contentAnchorKey('directory/chapter:${chapter.chapterId}'),
-      child: HomePressable(
-        key: ValueKey('shuqi-chapter-$index'),
-        semanticLabel: chapter.title,
-        onTap: () => unawaited(_openChapter(index)),
-        borderRadius: BorderRadius.zero,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: palette.line)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  chapter.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: palette.ink,
-                    fontSize: 13.5,
-                    height: 1.5,
-                  ),
+    return HomePressable(
+      key: ValueKey('shuqi-chapter-$index'),
+      semanticLabel: chapter.title,
+      onTap: () => unawaited(_openChapter(index)),
+      borderRadius: BorderRadius.zero,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: palette.line)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                chapter.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: palette.ink,
+                  fontSize: 13.5,
+                  height: 1.5,
                 ),
               ),
-              if (chapter.isVip) ...[
-                const SizedBox(width: 10),
-                Text(
-                  'VIP',
-                  style: TextStyle(
-                    color: palette.accentText,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                  ),
+            ),
+            if (chapter.isVip) ...[
+              const SizedBox(width: 10),
+              Text(
+                'VIP',
+                style: TextStyle(
+                  color: palette.accentText,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
                 ),
-              ],
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );

@@ -12,7 +12,7 @@ import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/legacy_encrypted_hive_migration.dart';
 import 'package:fqapp/services/secure_key_provider.dart';
 import 'package:fqapp/services/startup_failure.dart';
-import 'package:fqapp/widgets/home/home_skeleton.dart';
+import 'package:fqapp/widgets/home/classic_home_skeleton.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -169,7 +169,7 @@ void main() {
     // 提示只留给失败路径（#318）。
     expect(find.text('正在读取本地数据…'), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.byType(HomeSkeleton), findsOneWidget);
+    expect(find.byType(ClassicHomeSkeleton), findsOneWidget);
     first.completeError(StateError('cannot open stored data'));
     await tester.pump();
     expect(find.text('无法读取本地数据'), findsOneWidget);

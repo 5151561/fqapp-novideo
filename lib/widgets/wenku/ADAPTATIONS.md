@@ -90,11 +90,8 @@ its own mechanical substitutions; this list is the index.
   fqapp desktop extension: `FocusableActionDetector` + Enter/Space
   activation + arrow-key traversal + a visible focus ring. The confirmation
   keeps the upstream jelly sheet but exposes `confirmKey`/`cancelKey` and a
-  one-function seam back to `showDialog`. The same popup route now follows the
-  live `AppUiScope`: archive keeps the glass/morph, classic uses a Material
-  bottom panel, anchored menu and confirmation dialog, and the caller's content
-  keeps one element (and State) across the style switch. Captured reader paper
-  is preserved while only `AppStyleTokens` is refreshed from the live style.
+  one-function seam back to `showDialog`. The popup route uses the unified
+  Material bottom panel, anchored menu and confirmation dialog.
 - `src/glass_overlay_motion.dart` — upstream `motion_ui.dart` overlay
   transition (`GlassMenuStretch` / `GlassMenuContents` /
   `GlassOverlayTransition`).

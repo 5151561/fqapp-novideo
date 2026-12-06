@@ -1,12 +1,9 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
-import '../services/app_style_tokens.dart';
 import '../services/frame_stats.dart';
 import 'classic_shell_dock.dart';
-import 'wenku/wenku_ui.dart';
 
-/// 主壳层底部导航：上游 Wenku8 `HomeShell` 的 `GlassDock` + `DockUnderlay`，
-/// 入口换成 fqapp 的首页 / 书架 / 我的。
+/// 主壳层底部导航：首页 / 书架 / 我的。
 ///
 /// 壳层下标：0 首页 / 1 书架 / 2 我的，与 dock 的下标一致。
 class ShellDock extends StatelessWidget {
@@ -20,31 +17,11 @@ class ShellDock extends StatelessWidget {
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
-
-  /// 使用上游轻量模式的静态底板。
   final bool staticMaterial;
-
   final bool animating;
-
-  static const _items = [
-    GlassDockItem(CupertinoIcons.house, '首页'),
-    GlassDockItem(CupertinoIcons.book, '书架', symbol: ArchiveSymbol.shelf),
-    GlassDockItem(CupertinoIcons.person_crop_circle, '我的'),
-  ];
-
-  static const _lightweight = PerformancePreferences(
-    enabled: true,
-    effects: {
-      PerformanceEffect.motion,
-      PerformanceEffect.animatedIcons,
-      PerformanceEffect.shelf3d,
-    },
-  );
 
   @override
   Widget build(BuildContext context) {
-    // Record the dock build time for debug frame diagnostics.
-    // release 下 enabled 恒假，连 Stopwatch 都不创建。
     if (!FrameStats.enabled) return _buildShell(context);
     final watch = Stopwatch()..start();
     final result = _buildShell(context);
@@ -56,45 +33,9 @@ class ShellDock extends StatelessWidget {
   }
 
   Widget _buildShell(BuildContext context) {
-    if (AppStyleTokens.of(context).isClassic) {
-      return ClassicShellDock(
-        selectedIndex: selectedIndex,
-        onSelected: onSelected,
-      );
-    }
-    return WenkuScope(
-      entrance: false,
-      performance: staticMaterial
-          ? _lightweight
-          : const PerformancePreferences(),
-      child: Builder(builder: _buildDock),
-    );
-  }
-
-  Widget _buildDock(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final eink = WenkuTheme.isEinkOf(context);
-    return SizedBox(
-      height: DockLayout.underlayExtentOf(context),
-      child: Align(
-        alignment: Alignment.bottomCenter,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            22 + media.padding.left,
-            0,
-            22 + media.padding.right,
-            DockLayout.bottomPaddingOf(context),
-          ),
-          child: GlassDock(
-            key: const ValueKey('liquid-dock'),
-            selectedIndex: selectedIndex,
-            reduceMotion: eink,
-            onSelected: onSelected,
-            onReselected: onSelected,
-            items: _items,
-          ),
-        ),
-      ),
+    return ClassicShellDock(
+      selectedIndex: selectedIndex,
+      onSelected: onSelected,
     );
   }
 }

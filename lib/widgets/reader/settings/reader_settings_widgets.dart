@@ -13,12 +13,10 @@
 //   34 px row height and one-line chord layout are preserved.
 // - The e-ink / high-contrast sheet disables the lens through PerformanceScope.
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../../services/reader_preferences.dart';
-import '../../app_ui/app_ui_scope.dart';
 import '../../wenku/wenku_ui.dart';
 import '../reader_theme.dart';
 
@@ -160,12 +158,7 @@ class ReaderSettingsSheetFrame extends StatelessWidget {
         )
       : child;
 
-  /// Classic keeps the pre-#291 Material header (19sp title, plain close
-  /// icon); archive keeps the Wenku8 title row with its glass close button.
-  /// The outer frame, scroll view and content State are identical in both, so
-  /// an open sheet keeps its input and offset across a style switch.
   Widget _header(BuildContext context, ReaderThemePreset preset) {
-    final classic = AppUiScope.isClassic(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -179,41 +172,28 @@ class ReaderSettingsSheetFrame extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: classic
-              ? const EdgeInsets.fromLTRB(20, 0, 8, 2)
-              : const EdgeInsets.fromLTRB(14, 0, 8, 4),
+          padding: const EdgeInsets.fromLTRB(20, 0, 8, 2),
           child: Row(
             children: [
-              if (!classic) const SizedBox(width: 2),
               Expanded(
                 child: Text(
                   title,
                   style: TextStyle(
                     color: preset.textColor,
-                    fontSize: classic ? 19 : 18,
+                    fontSize: 19,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               ...actions,
-              if (classic)
-                IconButton(
-                  tooltip: closeTooltip,
-                  onPressed: () {
-                    onClose?.call();
-                    Navigator.pop(context);
-                  },
-                  icon: Icon(LucideIcons.x, size: 20, color: preset.textColor),
-                )
-              else
-                GlassIconButton(
-                  icon: CupertinoIcons.xmark,
-                  label: closeTooltip,
-                  onPressed: () {
-                    onClose?.call();
-                    Navigator.pop(context);
-                  },
-                ),
+              IconButton(
+                tooltip: closeTooltip,
+                onPressed: () {
+                  onClose?.call();
+                  Navigator.pop(context);
+                },
+                icon: Icon(LucideIcons.x, size: 20, color: preset.textColor),
+              ),
             ],
           ),
         ),
@@ -362,22 +342,6 @@ class ReaderSettingsChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final preset = ReaderSettingsTheme.of(context);
     final compact = ReaderSettingsFormLayout.isCompact(context);
-    if (!AppUiScope.isClassic(context)) {
-      return GlassControls.chip(
-        context,
-        selected: selected,
-        onPressed: onTap,
-        tint: preset.panelColor,
-        child: Text(
-          this.label,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: compact ? 13 : 12,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-          ),
-        ),
-      );
-    }
     final label = Text(
       this.label,
       textAlign: TextAlign.center,
@@ -573,46 +537,33 @@ class ReaderSettingsSwitchRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 ExcludeFocus(
-                  child: AppUiScope.isClassic(context)
-                      ? Switch(
-                          value: value,
-                          onChanged: update,
-                          materialTapTargetSize: compact
-                              ? MaterialTapTargetSize.padded
-                              : null,
-                          thumbColor: WidgetStateProperty.resolveWith(
-                            (states) => states.contains(WidgetState.selected)
-                                ? (preset.isDark
-                                      ? preset.backgroundColor
-                                      : Colors.white)
-                                : preset.mutedTextColor,
-                          ),
-                          trackColor: WidgetStateProperty.resolveWith(
-                            (states) => states.contains(WidgetState.selected)
-                                ? preset.accentColor
-                                : preset.fieldColor,
-                          ),
-                          trackOutlineColor: WidgetStateProperty.resolveWith(
-                            (states) => states.contains(WidgetState.selected)
-                                ? Colors.transparent
-                                : preset.borderColor,
-                          ),
-                          overlayColor: WidgetStatePropertyAll(
-                            preset.accentColor.withValues(alpha: 0.12),
-                          ),
-                        )
-                      : GlassControls.toggle(
-                          context,
-                          value: value,
-                          onChanged: update,
-                          accentColor: preset.accentColor,
-                          trackColor: preset.borderColor,
-                          thumbColor: preset.isDark
-                              ? preset.textColor
-                              : Colors.white,
-                          tint: preset.panelColor,
-                          plainFallback: true,
-                        ),
+                  child: Switch(
+                    value: value,
+                    onChanged: update,
+                    materialTapTargetSize: compact
+                        ? MaterialTapTargetSize.padded
+                        : null,
+                    thumbColor: WidgetStateProperty.resolveWith(
+                      (states) => states.contains(WidgetState.selected)
+                          ? (preset.isDark
+                                ? preset.backgroundColor
+                                : Colors.white)
+                          : preset.mutedTextColor,
+                    ),
+                    trackColor: WidgetStateProperty.resolveWith(
+                      (states) => states.contains(WidgetState.selected)
+                          ? preset.accentColor
+                          : preset.fieldColor,
+                    ),
+                    trackOutlineColor: WidgetStateProperty.resolveWith(
+                      (states) => states.contains(WidgetState.selected)
+                          ? Colors.transparent
+                          : preset.borderColor,
+                    ),
+                    overlayColor: WidgetStatePropertyAll(
+                      preset.accentColor.withValues(alpha: 0.12),
+                    ),
+                  ),
                 ),
               ],
             ),

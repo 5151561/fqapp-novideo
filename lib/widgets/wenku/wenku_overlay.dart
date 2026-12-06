@@ -27,11 +27,8 @@
 //   title for assistive technology.
 // - `confirmArchiveAction` is the single seam for the history delete/clear
 //   confirmation; swapping to `showDialog` only touches this function.
-// - Both overlay routes re-read the live `AppUiScope`: the archive style keeps
-//   the glass/morph, the classic style renders a Material bottom panel, plain
-//   anchored menu and confirmation dialog in the same route, and the caller's
-//   content keeps one element (and State) across the switch. Captured reading
-//   paper is preserved; only `AppStyleTokens` is refreshed.
+// - Both overlay routes use the unified classic Material bottom panel, plain
+//   anchored menu and confirmation dialog.
 
 import 'dart:math' as math;
 
@@ -40,16 +37,12 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import '../../services/app_style_tokens.dart';
-import '../app_ui/app_ui_scope.dart';
-
 import 'src/app_text.dart';
 import 'src/glass_morph.dart';
 import 'src/glass_overlay_motion.dart';
 import 'src/performance_preferences.dart';
 import 'wenku_archive.dart';
 import 'wenku_glass.dart';
-import 'wenku_icons.dart';
 import 'wenku_theme.dart';
 
 Future<T?> showJellySheet<T>({
@@ -97,56 +90,10 @@ class _GlassMenuAnchorState extends State<GlassMenuAnchor> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    // The classic menu is an ordinary Material popup: nothing stretches out of
-    // the trigger, so the trigger must stay visible and operable. Reading the
-    // live scope (not the style the menu opened with) also restores a trigger
-    // that was hidden by an archive menu when the user switches style while it
-    // is still open.
-    final hidden = open && !AppUiScope.isClassic(context);
-    return IgnorePointer(
-      ignoring: hidden,
-      child: ExcludeSemantics(
-        excluding: hidden,
-        child: Opacity(opacity: hidden ? 0 : 1, child: widget.child),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => widget.child;
 }
 
 final _activeGlassOverlays = Expando<bool>('active-glass-overlay');
-
-GlassMenuSource? _captureGlassSource(
-  BuildContext context,
-  NavigatorState navigator,
-) {
-  GlassMenuSource? source;
-  void capture(Element element) {
-    if (source != null) return;
-    final widget = element.widget;
-    if (widget is LiquidGlass) {
-      final render = element.findRenderObject();
-      final foreground = Padding(padding: widget.padding, child: widget.child);
-      source = GlassMenuSource(
-        box: render is RenderBox && render.attached && render.hasSize
-            ? render
-            : null,
-        radius: widget.radius,
-        thickness: widget.thickness,
-        blur: widget.blur ?? 0,
-        foreground: InheritedTheme.capture(
-          from: element,
-          to: navigator.context,
-        ).wrap(wrapCompactGlassSource(element, foreground)),
-      );
-      return;
-    }
-    element.visitChildElements(capture);
-  }
-
-  capture(context as Element);
-  return source;
-}
 
 Future<T?> showGlassMenu<T>({
   required BuildContext context,
@@ -176,16 +123,6 @@ Future<T?> showGlassMenu<T>({
     return null;
   }
   final appearance = GlassAppearance.of(context);
-  // Classic menus keep the plain trigger and have no morph, so capturing the
-  // liquid-glass material/foreground would only clone a face nobody paints.
-  final classic = AppUiScope.isClassic(context);
-  final source = captureSource && !classic
-      ? _captureGlassSource(context, navigator)
-      : null;
-  final sourceBox = source?.box ?? box;
-  // The page's performance/e-ink/reduce-motion choice lives below the root
-  // Navigator (`WenkuScope` is inside the page), so the route must carry it
-  // for its contents to read the same choice.
   final reduce =
       reduceMotion ||
       PerformanceScope.reduceMotionOf(context) ||
@@ -193,20 +130,16 @@ Future<T?> showGlassMenu<T>({
   final route = _GlassOverlayRoute<T>(
     builder: builder,
     reduceMotion: reduce,
-    classicAtOpen: classic,
     performance: PerformanceScope.of(context),
     appearance: appearance,
     themes: InheritedTheme.capture(from: context, to: navigator.context),
     kind: GlassOverlayKind.menu,
     preferBelow: preferBelow,
     compactWidth: compactWidth,
-    // Layout, stretching and hit testing all use the owning Overlay's space.
-    // A global offset is wrong for an inset/scaled/nested Navigator.
     anchor: MatrixUtils.transformRect(
-      sourceBox.getTransformTo(overlay),
-      Offset.zero & sourceBox.size,
+      box.getTransformTo(overlay),
+      Offset.zero & box.size,
     ),
-    source: source,
   );
   owner?.setOpen(true);
   _activeGlassOverlays[context] = true;
@@ -239,11 +172,7 @@ Future<T?> _showGlassOverlay<T>({
   if (!context.mounted) return null;
   if (_activeGlassOverlays[context] == true) return null;
   final navigator = Navigator.of(context);
-  final classic = AppUiScope.isClassic(context);
   final sourceBox = sourceContext?.findRenderObject();
-  final source = sourceContext == null || classic
-      ? null
-      : _captureGlassSource(sourceContext, navigator);
   final owner = sourceContext?.findAncestorStateOfType<_GlassMenuAnchorState>();
   final reduce =
       reduceMotion ||
@@ -252,13 +181,11 @@ Future<T?> _showGlassOverlay<T>({
   final route = _GlassOverlayRoute<T>(
     builder: builder,
     kind: kind,
-    classicAtOpen: classic,
     classicDialog: classicDialog,
     anchor: anchor,
     anchorBox: sourceBox is RenderBox && sourceBox.attached && sourceBox.hasSize
         ? sourceBox
         : null,
-    source: source,
     reduceMotion: reduce,
     performance: PerformanceScope.of(context),
     appearance: GlassAppearance.of(context),
@@ -435,9 +362,7 @@ class _GlassMenuItemState extends State<GlassMenuItem> {
 
   @override
   Widget build(BuildContext context) {
-    final body = AppUiScope.isClassic(context)
-        ? _classicRow(context)
-        : _archiveRow(context);
+    final body = _classicRow(context);
     return FocusTraversalOrder(
       order: NumericFocusOrder(widget.order.toDouble()),
       child: FocusableActionDetector(
@@ -546,85 +471,6 @@ class _GlassMenuItemState extends State<GlassMenuItem> {
       ),
     );
   }
-
-  Widget _archiveRow(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final selected = widget.selected && widget.enabled;
-    return Semantics(
-      selected: selected,
-      enabled: widget.enabled,
-      child: JellyTapSurface(
-        onTap: widget.enabled ? _activate : null,
-        haptic: HapticCue.selection,
-        child: GlassForeground(
-          child: ArchivePart(
-            start: .06 + widget.order.clamp(0, 8) * .025,
-            end: .62 + widget.order.clamp(0, 8) * .025,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 52),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: selected
-                    ? scheme.onSurface.withValues(alpha: .9)
-                    : Colors.transparent,
-                // The selected row is a block *inside* the menu, so it takes
-                // the menu's own corner radius less the 8dp the menu pads its
-                // content by. It used to use `panelRadius` (4dp) against a
-                // 28dp frame, which put a small square block in a large round
-                // sheet - the one control that carried two shapes.
-                borderRadius: BorderRadius.circular(GlassOverlayRadii.menuItem),
-                border: _focused && widget.enabled
-                    // Invert against the fill so the ring stays visible on the
-                    // selected row, whose fill is `onSurface`.
-                    ? Border.all(
-                        color: selected ? scheme.surface : scheme.onSurface,
-                        width: 1.6,
-                      )
-                    : null,
-              ),
-              child: Row(
-                children: [
-                  if (widget.icon != null)
-                    ArchiveIcon(widget.icon, size: 20)
-                  else
-                    ExcludeSemantics(
-                      child: SizedBox(
-                        width: 3,
-                        height: 3,
-                        child: ColoredBox(
-                          color: selected
-                              ? scheme.surface
-                              : scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  SizedBox(width: widget.icon == null ? 10 : 14),
-                  Expanded(
-                    child: AppText(
-                      widget.label,
-                      style: TextStyle(
-                        color: selected ? scheme.surface : null,
-                        fontSize: 14,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                  if (selected)
-                    ArchiveIcon(
-                      CupertinoIcons.check_mark,
-                      size: 17,
-                      color: scheme.surface,
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _GlassOverlayRoute<T> extends PopupRoute<T>
@@ -636,11 +482,9 @@ class _GlassOverlayRoute<T> extends PopupRoute<T>
     required this.performance,
     required this.appearance,
     required this.themes,
-    this.classicAtOpen = false,
     this.classicDialog = false,
     this.anchor,
     this.anchorBox,
-    this.source,
     this.previewing,
     this.heightFactor,
     this.maxWidth = 440,
@@ -649,41 +493,17 @@ class _GlassOverlayRoute<T> extends PopupRoute<T>
     this.preferBelow = false,
     this.guardDragDismiss = false,
     this.compactWidth = false,
-  }) : _classicForBarrier = classicAtOpen;
+  });
   final WidgetBuilder builder;
   final GlassOverlayKind kind;
   final bool reduceMotion;
-
-  /// Style at push time. Entry/exit policy is fixed for one flight; the body
-  /// keeps reading the live scope so a switch while open only swaps chrome.
-  final bool classicAtOpen;
-
-  /// Last live style seen by the barrier/page build. The actual barrier is
-  /// built through [barrierColorOf] (which reads the scope directly); this
-  /// keeps the metadata getter (`ModalRoute.barrierColor`) in sync for callers
-  /// and tests that read it after a switch.
-  bool _classicForBarrier;
-
-  /// Renders the classic confirm as a centred dialog instead of a sheet. The
-  /// archive style keeps its bottom sheet for the same route.
   final bool classicDialog;
   final PerformancePreferences performance;
   final GlassAppearance appearance;
   final CapturedThemes themes;
 
-  /// Stable owner for the caller's content. Classic and archive use different
-  /// shell widget types, so this key is what carries an open editor, input or
-  /// scroll position across a style switch in either direction.
-  final GlobalKey _contentKey = GlobalKey(debugLabel: 'overlay-content');
-
-  /// Owns the menu scroll container above the shell branch. The scrollable
-  /// Element (and therefore its offset) moves between the archive and classic
-  /// surfaces instead of being recreated at offset 0.
-  final GlobalKey _menuScrollKey = GlobalKey(debugLabel: 'overlay-menu-scroll');
-
   final Rect? anchor;
   final RenderBox? anchorBox;
-  final GlassMenuSource? source;
   final ValueListenable<bool>? previewing;
   final double? heightFactor;
   final double maxWidth;
@@ -709,52 +529,26 @@ class _GlassOverlayRoute<T> extends PopupRoute<T>
   static const _classicExit = Duration(milliseconds: 200);
 
   @override
-  Duration get transitionDuration => reduceMotion
-      ? Duration.zero
-      : classicAtOpen
-      ? _classicEnter
-      : WenkuMotion.enter;
+  Duration get transitionDuration =>
+      reduceMotion ? Duration.zero : _classicEnter;
   @override
-  Duration get reverseTransitionDuration => reduceMotion
-      ? Duration.zero
-      : classicAtOpen
-      ? _classicExit
-      : WenkuMotion.exit;
+  Duration get reverseTransitionDuration =>
+      reduceMotion ? Duration.zero : _classicExit;
   @override
   bool get barrierDismissible => true;
 
-  /// The scrim is presentation, not entry/exit motion: it follows the live
-  /// style for the whole life of an open route. Only [classicAtOpen] stays
-  /// frozen (transition duration).
-  @override
-  Color? barrierColorOf(BuildContext context) {
-    final classic = AppUiScope.isClassic(context);
-    _classicForBarrier = classic;
-    return _barrierColor(
-      classic: classic,
-      menu: kind == GlassOverlayKind.menu,
-      previewing: previewing?.value ?? false,
-    );
-  }
-
   @override
   Color get barrierColor => _barrierColor(
-    classic: _classicForBarrier,
     menu: kind == GlassOverlayKind.menu,
     previewing: previewing?.value ?? false,
   );
 
   static Color _barrierColor({
-    required bool classic,
     required bool menu,
     required bool previewing,
   }) {
     if (menu || previewing) return Colors.transparent;
-    // A plain Material sheet/dialog dims the page; the archive plate keeps its
-    // light scrim so the milk paper stays visible behind it.
-    return classic
-        ? Colors.black.withValues(alpha: .5)
-        : Colors.black.withValues(alpha: .16);
+    return Colors.black.withValues(alpha: .5);
   }
 
   @override
@@ -766,11 +560,6 @@ class _GlassOverlayRoute<T> extends PopupRoute<T>
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    // The route outlives a style switch: read the live scope here (and again in
-    // the shell widgets) so an already-open sheet/menu swaps chrome instead of
-    // keeping the style captured with `themes`.
-    final classic = AppUiScope.isClassic(context);
-    _classicForBarrier = classic;
     final overlay =
         navigator!.overlay!.context.findRenderObject()! as RenderBox;
     final trigger = anchorBox;
@@ -780,100 +569,42 @@ class _GlassOverlayRoute<T> extends PopupRoute<T>
             Offset.zero & trigger.size,
           )
         : anchor;
-    final dockSheet =
-        kind == GlassOverlayKind.sheet && origin != null && source != null;
-    // One stable element for the caller's content: the classic and archive
-    // shells are different widget types, and only this key lets the content's
-    // State (query controller, draft, scroll offset, focus) move between them.
-    final content = KeyedSubtree(
-      key: _contentKey,
-      child: Builder(builder: builder),
-    );
+    final content = Builder(builder: builder);
     final Widget material;
     if (kind == GlassOverlayKind.menu) {
-      // The scroll container is route-owned (above the shell branch) so the
-      // Scrollable Element keeps its offset when the menu swaps surfaces.
-      final menuScroll = KeyedSubtree(
-        key: _menuScrollKey,
-        child: SingleChildScrollView(
-          primary: false,
-          padding: const EdgeInsets.all(8),
-          child: ArchiveMotionScope(
-            animation: animation,
-            enabled: !reduceMotion && !classic,
-            child: content,
-          ),
+      final menuScroll = SingleChildScrollView(
+        primary: false,
+        padding: const EdgeInsets.all(8),
+        child: ArchiveMotionScope(
+          animation: animation,
+          enabled: false,
+          child: content,
         ),
       );
-      material = classic
-          ? _ClassicMenuSurface(
-              animation: animation,
-              reduceMotion: reduceMotion,
-              child: menuScroll,
-            )
-          : GlassOverlayTransition(
-              animation: animation,
-              kind: GlassOverlayKind.menu,
-              reduceMotion: reduceMotion,
-              anchor: origin,
-              coordinateSpace: overlay,
-              child: GlassMenuSurface(
-                animation: animation,
-                anchor: origin!,
-                source: source,
-                reduceMotion: reduceMotion,
-                child: menuScroll,
-              ),
-            );
-    } else if (classic && classicDialog) {
+      material = _ClassicMenuSurface(
+        animation: animation,
+        reduceMotion: reduceMotion,
+        child: menuScroll,
+      );
+    } else if (classicDialog) {
       material = _ClassicDialogSurface(
         animation: animation,
         reduceMotion: reduceMotion,
         child: content,
       );
-    } else if (classic) {
+    } else {
       material = _ClassicSheetTransition(
         animation: animation,
         reduceMotion: reduceMotion,
         child: _GlassSheet(
-          classic: true,
           reduceMotion: reduceMotion,
           guardDragDismiss: guardDragDismiss,
           previewing: previewing,
           child: content,
         ),
       );
-    } else {
-      material = GlassOverlayTransition(
-        animation: animation,
-        kind: dockSheet ? GlassOverlayKind.menu : kind,
-        reduceMotion: reduceMotion,
-        anchor: origin,
-        coordinateSpace: overlay,
-        child: _GlassSheet(
-          reduceMotion: reduceMotion,
-          guardDragDismiss: guardDragDismiss,
-          previewing: previewing,
-          animation: animation,
-          anchor: dockSheet ? origin : null,
-          source: dockSheet ? source : null,
-          child: ArchiveMotionScope(
-            animation: animation,
-            enabled: !reduceMotion,
-            child: content,
-          ),
-        ),
-      );
     }
-    // A captured reader Theme, like surfaceWrapper's own paper Theme, still
-    // carries the style tokens it opened with. Apply the live discrete
-    // constants inside that Theme instead of freezing the old style.
-    final styled = _LiveAppStyleTokens(child: material);
-    final surface = surfaceWrapper?.call(styled) ?? styled;
-    // Scope the page's reduce-motion choice into the route subtree. The route
-    // is pushed on the root Navigator, so it does not inherit the page-level
-    // `WenkuScope` MediaQuery/PerformanceScope; without this, controls inside
-    // the sheet (jelly press, animated segments) keep animating.
+    final surface = surfaceWrapper?.call(material) ?? material;
     return themes.wrap(
       MediaQuery(
         data: MediaQuery.of(context).copyWith(
@@ -901,16 +632,12 @@ class _GlassOverlayRoute<T> extends PopupRoute<T>
                         origin!,
                         safe,
                         preferBelow,
-                        compactWidth && classic,
+                        compactWidth,
                       ),
                       child: surface,
                     );
                   }
-                  if (classic && classicDialog) {
-                    // Center inside the keyboard/safe rect, not the whole
-                    // overlay: `safe` is already in this Overlay's coordinate
-                    // space (nested Navigators included). Keep a scroll view
-                    // for landscape/split heights.
+                  if (classicDialog) {
                     if (safe.isEmpty) return const SizedBox.shrink();
                     final margin = math.min(
                       24.0,
@@ -939,9 +666,6 @@ class _GlassOverlayRoute<T> extends PopupRoute<T>
                           child: Padding(
                             padding: EdgeInsets.all(margin),
                             child: Center(
-                              // The height cap belongs outside the scroll
-                              // view: inside, it would bound the Column too
-                              // and leave nothing to scroll.
                               child: SizedBox(
                                 width: dialogWidth,
                                 child: ConstrainedBox(
@@ -965,7 +689,7 @@ class _GlassOverlayRoute<T> extends PopupRoute<T>
                     math.max(0.0, safe.width - 24),
                   );
                   final sheetBottom = math.min(
-                    dockSheet ? origin.bottom : origin?.top ?? safe.bottom,
+                    origin?.top ?? safe.bottom,
                     safe.bottom,
                   );
                   final height = math.min(
@@ -978,11 +702,7 @@ class _GlassOverlayRoute<T> extends PopupRoute<T>
                         left: safe.center.dx - width / 2,
                         bottom:
                             math.max(0, constraints.maxHeight - sheetBottom) +
-                            (dockSheet
-                                ? 0
-                                : origin == null
-                                ? 10
-                                : 8),
+                            (origin == null ? 10 : 8),
                         width: width,
                         child: ConstrainedBox(
                           constraints: BoxConstraints(maxHeight: height),
@@ -1094,24 +814,13 @@ class _GlassSheet extends StatefulWidget {
   const _GlassSheet({
     required this.child,
     required this.reduceMotion,
-    this.classic = false,
     this.guardDragDismiss = false,
     this.previewing,
-    this.animation,
-    this.anchor,
-    this.source,
   });
   final Widget child;
   final bool reduceMotion;
-
-  /// Plain Material panel instead of the archive glass plate. Drag-to-dismiss,
-  /// preview transparency and guardDragDismiss stay identical.
-  final bool classic;
   final bool guardDragDismiss;
   final ValueListenable<bool>? previewing;
-  final Animation<double>? animation;
-  final Rect? anchor;
-  final GlassMenuSource? source;
   @override
   State<_GlassSheet> createState() => _GlassSheetState();
 }
@@ -1173,52 +882,24 @@ class _GlassSheetState extends State<_GlassSheet>
       child: AnimatedBuilder(
         animation: _drag,
         child: RepaintBoundary(
-          child: widget.classic
-              ? ValueListenableBuilder<bool>(
-                  valueListenable:
-                      widget.previewing ?? const AlwaysStoppedAnimation(false),
-                  builder: (context, previewing, child) => Material(
-                    key: _surfaceKey,
-                    // Preview removes only the panel material, like the
-                    // archive plate; the foreground stays visible and keeps
-                    // owning its gestures.
-                    color: previewing
-                        ? Colors.transparent
-                        : Theme.of(context).colorScheme.surface,
-                    clipBehavior: Clip.antiAlias,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(16),
-                      ),
-                    ),
-                    child: child,
-                  ),
-                  child: _contents(context),
-                )
-              : ValueListenableBuilder<bool>(
-                  valueListenable:
-                      widget.previewing ?? const AlwaysStoppedAnimation(false),
-                  builder: (context, previewing, child) {
-                    return GlassOverlaySurface(
-                      key: _surfaceKey,
-                      transparent: previewing,
-                      preserveOptics: widget.source != null,
-                      morph:
-                          widget.source == null ||
-                              widget.reduceMotion ||
-                              MediaQuery.disableAnimationsOf(context)
-                          ? null
-                          : WenkuGlassMorph(
-                              animation: widget.animation!,
-                              radius: widget.source!.radius,
-                              thickness: widget.source!.thickness,
-                              blur: widget.source!.blur,
-                            ),
-                      child: child!,
-                    );
-                  },
-                  child: _contents(context),
+          child: ValueListenableBuilder<bool>(
+            valueListenable:
+                widget.previewing ?? const AlwaysStoppedAnimation(false),
+            builder: (context, previewing, child) => Material(
+              key: _surfaceKey,
+              color: previewing
+                  ? Colors.transparent
+                  : Theme.of(context).colorScheme.surface,
+              clipBehavior: Clip.antiAlias,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(16),
                 ),
+              ),
+              child: child,
+            ),
+            child: _contents(context),
+          ),
         ),
         builder: (context, child) => Transform.translate(
           key: const ValueKey('glass-sheet-drag'),
@@ -1230,45 +911,9 @@ class _GlassSheetState extends State<_GlassSheet>
   );
 
   Widget _contents(BuildContext context) {
-    final content = Column(
+    return Column(
       mainAxisSize: MainAxisSize.min,
-      children: [
-        // The grabber belongs to the glass plate; a classic Material sheet
-        // starts with the caller's content.
-        if (!widget.classic) ...[
-          const SizedBox(height: 12),
-          ValueListenableBuilder<bool>(
-            valueListenable:
-                widget.previewing ?? const AlwaysStoppedAnimation(false),
-            builder: (context, previewing, child) =>
-                Opacity(opacity: previewing ? 0 : 1, child: child),
-            child: Container(
-              width: 32,
-              height: 3,
-              decoration: BoxDecoration(
-                color: Theme.of(
-                  context,
-                ).colorScheme.onSurface.withValues(alpha: .18),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-        ],
-        Flexible(child: widget.child),
-      ],
-    );
-    if (widget.classic ||
-        widget.source == null ||
-        widget.reduceMotion ||
-        MediaQuery.disableAnimationsOf(context)) {
-      return content;
-    }
-    return GlassMenuContents(
-      animation: widget.animation!,
-      sourceSize: widget.anchor!.size,
-      sourceRadius: widget.source!.radius,
-      source: widget.source!.foreground,
-      child: content,
+      children: [Flexible(child: widget.child)],
     );
   }
 }
@@ -1304,48 +949,14 @@ Future<bool> confirmArchiveAction(
         key: const ValueKey('archive-confirm'),
         namesRoute: true,
         label: title,
-        child: AppUiScope.isClassic(sheet)
-            ? _ClassicConfirmBody(
-                title: title,
-                message: message,
-                confirmLabel: confirmLabel,
-                destructive: destructive,
-                confirmKey: confirmKey,
-                cancelKey: cancelKey,
-              )
-            : Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AppText(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    AppText(message),
-                    const SizedBox(height: 24),
-                    GlassTextButton(
-                      key: confirmKey,
-                      onPressed: () => Navigator.pop(sheet, true),
-                      haptic: destructive
-                          ? HapticCue.warning
-                          : HapticCue.action,
-                      child: AppText(confirmLabel),
-                    ),
-                    const SizedBox(height: 8),
-                    GlassTextButton(
-                      key: cancelKey,
-                      onPressed: () => Navigator.pop(sheet, false),
-                      child: const AppText('取消'),
-                    ),
-                  ],
-                ),
-              ),
+        child: _ClassicConfirmBody(
+          title: title,
+          message: message,
+          confirmLabel: confirmLabel,
+          destructive: destructive,
+          confirmKey: confirmKey,
+          cancelKey: cancelKey,
+        ),
       ),
     ) ==
     true;
@@ -1410,42 +1021,7 @@ class _ClassicConfirmBody extends StatelessWidget {
   }
 }
 
-/// Applies the live discrete [AppStyleTokens] on top of whatever Theme is
-/// already in scope.
-///
-/// The overlay route re-provides the page Theme captured at push time, and
-/// `surfaceWrapper` (reader paper) can add another one. Neither updates when the
-/// user switches classic/archive, so archive widgets below would keep the old
-/// tokens. This replaces only the style extension (paper, brightness and
-/// motion stay as captured) and re-reads the live scope on every change.
-class _LiveAppStyleTokens extends StatelessWidget {
-  const _LiveAppStyleTokens({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final base = Theme.of(context);
-    final tokens = AppUiScope.presentationOf(context).tokens;
-    return Theme(
-      data: base.copyWith(extensions: _withLiveTokens(base, tokens)),
-      child: child,
-    );
-  }
-
-  static Iterable<ThemeExtension<dynamic>> _withLiveTokens(
-    ThemeData base,
-    AppStyleTokens tokens,
-  ) sync* {
-    for (final extension in base.extensions.values) {
-      if (extension is! AppStyleTokens) yield extension;
-    }
-    yield tokens;
-  }
-}
-
-/// Classic bottom-sheet entry: the old Material panel slides in from the bottom
-/// instead of the archive plane/liquid-glass morph.
+/// Classic bottom-sheet entry: Material panel slides in from the bottom.
 class _ClassicSheetTransition extends StatelessWidget {
   const _ClassicSheetTransition({
     required this.animation,

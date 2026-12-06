@@ -223,69 +223,27 @@ extension _ReaderPagePreferences on _ReaderPageState {
   }
 
   void _showMessage(String message) {
-    // Only the solid panel spans the viewport. The enclosing controls Column
-    // also contains the right-hand listen/video buttons and their empty space.
-    final classic = AppUiScope.isClassic(context);
-    if (classic) {
-      _readerNotice?.close();
-      _readerNotice = null;
-      _readerToastTimer?.cancel();
-      _readerNoticeClassic = true;
+    _readerToastTimer?.cancel();
+    _setState(() {
+      _readerToastImmediateDismiss = false;
+      _readerToastMessage = message;
+    });
+    _readerToastTimer = Timer(const Duration(seconds: 2), () {
+      if (!mounted) return;
       _setState(() {
-        _readerToastImmediateDismiss = false;
-        _readerToastMessage = message;
+        _readerToastMessage = null;
       });
-      _readerToastTimer = Timer(const Duration(seconds: 2), () {
-        if (!mounted) return;
-        _setState(() {
-          _readerToastMessage = null;
-          _readerNoticeClassic = null;
-        });
-      });
-      return;
-    }
-    final controls = _classicControlsKey.currentContext?.findRenderObject();
-    final clearance =
-        classic && _controlsVisible && controls is RenderBox && controls.hasSize
-        ? math
-              .min(
-                controls.size.height + 12,
-                math.max(12, MediaQuery.sizeOf(context).height - 160),
-              )
-              .toDouble()
-        : 12.0;
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.clearSnackBars();
-    final notice = messenger.showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-        margin: EdgeInsets.fromLTRB(16, 0, 16, clearance),
-      ),
-    );
-    _readerNotice = notice;
-    _readerNoticeClassic = AppUiScope.isClassic(context);
-    unawaited(
-      notice.closed.then((_) {
-        if (identical(_readerNotice, notice)) {
-          _readerNotice = null;
-          _readerNoticeClassic = null;
-        }
-      }),
-    );
+    });
   }
 
   // Clear only this reader's short notice; actionable AI snackbars are owned
   // by their original flow and remain available.
   void _dismissReaderNotice() {
-    _readerNotice?.close();
-    _readerNotice = null;
     _readerToastTimer?.cancel();
     _readerToastTimer = null;
     final hadToast = !_readerToastImmediateDismiss;
     _readerToastImmediateDismiss = true;
     _readerToastMessage = null;
-    _readerNoticeClassic = null;
     if (hadToast && mounted) {
       // didChangeDependencies is also a caller. Its own rebuild already
       // schedules this element; setState here only marks the changed overlay.
@@ -429,9 +387,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
         onTextReplacement: _showTextReplacement,
         initialSection: section,
         onPreviewChanged: _setSettingsPreview,
-        onMarks: AppUiScope.isClassic(context)
-            ? null
-            : () => unawaited(_showBookmarks()),
       );
     } finally {
       if (mounted) {
@@ -501,50 +456,7 @@ extension _ReaderPagePreferences on _ReaderPageState {
     unawaited(_savePreferences());
   }
 
-  Future<void> _showDirectory() async {
-    if (AppUiScope.isClassic(context)) return _showClassicBookPanel();
-    _readerPanelOpen = true;
-    _setControlsVisible(false);
-    Set<String> cachedIds = {};
-    try {
-      cachedIds = await _diskCache.cachedChapterIds(widget.bookId);
-    } catch (_) {}
-    var aiStatuses = const <AiChapterCheckStatus>[];
-    try {
-      final controller = AiReadingController.instance;
-      if (controller.isReady) {
-        aiStatuses = await controller.chapterStatuses(widget.bookId);
-      }
-    } catch (_) {
-      // AI storage may still be opening (or unavailable in a test); the
-      // directory is still usable and live statuses keep updating.
-    }
-    if (!mounted) return;
-    final preset = _effectivePreset;
-    final selected = await showModalBottomSheet<int>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      clipBehavior: Clip.antiAlias,
-      // 与 ReaderSettingsSheetFrame 的顶部圆角一致，只用于裁掉越界内容。
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (context) => ReaderDirectorySheet(
-        chapters: widget.chapters,
-        currentIndex: _index,
-        cachedIds: cachedIds,
-        bookId: widget.bookId,
-        aiStatuses: aiStatuses,
-        aiController: AiReadingController.instance,
-        preset: preset,
-      ),
-    );
-    // 墨水屏：目录关闭后刷一次（选了章节时切章本身也会刷一次，不叠加也无妨）。
-    _maybeEinkRefresh();
-    if (selected != null && mounted) await _jumpToChapter(selected);
-  }
+  Future<void> _showDirectory() => _showClassicBookPanel();
 
   Future<void> _showCache() {
     _readerPanelOpen = true;

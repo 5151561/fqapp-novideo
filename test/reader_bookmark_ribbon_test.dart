@@ -8,7 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
-import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_bookmark_store.dart';
 import 'package:fqapp/services/reader_device.dart';
@@ -46,7 +45,6 @@ void main() {
   late Directory directory;
   late _Bookmarks bookmarks;
   late ReaderBookmarkStore persisted;
-  late AppThemeStyleStore style;
   late bool previousHiveReady;
 
   setUp(() async {
@@ -61,14 +59,11 @@ void main() {
     ReaderBookmarkStore.hiveReady = true;
     persisted = ReaderBookmarkStore(hive: Hive);
     bookmarks = _Bookmarks();
-    style = AppThemeStyleStore();
-    await style.select(AppThemeStyle.classic);
   });
 
   tearDown(() async {
     bookmarks.changes.dispose();
     persisted.changes.dispose();
-    style.dispose();
     ReaderBookmarkStore.hiveReady = previousHiveReady;
     await Hive.close();
     await directory.delete(recursive: true);
@@ -95,7 +90,7 @@ void main() {
   testWidgets(
     'saved ribbon enters and leaves scrolling viewport and tracks deletion',
     (tester) async {
-      await _mount(tester, style, bookmarks, mode: 'scroll');
+      await _mount(tester, bookmarks, mode: 'scroll');
       final list = tester.widget<ListView>(
         find.byKey(const ValueKey('reader-paragraph-list')),
       );
@@ -154,7 +149,7 @@ void main() {
     (tester) async {
       final mark = _mark(0);
       await bookmarks.add(mark);
-      await _mount(tester, style, bookmarks, mode: 'paged');
+      await _mount(tester, bookmarks, mode: 'paged');
       final pager = tester.widget<ReaderPagedView>(
         find.byType(ReaderPagedView),
       );
@@ -190,7 +185,7 @@ void main() {
   testWidgets(
     'pull toggles the visible saved page and retains other pages and chapters',
     (tester) async {
-      await _mount(tester, style, bookmarks, mode: 'paged');
+      await _mount(tester, bookmarks, mode: 'paged');
       final pager = tester.widget<ReaderPagedView>(
         find.byType(ReaderPagedView),
       );
@@ -261,7 +256,7 @@ void main() {
   testWidgets(
     'a page turn during deletion cannot redirect the captured bookmark batch',
     (tester) async {
-      await _mount(tester, style, bookmarks, mode: 'paged');
+      await _mount(tester, bookmarks, mode: 'paged');
       final layout = tester
           .widget<ReaderPagedView>(find.byType(ReaderPagedView))
           .layout;
@@ -311,7 +306,7 @@ void main() {
       (tester) async {
         final mark = _mark(0);
         if (operation == '删除') await bookmarks.add(mark);
-        await _mount(tester, style, bookmarks, mode: 'paged');
+        await _mount(tester, bookmarks, mode: 'paged');
         bookmarks.failAdd = operation == '添加';
         bookmarks.failRemove = operation == '删除';
         await _pull(tester, operation);
@@ -351,7 +346,6 @@ void main() {
     (tester) async {
       await _mount(
         tester,
-        style,
         bookmarks,
         mode: 'scroll',
         joined: true,
@@ -432,7 +426,6 @@ List<Rect> _visibleRibbons(WidgetTester tester) {
 
 Future<void> _mount(
   WidgetTester tester,
-  AppThemeStyleStore style,
   ReaderBookmarkStore bookmarks, {
   required String mode,
   bool joined = false,
@@ -452,7 +445,6 @@ Future<void> _mount(
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     AppUiHost(
-      store: style,
       home: ReaderPage(
         bookId: _bookId,
         title: '书签丝带验收',

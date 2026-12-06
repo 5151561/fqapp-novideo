@@ -102,12 +102,7 @@ extension _AuthorPageClassic on _AuthorPageState {
           controller: _scroll,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            SliverToBoxAdapter(
-              child: KeyedSubtree(
-                key: contentAnchorKey('header'),
-                child: _classicHeader(palette),
-              ),
-            ),
+            SliverToBoxAdapter(child: _classicHeader(palette)),
             if (works.isEmpty)
               SliverToBoxAdapter(
                 child: HomeStateView(
@@ -118,14 +113,11 @@ extension _AuthorPageClassic on _AuthorPageState {
               )
             else ...[
               SliverToBoxAdapter(
-                child: KeyedSubtree(
-                  key: contentAnchorKey('works'),
-                  child: HomeSectionHeader(
-                    title: '全部作品',
-                    action: Text(
-                      '${works.length}',
-                      style: TextStyle(color: palette.muted, fontSize: 12),
-                    ),
+                child: HomeSectionHeader(
+                  title: '全部作品',
+                  action: Text(
+                    '${works.length}',
+                    style: TextStyle(color: palette.muted, fontSize: 12),
                   ),
                 ),
               ),
@@ -140,15 +132,12 @@ extension _AuthorPageClassic on _AuthorPageState {
                   gridDelegate: homeShelfDelegate(context, width),
                   delegate: SliverChildBuilderDelegate((context, index) {
                     final work = works[index];
-                    return KeyedSubtree(
-                      key: contentAnchorKey('works/work:${work.id}'),
-                      child: HomeMediaCard(
-                        key: ValueKey('author_work_${work.id}'),
-                        item: _asItem(work),
-                        coverWidth: cardWidth,
-                        showLength: true,
-                        onTap: () => _openWork(work),
-                      ),
+                    return HomeMediaCard(
+                      key: ValueKey('author_work_${work.id}'),
+                      item: _asItem(work),
+                      coverWidth: cardWidth,
+                      showLength: true,
+                      onTap: () => _openWork(work),
                     );
                   }, childCount: works.length),
                 ),

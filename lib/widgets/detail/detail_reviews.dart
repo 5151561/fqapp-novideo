@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/book_comment.dart';
 import '../../models/book_detail.dart';
 import '../../services/poster_cache.dart';
-import '../app_ui/app_ui_scope.dart';
 import '../comment_emoji.dart';
 import '../copyable_text.dart';
 import '../home/home_design.dart';
@@ -62,57 +61,15 @@ class DetailReviews extends StatelessWidget {
     final action = onOpenAll ?? (loadingMore ? null : onLoadMore);
     final countLabel = '${formatCount(totalCount)} 条';
     final horizontal = flush ? 0.0 : homeGutter;
-    final scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (AppUiScope.isClassic(context))
-          // The classic header owns the section gutter (15sp title, plain
-          // `条数 · 全部 ›`), so it is not wrapped in the block's own padding.
-          _ClassicReviewsHeader(
-            countLabel: countLabel,
-            action: action,
-            loadingMore: loadingMore,
-            horizontal: horizontal,
-          )
-        else
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: horizontal),
-            child: Row(
-              key: const Key('detail_reviews_header'),
-              children: [
-                Expanded(
-                  child: ArchiveSection(
-                    title: '书评',
-                    code: '03 / REVIEWS',
-                    subtitle: countLabel,
-                  ),
-                ),
-                if (action == null)
-                  Text(
-                    countLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: scheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  )
-                else
-                  GlassTextButton(
-                    key: const Key('detail_reviews_more'),
-                    compact: true,
-                    onPressed: action,
-                    child: loadingMore
-                        ? const SizedBox.square(
-                            dimension: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const AppText('全部'),
-                  ),
-              ],
-            ),
-          ),
+        _ClassicReviewsHeader(
+          countLabel: countLabel,
+          action: action,
+          loadingMore: loadingMore,
+          horizontal: horizontal,
+        ),
         if (page.comments.isNotEmpty)
           Padding(
             padding: EdgeInsets.symmetric(horizontal: horizontal),
@@ -122,9 +79,7 @@ class DetailReviews extends StatelessWidget {
                   if (i > 0)
                     Divider(
                       height: 1,
-                      color: AppUiScope.isClassic(context)
-                          ? HomePalette.of(context).line
-                          : Theme.of(context).dividerColor,
+                      color: HomePalette.of(context).line,
                     ),
                   _PreviewReview(
                     key: ValueKey('detail_review_${displayed[i].id}'),

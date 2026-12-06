@@ -2,9 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/reader_preferences.dart';
-import 'package:fqapp/widgets/app_ui/app_ui_scope.dart';
 import 'package:fqapp/widgets/reader/reader_theme.dart';
 import 'package:fqapp/widgets/reader/reader_value_slider.dart';
 import 'package:fqapp/widgets/reader/settings/reader_more_settings_sheet.dart';
@@ -203,15 +201,12 @@ Future<void> _pumpForm(
   Size size = const Size(375, 700),
   double scale = 1,
   ReaderPreferences initial = const ReaderPreferences(),
-  AppThemeStyle style = AppThemeStyle.classic,
   ValueChanged<ReaderPreferences>? onChanged,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPhysicalSize);
-  final store = AppThemeStyleStore()..value = style;
-  addTearDown(store.dispose);
   final sheet = ReaderMoreSettingsSheet(
     initialValue: initial,
     onChanged: onChanged ?? (_) {},
@@ -224,15 +219,12 @@ Future<void> _pumpForm(
             ? Brightness.dark
             : Brightness.light,
       ),
-      builder: (context, child) => AppUiScope(
-        store: store,
-        child: MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(scale),
-            disableAnimations: true,
-          ),
-          child: child!,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(scale),
+          disableAnimations: true,
         ),
+        child: child!,
       ),
       home: Scaffold(
         body: Align(alignment: Alignment.bottomCenter, child: sheet),

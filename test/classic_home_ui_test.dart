@@ -12,7 +12,6 @@ import 'package:fqapp/pages/home_page.dart';
 import 'package:fqapp/pages/home_provider.dart';
 import 'package:fqapp/services/api_client.dart';
 import 'package:fqapp/services/app_style_tokens.dart';
-import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/home_feed_cache.dart';
 import 'package:fqapp/widgets/home/classic_home_continue_row.dart';
 import 'package:fqapp/widgets/home/classic_home_feed_states.dart';
@@ -61,24 +60,10 @@ HomeCell _rankCell() => HomeCell(
   },
 );
 
-ThemeData _theme(AppThemeStyle style) =>
-    ThemeData(extensions: [AppStyleTokens.forStyle(style)]);
+ThemeData _theme() => ThemeData(extensions: const [AppStyleTokens()]);
 
-Widget _classic(Widget child) => MaterialApp(
-  theme: _theme(AppThemeStyle.classic),
-  home: Scaffold(body: child),
-);
-
-Widget _switchable(ValueNotifier<AppThemeStyle> style, Widget child) =>
-    ValueListenableBuilder<AppThemeStyle>(
-      valueListenable: style,
-      child: child,
-      builder: (context, value, child) => MaterialApp(
-        theme: _theme(value),
-        themeAnimationDuration: const Duration(milliseconds: 300),
-        home: child,
-      ),
-    );
+Widget _classic(Widget child) =>
+    MaterialApp(theme: _theme(), home: Scaffold(body: child));
 
 /// 选中态下划线的 Key（每个标签各一份，用祖先 InkWell 区分）。
 const Key _indicatorKey = Key('rank_board_indicator');
@@ -256,37 +241,22 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       var opened = 0;
       var dismissed = 0;
-      final style = ValueNotifier(AppThemeStyle.archive);
-      addTearDown(style.dispose);
       final semantics = tester.ensureSemantics();
       try {
         await tester.pumpWidget(
-          _switchable(
-            style,
-            Scaffold(
-              body: HomeContinueRow(
-                now: ReadingNow(
-                  item: _book(1),
-                  verb: '继续阅读',
-                  detail: '读到 第3章',
-                  progress: .4,
-                ),
-                onOpen: () => opened++,
-                onDismiss: () => dismissed++,
+          _classic(
+            HomeContinueRow(
+              now: ReadingNow(
+                item: _book(1),
+                verb: '继续阅读',
+                detail: '读到 第3章',
+                progress: .4,
               ),
+              onOpen: () => opened++,
+              onDismiss: () => dismissed++,
             ),
           ),
         );
-        expect(find.text('CONTINUE / 读到 第3章'), findsOneWidget);
-        expect(
-          tester
-              .widget<LinearProgressIndicator>(
-                find.byType(LinearProgressIndicator),
-              )
-              .value,
-          .4,
-        );
-        style.value = AppThemeStyle.classic;
         await tester.pumpAndSettle();
         expect(find.byType(ClassicHomeContinueRow), findsOneWidget);
         expect(find.byType(StoryCover), findsNothing);
@@ -308,30 +278,22 @@ void main() {
         await tester.tap(find.bySemanticsLabel('隐藏继续阅读'));
         expect(opened, 1);
         expect(dismissed, 1);
-        style.value = AppThemeStyle.archive;
-        await tester.pumpAndSettle();
-        expect(find.byType(LinearProgressIndicator), findsOneWidget);
-        expect(find.text('CONTINUE / 读到 第3章'), findsOneWidget);
-        style.value = AppThemeStyle.classic;
         await tester.pumpWidget(
-          _switchable(
-            style,
-            Scaffold(
-              body: MediaQuery(
-                data: const MediaQueryData(
-                  size: Size(400, 900),
-                  textScaler: TextScaler.linear(1.5),
-                ),
-                child: HomeContinueRow(
-                  now: ReadingNow.fromHistory({
-                    'id': 'continue-book',
-                    'title': '用于检查长书名与大字体的继续阅读作品',
-                    'kind': 'book',
-                    'progress': .2,
-                  }),
-                  onOpen: () => opened++,
-                  onDismiss: () => dismissed++,
-                ),
+          _classic(
+            MediaQuery(
+              data: const MediaQueryData(
+                size: Size(400, 900),
+                textScaler: TextScaler.linear(1.5),
+              ),
+              child: HomeContinueRow(
+                now: ReadingNow.fromHistory({
+                  'id': 'continue-book',
+                  'title': '用于检查长书名与大字体的继续阅读作品',
+                  'kind': 'book',
+                  'progress': .2,
+                }),
+                onOpen: () => opened++,
+                onDismiss: () => dismissed++,
               ),
             ),
           ),
@@ -414,81 +376,51 @@ void main() {
     },
   );
 
-  testWidgets(
-    'in-flight rank selection survives classic/archive switch without duplicate requests',
-    (tester) async {
-      await tester.binding.setSurfaceSize(const Size(400, 900));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      final style = ValueNotifier(AppThemeStyle.archive);
-      addTearDown(style.dispose);
-      final wasDegraded = HomeRankShelf.degraded;
-      HomeRankShelf.degraded = false;
-      addTearDown(() => HomeRankShelf.degraded = wasDegraded);
-      final pending = Completer<List<MediaItem>>();
-      final calls = <String>[];
-      final cell = _rankCell();
-      await tester.pumpWidget(
-        _switchable(
-          style,
-          Scaffold(
-            body: HomeRankCell(
-              cell: cell,
-              onOpen: (_) {},
-              onMore: () {},
-              loadBoard: (id, algo) {
-                calls.add('$id/$algo');
-                return pending.future;
-              },
-            ),
-          ),
+  testWidgets('in-flight rank selection loads without duplicate requests', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final pending = Completer<List<MediaItem>>();
+    final calls = <String>[];
+    final cell = _rankCell();
+    await tester.pumpWidget(
+      _classic(
+        HomeRankCell(
+          cell: cell,
+          onOpen: (_) {},
+          onMore: () {},
+          loadBoard: (id, algo) {
+            calls.add('$id/$algo');
+            return pending.future;
+          },
         ),
-      );
-      expect(find.byType(HomeRankShelf), findsOneWidget);
-      expect(find.byKey(const Key('home_rank_flat_rail')), findsNothing);
-      expect(find.text('01 / RANKING'), findsOneWidget);
-      final cellState = tester.state(find.byType(HomeRankCell));
-      await tester.tap(find.text('完本榜'));
-      await tester.pump();
-      expect(calls, ['rank-1/100']);
-      style.value = AppThemeStyle.classic;
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
-      expect(tester.state(find.byType(HomeRankCell)), same(cellState));
-      expect(find.byType(HomeRankShelf), findsNothing);
-      expect(
-        tester
-            .widget<ClassicHomeRankRail>(find.byType(ClassicHomeRankRail))
-            .loading,
-        isTrue,
-      );
-      pending.complete([_book(1, prefix: '完本'), _book(2, prefix: '完本')]);
-      await tester.pumpAndSettle();
-      expect(find.text('完本1'), findsOneWidget);
-      expect(
-        tester
-            .widget<ClassicHomeRankRail>(find.byType(ClassicHomeRankRail))
-            .selectedIndex,
-        1,
-      );
-      style.value = AppThemeStyle.archive;
-      await tester.pumpAndSettle();
-      expect(tester.state(find.byType(HomeRankCell)), same(cellState));
-      expect(find.byType(HomeRankShelf), findsOneWidget);
-      expect(find.byKey(const Key('home_rank_flat_rail')), findsNothing);
-      expect(find.text('完本1'), findsOneWidget);
-      style.value = AppThemeStyle.classic;
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<ClassicHomeRankRail>(find.byType(ClassicHomeRankRail))
-            .selectedIndex,
-        1,
-      );
-      expect(find.text('完本1'), findsOneWidget);
-      expect(calls, ['rank-1/100']);
-      expect(tester.takeException(), isNull);
-    },
-  );
+      ),
+    );
+    expect(find.byType(HomeRankShelf), findsNothing);
+    final cellState = tester.state(find.byType(HomeRankCell));
+    await tester.tap(find.text('完本榜'));
+    await tester.pump();
+    expect(calls, ['rank-1/100']);
+    expect(tester.state(find.byType(HomeRankCell)), same(cellState));
+    expect(
+      tester
+          .widget<ClassicHomeRankRail>(find.byType(ClassicHomeRankRail))
+          .loading,
+      isTrue,
+    );
+    pending.complete([_book(1, prefix: '完本'), _book(2, prefix: '完本')]);
+    await tester.pumpAndSettle();
+    expect(find.text('完本1'), findsOneWidget);
+    expect(
+      tester
+          .widget<ClassicHomeRankRail>(find.byType(ClassicHomeRankRail))
+          .selectedIndex,
+      1,
+    );
+    expect(calls, ['rank-1/100']);
+    expect(tester.takeException(), isNull);
+  });
 
   for (final initial in [0, 2]) {
     for (final swipe in [false, true]) {
@@ -564,95 +496,88 @@ void main() {
     }
   }
 
-  testWidgets(
-    'cached neighbouring tabs cannot bring archive slivers into classic home',
-    (tester) async {
-      await tester.binding.setSurfaceSize(const Size(400, 900));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      final style = ValueNotifier(AppThemeStyle.archive);
-      addTearDown(style.dispose);
-      addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-      var loads = 0;
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            homeProvider.overrideWith(
-              () => HomeNotifier(
-                usesLocalTabs: true,
-                indexedHomepageLoader:
-                    ({
-                      int tabType = 2,
-                      int offset = 0,
-                      String? sessionId,
-                      int? tabIndex,
-                      int? lastTabIndex,
-                    }) async {
-                      loads++;
-                      final items = [
-                        for (var i = 1; i <= 20; i++)
-                          _book(i, prefix: '分类$tabIndex-'),
-                      ];
-                      return HomepagePage(
-                        items: items,
-                        cells: [
-                          HomeCell(
-                            showType: 385,
-                            name: '',
-                            id: '$tabType',
-                            style: const {},
-                            items: items,
-                            children: const [],
-                          ),
-                        ],
-                        nextOffset: null,
-                        sessionId: null,
-                        answeredTabType: tabType,
-                        tabScoped: true,
-                      );
-                    },
-                searchLoader: (query, {int page = 1}) async => const [],
-              ),
+  testWidgets('cached neighbouring tabs keep classic home without reloading', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
+    var loads = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          homeProvider.overrideWith(
+            () => HomeNotifier(
+              usesLocalTabs: true,
+              indexedHomepageLoader:
+                  ({
+                    int tabType = 2,
+                    int offset = 0,
+                    String? sessionId,
+                    int? tabIndex,
+                    int? lastTabIndex,
+                  }) async {
+                    loads++;
+                    final items = [
+                      for (var i = 1; i <= 20; i++)
+                        _book(i, prefix: '分类$tabIndex-'),
+                    ];
+                    return HomepagePage(
+                      items: items,
+                      cells: [
+                        HomeCell(
+                          showType: 385,
+                          name: '',
+                          id: '$tabType',
+                          style: const {},
+                          items: items,
+                          children: const [],
+                        ),
+                      ],
+                      nextOffset: null,
+                      sessionId: null,
+                      answeredTabType: tabType,
+                      tabScoped: true,
+                    );
+                  },
+              searchLoader: (query, {int page = 1}) async => const [],
             ),
-          ],
-          child: _switchable(style, const HomePage()),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('home_category_1')));
-      await tester.pumpAndSettle();
-      final pageState = tester.state(find.byType(HomePage));
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(HomePage)),
-      );
-      final feed = container.read(homeProvider);
-      final before = loads;
-      expect(find.byType(HomeSectionLabel, skipOffstage: false), findsWidgets);
-      style.value = AppThemeStyle.classic;
-      await tester.pumpAndSettle();
-      expect(tester.state(find.byType(HomePage)), same(pageState));
-      expect(container.read(homeProvider), same(feed));
-      expect(container.read(homeProvider).tabIndex, 1);
-      expect(loads, before);
-      // 回到已经挂载过的分类：页面子树保活，但按新皮肤重建，不能留下
-      // 档案主题的区块组件，也不能重新发请求。
-      await tester.tap(find.byKey(const ValueKey('home_category_0')));
-      await tester.pumpAndSettle();
-      expect(tester.state(find.byType(HomePage)), same(pageState));
-      expect(loads, before);
-      expect(find.byType(HomeMasthead), findsNothing);
-      expect(find.byType(HomeHero), findsOneWidget);
-      expect(find.byType(HomeSectionLabel), findsNothing);
-      expect(find.byType(ClassicHomeSkeleton), findsNothing);
-      final cards = tester.widgetList<HomeMediaCard>(
-        find.byType(HomeMediaCard),
-      );
-      expect(cards, isNotEmpty);
-      expect(
-        cards.every(
-          (card) =>
-              card.item.title.startsWith('分类0-') &&
-              card.radius == 12 &&
-              card.titleSize == 15,
+          ),
+        ],
+        child: MaterialApp(theme: _theme(), home: const HomePage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home_category_1')));
+    await tester.pumpAndSettle();
+    final pageState = tester.state(find.byType(HomePage));
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(HomePage)),
+    );
+    final feed = container.read(homeProvider);
+    final before = loads;
+    expect(tester.state(find.byType(HomePage)), same(pageState));
+    expect(container.read(homeProvider), same(feed));
+    expect(container.read(homeProvider).tabIndex, 1);
+    expect(loads, before);
+    await tester.tap(find.byKey(const ValueKey('home_category_0')));
+    await tester.pumpAndSettle();
+    expect(tester.state(find.byType(HomePage)), same(pageState));
+    expect(loads, before);
+    expect(find.byType(HomeMasthead), findsNothing);
+    expect(find.byType(HomeHero), findsOneWidget);
+    expect(find.byType(HomeSectionLabel), findsNothing);
+    expect(find.byType(ClassicHomeSkeleton), findsNothing);
+    final cards = tester.widgetList<HomeMediaCard>(
+      find.byType(HomeMediaCard),
+    );
+    expect(cards, isNotEmpty);
+    expect(
+      cards.every(
+        (card) =>
+            card.item.title.startsWith('分类0-') &&
+            card.radius == 12 &&
+            card.titleSize == 15,
         ),
         isTrue,
       );

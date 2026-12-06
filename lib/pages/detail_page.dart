@@ -2,7 +2,6 @@ import '../widgets/tablet_layout.dart';
 import '../services/fanqie_sync_service.dart';
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
@@ -13,7 +12,6 @@ import '../models/media_item.dart';
 import '../models/media_description.dart';
 import '../models/shuqi_book.dart';
 import '../services/api_client.dart';
-import '../services/app_theme_style.dart';
 import '../services/book_open_preferences.dart';
 import '../services/catalogue_order_preferences.dart';
 import '../services/chapter_cache_store.dart';
@@ -25,8 +23,6 @@ import '../services/reading_resume.dart';
 import '../services/reader_history.dart';
 import '../services/shelf_store.dart';
 import '../services/user_facing_error.dart';
-import '../widgets/app_ui/app_ui_scope.dart';
-import '../widgets/app_ui/content_anchor.dart';
 import '../widgets/detail/classic_detail_directory_section.dart';
 import '../widgets/detail/classic_detail_read_bar.dart';
 import '../widgets/detail/detail_archive.dart';
@@ -168,47 +164,10 @@ class _DetailPageState extends State<DetailPage> {
   final Set<String> _expandedVolumes = {};
   bool _catalogueReversed = false;
   bool _catalogueOrderSaving = false;
-  Set<String> _cachedChapterIds = const {};
 
-  /// 简介 expand/collapse, owned here so the classic `DetailDescription` and the
-  /// archive `DetailArchiveSynopsis` share one value across a layout swap.
-  /// Reset only when a different synopsis actually arrives.
+  /// 简介 expand/collapse.
   bool _synopsisExpanded = false;
   String _synopsisOwner = '';
-
-  /// Keeps the visible content across 经典 ⇄ 档案: the two layouts are different
-  /// widget trees, so the ScrollPosition is recreated and would otherwise
-  /// restart at the top. The index resolver lets a row that the incoming
-  /// layout has not built yet be located instead of collapsed to its section.
-  late final _anchors = ContentAnchorKeeper(
-    _scroll,
-    indexOf: _anchorIndexOf,
-    visibleTopInset: _anchorTopInset,
-  );
-
-  /// The archive phone shell scrolls under the floating glass header, so its
-  /// content starts below [archiveChromeInset]; the classic shell has a real
-  /// AppBar above the body. Desktop shares one widget tree for both styles and
-  /// has no anchor keys.
-  double _anchorTopInset(BuildContext context, AppThemeStyle style) =>
-      style == AppThemeStyle.classic ? 0 : archiveChromeInset(context);
-
-  /// Data index of an anchored catalogue row, or null for section anchors.
-  int? _anchorIndexOf(String anchorId) {
-    const chapterPrefix = 'directory/chapter:';
-    if (anchorId.startsWith(chapterPrefix)) {
-      final id = anchorId.substring(chapterPrefix.length);
-      final index = _allChapters.indexWhere((chapter) => chapter.itemId == id);
-      return index < 0 ? null : index;
-    }
-    const volumePrefix = 'directory/volume:';
-    if (anchorId.startsWith(volumePrefix)) {
-      final key = anchorId.substring(volumePrefix.length);
-      final index = _volumes.indexWhere((volume) => volume.key == key);
-      return index < 0 ? null : index;
-    }
-    return null;
-  }
 
   bool get _supported => kindLabels.containsKey(widget.item.kind);
   bool get _isManga => widget.item.kind == 'manga';
@@ -216,13 +175,30 @@ class _DetailPageState extends State<DetailPage> {
   String get _contentId => widget.item.id;
   String get _chapterUnit => _isManga ? '话' : '章';
 
-  /// Archives header title per content kind; follows the kind labels (小说详情,
-  /// 漫画详情, etc.).
   String get _pageTitle => '${kindLabels[widget.item.kind] ?? '小说'}详情';
 
-  /// Source label on the identity block: the fqapp catalogue is 番茄's, and
-  /// comics are not "小说".
-  String get _sourceLabel => '番茄${kindLabels[widget.item.kind] ?? '小说'}';
+  /// `5 卷 · 146 章` — the one place the catalogue count appears.
+  String get _directoryCountLabel {
+    final volumes = _volumes.where((volume) => volume.title.isNotEmpty).length;
+    return '${volumes > 0 ? '$volumes 卷 · ' : ''}${_allChapters.length} $_chapterUnit';
+  }
+
+  /// Desktop workspace resume progress badge.
+  Widget? get _archiveProgress {
+    final index = _resumeIndex;
+    if (index == null || _allChapters.isEmpty) return null;
+    final number = (index + 1).clamp(1, _allChapters.length);
+    final percent = (number / _allChapters.length * 100).round();
+    final time = _resumeTimeLabel();
+    return DetailArchiveProgress(
+      number: number,
+      total: _allChapters.length,
+      percent: percent,
+      label: time == null || time.isEmpty
+          ? '已读 $percent%'
+          : '已读 $percent% · $time',
+    );
+  }
 
   String get _readLabel => _resumeIndex == null ? '开始阅读' : '继续阅读';
 
@@ -310,14 +286,6 @@ class _DetailPageState extends State<DetailPage> {
     unawaited(_loadCatalogueOrder());
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // The keeper measures the outgoing layout from the style store's listener:
-    // build has not started at that point, so the old tree can still be walked.
-    _anchors.attach(AppUiScope.maybeOf(context)?.notifier, context);
-  }
-
   void _setSynopsisExpanded(bool value) {
     if (!mounted || _synopsisExpanded == value) return;
     setState(() => _synopsisExpanded = value);
@@ -338,7 +306,6 @@ class _DetailPageState extends State<DetailPage> {
 
   @override
   void dispose() {
-    _anchors.detach();
     _scroll.dispose();
     final download = _download;
     if (download != null) {
@@ -372,7 +339,6 @@ class _DetailPageState extends State<DetailPage> {
         _cachedBook = null;
         _volumes = const [];
         _expandedVolumes.clear();
-        _cachedChapterIds = const {};
       });
     }
 
@@ -448,7 +414,6 @@ class _DetailPageState extends State<DetailPage> {
           : null;
       _loading = false;
     });
-    unawaited(_loadCachedChapterIds(generation));
     unawaited(_refreshResume());
     unawaited(_maybeAutoOpenReader());
 
@@ -515,7 +480,6 @@ class _DetailPageState extends State<DetailPage> {
     });
     if (failed) return;
     unawaited(_refreshResume());
-    unawaited(_loadCachedChapterIds(pageGeneration));
   }
 
   /// Resolves the optional review payload.
@@ -597,9 +561,6 @@ class _DetailPageState extends State<DetailPage> {
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
-    final style = AppUiScope.of(context);
-    _anchors.noteLayoutStyle(style);
-    final classic = style == AppThemeStyle.classic;
     final desktop = TabletLayout.activeOf(context, minWidth: 840);
     final overlay =
         (palette.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
@@ -607,9 +568,6 @@ class _DetailPageState extends State<DetailPage> {
               statusBarColor: Colors.transparent,
               systemNavigationBarColor: palette.canvas,
             );
-    // Desktop keeps fqapp's two/three-column workspace for both styles; only
-    // the phone layout has a 经典/档案 split (frosted header + archive sections +
-    // dock vs the old AppBar + hero + 目录 preview + fixed read bar).
     if (desktop) {
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: overlay,
@@ -620,356 +578,9 @@ class _DetailPageState extends State<DetailPage> {
         ),
       );
     }
-    if (classic) {
-      return AnnotatedRegion<SystemUiOverlayStyle>(
-        value: overlay,
-        child: _buildClassicPage(context, palette),
-      );
-    }
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlay,
-      child: WenkuPage(
-        header: Builder(builder: _archiveHeader),
-        child: Builder(builder: _phoneBody),
-      ),
-    );
-  }
-
-  /// Upstream `_header`: archive bar with the back action and the cache entry.
-  Widget _archiveHeader(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => ArchiveHeaderBar(
-      leading: GlassIconButton(
-        icon: CupertinoIcons.back,
-        label: '返回',
-        onPressed: () => Navigator.maybePop(context),
-      ),
-      title: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: AppText(
-          _pageTitle,
-          key: const Key('detail_page_title'),
-          style: const TextStyle(
-            fontSize: 18,
-            height: 1.2,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-      actions: [
-        if (_isBook && _allChapters.isNotEmpty && constraints.maxWidth >= 360)
-          GlassIconButton(
-            key: const Key('detail_action_ai'),
-            icon: CupertinoIcons.sparkles,
-            label: '本书 AI 阅读优化',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => AiBookSettingsPage(
-                  bookId: _contentId,
-                  title: widget.item.title,
-                  chapters: _allChapters,
-                ),
-              ),
-            ),
-          ),
-        if (_isBook)
-          GlassIconButton(
-            key: const Key('detail_action_下载'),
-            icon: _downloadProgress == null
-                ? CupertinoIcons.cloud_download
-                : CupertinoIcons.arrow_down_circle,
-            label: '缓存图书',
-            onPressed: _showDownloadSheet,
-          ),
-        if (_downloadProgress case final progress?)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: SizedBox.square(
-              key: const Key('detail_download_progress'),
-              dimension: 16,
-              // Determinate: a running whole-book batch must not keep an endless
-              // animation (and pumpAndSettle) alive.
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                value: progress.total == 0
-                    ? 0
-                    : progress.completed / progress.total,
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-            ),
-          ),
-      ],
-    ),
-  );
-
-  String get _shelfLabel => _inShelf ? '移出书架' : '加入书架';
-
-  /// Phone body: upstream `DetailPage.build` — one scroll view with the
-  /// identity block, sections and the inline catalogue, plus the bottom dock.
-  Widget _phoneBody(BuildContext context) {
-    final safe = MediaQuery.paddingOf(context);
-    final edge = MediaQuery.sizeOf(context).width >= 700 ? 40.0 : 24.0;
-    final geometry = glassActionDockGeometry(
-      context,
-      primary: _readBarLabel,
-      secondary: _shelfLabel,
-    );
-    final entries = !_loading && _supported
-        ? detailArchiveContents(
-            chapters: _allChapters,
-            volumes: _volumes,
-            expandedVolumes: _expandedVolumes,
-            reversed: _catalogueReversed,
-          )
-        : const <DetailContentsEntry>[];
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: DefaultTextStyle.merge(
-            style: const TextStyle(letterSpacing: 0),
-            child: RefreshIndicator(
-              onRefresh: _load,
-              color: Theme.of(context).colorScheme.onSurface,
-              backgroundColor: Theme.of(context).colorScheme.surface,
-              child: CustomScrollView(
-                key: const Key('detail_scroll'),
-                controller: _scroll,
-                physics: const BouncingScrollPhysics(
-                  parent: AlwaysScrollableScrollPhysics(),
-                ),
-                slivers: [
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(
-                      edge + safe.left,
-                      safe.top + FrostedHeader.toolbarHeight + 24,
-                      edge + safe.right,
-                      0,
-                    ),
-                    sliver: SliverToBoxAdapter(child: _phoneIntro(context)),
-                  ),
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(
-                      edge + safe.left,
-                      0,
-                      edge + safe.right,
-                      0,
-                    ),
-                    sliver: SliverList.builder(
-                      itemCount: entries.length,
-                      itemBuilder: (context, index) =>
-                          _directoryEntry(entries[index]),
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: SizedBox(height: geometry.extent + 20),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          bottom: 0,
-          left: 0,
-          right: 0,
-          child: DetailArchiveDockUnderlay(height: geometry.extent),
-        ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              DockLayout.actionSideInset + safe.left,
-              0,
-              DockLayout.actionSideInset + safe.right,
-              DockLayout.bottomPaddingOf(context, viewPadding: true),
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: DockLayout.actionMaxWidth,
-              ),
-              child: ValueListenableBuilder<int>(
-                valueListenable: ShelfStore.instance.listenable,
-                builder: (context, _, _) => DetailArchiveDock(
-                  primaryLabel: _readBarLabel,
-                  primaryIcon: CupertinoIcons.play_fill,
-                  onPrimary: _supported && !_loading && _allChapters.isNotEmpty
-                      ? _openLastPosition
-                      : null,
-                  primaryLoading: _opening,
-                  secondaryLabel: _shelfLabel,
-                  secondaryIcon: _inShelf
-                      ? CupertinoIcons.bookmark_fill
-                      : CupertinoIcons.bookmark,
-                  onSecondary: _supported && !_loading ? _toggleShelf : null,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _phoneIntro(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final summary = _bookDetail?.abstract.isNotEmpty == true
-        ? _bookDetail!.abstract
-        : extractMediaDescription(_detail);
-    final tags = _bookDetail?.tags ?? const <String>[];
-    final hasReviews =
-        _comments.comments.isNotEmpty || _comments.totalCount > 0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        KeyedSubtree(
-          key: contentAnchorKey('hero'),
-          child: DetailArchiveIdentity(
-            item: widget.item,
-            detail: _bookDetail,
-            onOpenAuthor: _openAuthorAction,
-            lastChapterTitle: _latestChapterTitle,
-            sourceLabel: _sourceLabel,
-          ),
-        ),
-        if (!_supported) ...[
-          const SizedBox(height: 28),
-          _stateCard(
-            icon: LucideIcons.file_question_mark,
-            title: '暂不支持此内容类型',
-            message: '可以返回继续发现其他故事。',
-          ),
-        ] else if (_loading) ...[
-          const SizedBox(height: 28),
-          const SizedBox(
-            height: 310,
-            width: double.infinity,
-            child: LoadingSkeleton(
-              layout: SkeletonLayout.detail,
-              label: '正在加载书籍与目录',
-            ),
-          ),
-          const SizedBox(height: 18),
-          AppText(
-            '正在加载书籍与目录',
-            style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
-          ),
-        ] else ...[
-          if (tags.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            DetailArchiveTags(tags: tags),
-          ],
-          if (summary.trim().isNotEmpty) ...[
-            const SizedBox(height: 28),
-            KeyedSubtree(
-              key: contentAnchorKey('synopsis'),
-              child: DetailArchiveSynopsis(
-                text: summary,
-                expanded: _synopsisExpanded,
-                onExpandedChanged: _setSynopsisExpanded,
-              ),
-            ),
-          ],
-          if (_detailError != null) ...[
-            const SizedBox(height: 24),
-            DetailInlineError(message: _detailError!, onRetry: _load),
-          ],
-          if (hasReviews || _reviewsError != null) ...[
-            const SizedBox(height: 30),
-            KeyedSubtree(
-              key: contentAnchorKey('reviews'),
-              child: _reviewsSection(
-                HomePalette.of(context),
-                hasReviews: hasReviews,
-                showEmpty: false,
-                flush: true,
-              ),
-            ),
-          ],
-          // Baseline order: 简介 → 目录预览 → 书评 → ID. The inline catalogue
-          // replaces the preview, so the ID row stays above the catalogue
-          // heading (and after the reviews) to remain reachable on long books.
-          const SizedBox(height: 30),
-          KeyedSubtree(
-            key: contentAnchorKey('id'),
-            child: DetailIdRow(id: _contentId),
-          ),
-          const SizedBox(height: 30),
-          KeyedSubtree(
-            key: contentAnchorKey('directory'),
-            child: DetailArchiveContentsHeading(
-              countLabel: _directoryCountLabel,
-              reversed: _catalogueReversed,
-              onToggleOrder: _allChapters.length < 2
-                  ? null
-                  : _toggleCatalogueOrder,
-              onOpenSheet: _allChapters.isEmpty ? null : _openDirectory,
-              progress: _archiveProgress,
-            ),
-          ),
-          if (_directoryError != null)
-            DetailInlineError(message: _directoryError!, onRetry: _load)
-          else if (_allChapters.isEmpty)
-            AppText('暂无章节', style: TextStyle(color: scheme.onSurfaceVariant)),
-        ],
-      ],
-    );
-  }
-
-  /// `5 卷 · 146 章` — the one place the catalogue count appears.
-  String get _directoryCountLabel {
-    final volumes = _volumes.where((volume) => volume.title.isNotEmpty).length;
-    return '${volumes > 0 ? '$volumes 卷 · ' : ''}${_allChapters.length} $_chapterUnit';
-  }
-
-  /// fqapp keeps its readout (`23 / 146` + `已读 16% · 3 天前`) beside the
-  /// ported heading; upstream's separate resume box would duplicate it.
-  Widget? get _archiveProgress {
-    final index = _resumeIndex;
-    if (index == null || _allChapters.isEmpty) return null;
-    final number = (index + 1).clamp(1, _allChapters.length);
-    final percent = (number / _allChapters.length * 100).round();
-    final time = _resumeTimeLabel();
-    return DetailArchiveProgress(
-      number: number,
-      total: _allChapters.length,
-      percent: percent,
-      label: time == null || time.isEmpty
-          ? '已读 $percent%'
-          : '已读 $percent% · $time',
-    );
-  }
-
-  Widget _directoryEntry(DetailContentsEntry entry) {
-    final volume = entry.volume;
-    if (volume != null) {
-      final expanded = _expandedVolumes.contains(volume.key);
-      return KeyedSubtree(
-        key: contentAnchorKey('directory/volume:${volume.key}'),
-        child: DetailArchiveVolumeRow(
-          volume: volume,
-          expanded: expanded,
-          chapterCount: volume.length,
-          cacheLabel: _cacheLabel(volume.indexes),
-          onTap: () => setState(() {
-            if (!_expandedVolumes.add(volume.key)) {
-              _expandedVolumes.remove(volume.key);
-            }
-          }),
-        ),
-      );
-    }
-    final index = entry.chapterIndex!;
-    final chapter = _allChapters[index];
-    return KeyedSubtree(
-      key: contentAnchorKey('directory/chapter:${chapter.itemId}'),
-      child: DetailArchiveChapterRow(
-        key: ValueKey('detail-directory-entry-$index'),
-        index: index,
-        title: chapter.title,
-        current: _resumeIndex == index,
-        cached: _cachedChapterIds.contains(chapter.itemId),
-        onTap: () => _openChapter(chapter),
-      ),
+      child: _buildClassicPage(context, palette),
     );
   }
 
@@ -1724,41 +1335,6 @@ class _DetailPageState extends State<DetailPage> {
         return;
       }
     }
-  }
-
-  /// Per-chapter cache marks in the inline catalogue (upstream reads the
-  /// offline repository the same way). Decorative: failures stay silent.
-  Future<void> _loadCachedChapterIds(int generation) async {
-    if (!_isBook || _allChapters.isEmpty) return;
-    // Same offline rule as [_loadExtras]: an injected loader means the caller
-    // drives its own data, so the page must not open the real cache behind it.
-    final cache =
-        widget.chapterCache ??
-        (widget.detailLoader != null || widget.directoryLoader != null
-            ? null
-            : ChapterCacheStore.instance);
-    if (cache == null) return;
-    try {
-      final ids = await cache.cachedChapterIds(_contentId);
-      if (!mounted || generation != _loadGeneration) return;
-      setState(() => _cachedChapterIds = ids);
-    } catch (_) {
-      // A broken cache must not take the detail page down.
-    }
-  }
-
-  /// `已缓存`, `已缓存 12 / 146`, or `未缓存`; null for non-book media.
-  String? _cacheLabel(Iterable<int> indexes) {
-    if (!_isBook) return null;
-    final list = indexes.toList(growable: false);
-    if (list.isEmpty) return null;
-    final count = list
-        .where(
-          (index) => _cachedChapterIds.contains(_allChapters[index].itemId),
-        )
-        .length;
-    if (count == 0) return '未缓存';
-    return count == list.length ? '已缓存' : '已缓存 $count / ${list.length}';
   }
 
   /// Flips the inline catalogue and persists the choice, like upstream's

@@ -9,7 +9,6 @@ import 'package:fqapp/models/shuqi_book.dart';
 import 'package:fqapp/pages/cached_book_reader.dart';
 import 'package:fqapp/pages/cached_books_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
-import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/book_txt_export.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
@@ -325,47 +324,41 @@ void main() {
     },
   );
 
-  for (final style in AppThemeStyle.values) {
-    testWidgets(
-      '${style.name} cache management labels source and deletes only Shuqi',
-      (tester) async {
-        final cache = await _cache();
-        await cache.saveBook(
-          CachedBook(id: '34078', title: '同号番茄书', chapters: [_first]),
-        );
-        await cache.write(
-          bookId: '34078',
-          chapterId: '10',
-          title: '番茄章',
-          text: '番茄正文',
-        );
-        final styleStore = AppThemeStyleStore()..value = style;
-        addTearDown(styleStore.dispose);
-        await tester.pumpWidget(
-          AppUiHost(
-            store: styleStore,
-            home: CachedBooksPage(
-              cacheStore: cache,
-              readerStore: MemoryReaderStore(),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(find.textContaining('书旗 · 1/2 章'), findsOneWidget);
-        expect(find.textContaining('番茄 · 1/1 章'), findsOneWidget);
-        expect(find.textContaining('已缓存 2 本 · 共 2 章'), findsOneWidget);
-        await tester.tap(find.byTooltip('删除《书旗缓存书》缓存'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('删除').last);
-        await tester.pumpAndSettle();
-        expect(cache.clearedIds, ['shuqi:34078']);
-        expect(cache.memory.content['34078']!['10'], '番茄正文');
-        expect(find.text('书旗缓存书'), findsNothing);
-        expect(find.text('同号番茄书'), findsOneWidget);
-        expect(find.textContaining('已缓存 1 本 · 共 1 章'), findsOneWidget);
-      },
+  testWidgets('cache management labels source and deletes only Shuqi', (
+    tester,
+  ) async {
+    final cache = await _cache();
+    await cache.saveBook(
+      CachedBook(id: '34078', title: '同号番茄书', chapters: [_first]),
     );
-  }
+    await cache.write(
+      bookId: '34078',
+      chapterId: '10',
+      title: '番茄章',
+      text: '番茄正文',
+    );
+    await tester.pumpWidget(
+      AppUiHost(
+        home: CachedBooksPage(
+          cacheStore: cache,
+          readerStore: MemoryReaderStore(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('书旗 · 1/2 章'), findsOneWidget);
+    expect(find.textContaining('番茄 · 1/1 章'), findsOneWidget);
+    expect(find.textContaining('已缓存 2 本 · 共 2 章'), findsOneWidget);
+    await tester.tap(find.byTooltip('删除《书旗缓存书》缓存'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('删除').last);
+    await tester.pumpAndSettle();
+    expect(cache.clearedIds, ['shuqi:34078']);
+    expect(cache.memory.content['34078']!['10'], '番茄正文');
+    expect(find.text('书旗缓存书'), findsNothing);
+    expect(find.text('同号番茄书'), findsOneWidget);
+    expect(find.textContaining('已缓存 1 本 · 共 1 章'), findsOneWidget);
+  });
 
   testWidgets(
     'Shuqi whole-book export reuses cache and fetches fresh chapters only from Shuqi',

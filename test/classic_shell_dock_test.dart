@@ -45,7 +45,7 @@ void main() {
       MaterialApp(
         theme: ThemeData(
           brightness: brightness,
-          extensions: const [AppStyleTokens.classic()],
+          extensions: const [AppStyleTokens()],
         ),
         home: MediaQuery(
           data: MediaQueryData(
@@ -81,7 +81,7 @@ void main() {
       StatefulBuilder(
         builder: (context, setState) {
           return MaterialApp(
-            theme: ThemeData(extensions: const [AppStyleTokens.classic()]),
+            theme: ThemeData(extensions: const [AppStyleTokens()]),
             home: MediaQuery(
               data: MediaQueryData(
                 size: const Size(400, 900),

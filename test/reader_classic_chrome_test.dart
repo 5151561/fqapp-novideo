@@ -18,14 +18,11 @@ import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/ai_reading/ai_settings.dart';
 import 'package:fqapp/services/api_client.dart';
 import 'package:fqapp/services/app_theme.dart';
-import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/system_share.dart';
 import 'package:fqapp/services/reader_bookmark_store.dart';
 import 'package:fqapp/services/reader_device.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/services/shelf_store.dart';
-import 'package:fqapp/widgets/app_ui/app_ui_scope.dart';
-import 'package:fqapp/widgets/reader/reader_chapter_progress.dart';
 import 'package:fqapp/widgets/reader/reader_chrome.dart';
 import 'package:fqapp/widgets/reader/reader_classic_chrome.dart';
 import 'package:fqapp/widgets/reader/reader_classic_more_sheet.dart';
@@ -66,7 +63,6 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    resetAppUiTestDiagnostics();
     TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(
       AppLifecycleState.resumed,
     );
@@ -105,10 +101,7 @@ void main() {
     try {
       tester.view.padding = const FakeViewPadding(bottom: 24);
       addTearDown(tester.view.resetPadding);
-      final store = AppThemeStyleStore();
-      addTearDown(store.dispose);
-      await store.select(AppThemeStyle.classic);
-      await _mountReader(tester, store);
+      await _mountReader(tester);
       await _openControls(tester);
 
       // 顶部显示入架状态，标题和章号不再常驻。
@@ -226,8 +219,6 @@ void main() {
       expect(find.byKey(const ValueKey('reader-liquid-dock')), findsNothing);
       expect(find.byType(ReaderEdgeBlur), findsNothing);
       expect(find.byType(ReaderControls), findsNothing);
-      // 生产 scope 全程在场，本次没有任何主题回退读取。
-      expect(AppUiScope.debugFallbackReads, 0);
 
       await tester.pumpWidget(const SizedBox.shrink());
     } finally {
@@ -270,10 +261,7 @@ void main() {
   });
 
   testWidgets('经典更多底部面板显示书籍信息和四个动作，关闭后保留控件', (tester) async {
-    final store = AppThemeStyleStore();
-    addTearDown(store.dispose);
-    await store.select(AppThemeStyle.classic);
-    await _mountReader(tester, store);
+    await _mountReader(tester);
     await _openControls(tester);
     await tester.tap(find.byKey(const ValueKey('reader-classic-more')));
     await tester.pumpAndSettle();
@@ -324,14 +312,10 @@ void main() {
   });
 
   testWidgets('更多面板保留封面与作者，动作返回值和禁用状态正确', (tester) async {
-    final store = AppThemeStyleStore();
-    addTearDown(store.dispose);
-    await store.select(AppThemeStyle.classic);
     String? result;
     var ready = true;
     await tester.pumpWidget(
       AppUiHost(
-        store: store,
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -403,15 +387,11 @@ void main() {
 
   testWidgets('经典全文搜索选择结果才跨章并高亮精确原文位置', (tester) async {
     const query = '唯一跨章命中';
-    final store = AppThemeStyleStore();
-    addTearDown(store.dispose);
-    await store.select(AppThemeStyle.classic);
     final history = _CountingStore();
     final cache = MemoryChapterCache();
     final loads = <String>[];
     await _mountReader(
       tester,
-      store,
       bookId: 'classic-full-search-navigation',
       readerStore: history,
       chapterCache: cache,
@@ -511,10 +491,7 @@ void main() {
       shares.add((title: title, text: text));
       return true;
     };
-    final store = AppThemeStyleStore();
-    addTearDown(store.dispose);
-    await store.select(AppThemeStyle.classic);
-    await _mountReader(tester, store);
+    await _mountReader(tester);
     await _openControls(tester);
     await tester.tap(find.byKey(const ValueKey('reader-share')));
     await tester.pumpAndSettle();
@@ -536,10 +513,7 @@ void main() {
     final previous = SharePlusLite.handler;
     addTearDown(() => SharePlusLite.handler = previous);
     SharePlusLite.handler = ({required title, required text}) async => false;
-    final store = AppThemeStyleStore();
-    addTearDown(store.dispose);
-    await store.select(AppThemeStyle.classic);
-    await _mountReader(tester, store);
+    await _mountReader(tester);
     await _openControls(tester);
     await tester.tap(find.byKey(const ValueKey('reader-share')));
     await tester.pumpAndSettle();
@@ -554,10 +528,7 @@ void main() {
     final previous = SharePlusLite.handler;
     addTearDown(() => SharePlusLite.handler = previous);
     SharePlusLite.handler = ({required title, required text}) async => false;
-    final store = AppThemeStyleStore();
-    addTearDown(store.dispose);
-    await store.select(AppThemeStyle.classic);
-    await _mountReader(tester, store);
+    await _mountReader(tester);
     await _openControls(tester);
     await tester.tap(find.byKey(const ValueKey('reader-share')));
     await tester.pumpAndSettle();
@@ -570,10 +541,7 @@ void main() {
     final previous = SharePlusLite.handler;
     addTearDown(() => SharePlusLite.handler = previous);
     SharePlusLite.handler = ({required title, required text}) async => false;
-    final store = AppThemeStyleStore();
-    addTearDown(store.dispose);
-    await store.select(AppThemeStyle.classic);
-    await _mountReader(tester, store);
+    await _mountReader(tester);
     await _openControls(tester);
     await tester.tap(find.byKey(const ValueKey('reader-share')));
     await tester.pumpAndSettle();
@@ -590,10 +558,7 @@ void main() {
     final previous = SharePlusLite.handler;
     addTearDown(() => SharePlusLite.handler = previous);
     SharePlusLite.handler = ({required title, required text}) async => false;
-    final store = AppThemeStyleStore();
-    addTearDown(store.dispose);
-    await store.select(AppThemeStyle.classic);
-    await _mountReader(tester, store);
+    await _mountReader(tester);
     await _openControls(tester);
     await tester.tap(find.byKey(const ValueKey('reader-share')));
     await tester.pumpAndSettle();
@@ -643,15 +608,12 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  for (final change in ['弹层', '风格', '窗口尺寸']) {
+  for (final change in ['弹层', '窗口尺寸']) {
     testWidgets('经典短提示在$change变化后消失', (tester) async {
       final previous = SharePlusLite.handler;
       addTearDown(() => SharePlusLite.handler = previous);
       SharePlusLite.handler = ({required title, required text}) async => false;
-      final store = AppThemeStyleStore();
-      addTearDown(store.dispose);
-      await store.select(AppThemeStyle.classic);
-      await _mountReader(tester, store);
+      await _mountReader(tester);
       await _openControls(tester);
       await tester.tap(find.byKey(const ValueKey('reader-share')));
       await tester.pumpAndSettle();
@@ -659,8 +621,6 @@ void main() {
       switch (change) {
         case '弹层':
           await tester.tap(find.byKey(const ValueKey('reader-classic-more')));
-        case '风格':
-          await store.select(AppThemeStyle.archive);
         case '窗口尺寸':
           tester.view.physicalSize = const Size(844, 390);
       }
@@ -675,11 +635,8 @@ void main() {
     final previous = SharePlusLite.handler;
     addTearDown(() => SharePlusLite.handler = previous);
     SharePlusLite.handler = ({required title, required text}) async => false;
-    final store = AppThemeStyleStore();
-    addTearDown(store.dispose);
-    await store.select(AppThemeStyle.classic);
     final bookmarks = _Bookmarks();
-    await _mountReader(tester, store, bookmarkStore: bookmarks);
+    await _mountReader(tester, bookmarkStore: bookmarks);
     await _openControls(tester);
     final messenger = ScaffoldMessenger.of(
       tester.element(find.byType(ReaderPage)),
@@ -711,117 +668,12 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('档案主题保持 Wenku8 顶栏与玻璃坞', (tester) async {
-    final store = AppThemeStyleStore();
-    addTearDown(store.dispose);
-    await _mountReader(tester, store);
-    await _openControls(tester);
-
-    expect(find.byKey(const ValueKey('reader-toolbar')), findsOneWidget);
-    expect(find.byKey(const ValueKey('reader-liquid-dock')), findsOneWidget);
-    expect(find.byKey(const ValueKey('reader-controls')), findsOneWidget);
-    expect(find.byType(ReaderChapterProgress), findsOneWidget);
-    expect(find.byType(ReaderEdgeBlur), findsOneWidget);
-    expect(find.byKey(const ValueKey('reader-classic-toolbar')), findsNothing);
-    expect(find.byKey(const ValueKey('reader-classic-controls')), findsNothing);
-    expect(find.byKey(const ValueKey('reader-chapter-seek')), findsNothing);
-    expect(find.byType(ReaderClassicToolbar), findsNothing);
-
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('切换 style 保留 State、正文 pager/layout 与章内原文位置', (tester) async {
-    final store = AppThemeStyleStore();
-    addTearDown(store.dispose);
-    final loads = <String>[];
-    await _mountReader(tester, store, loads: loads);
-    await _openControls(tester);
-
-    // 先在档案主题里把章内进度推到中段，得到一个能证明 offset 的百分比。
-    final archiveSlider = find.byKey(
-      const ValueKey('reader-chrome-progress-slider'),
-    );
-    final rect = tester.getRect(archiveSlider);
-    final gesture = await tester.startGesture(
-      rect.centerLeft + const Offset(10, 0),
-    );
-    await tester.pump();
-    await gesture.moveTo(rect.centerRight - const Offset(10, 0));
-    await tester.pump();
-    await gesture.up();
-    await tester.pumpAndSettle();
-
-    final stateBefore = tester.state(find.byType(ReaderPage));
-    final pagerBefore = tester.state(find.byType(ReaderPagedView));
-    final layoutBefore = tester
-        .widget<ReaderPagedView>(find.byType(ReaderPagedView))
-        .layout;
-    final progressBefore = _textOf(tester, 'reader-progress');
-    final viewportBefore = tester.getSize(
-      find.byKey(const ValueKey('reader-page-surface')),
-    );
-    final loadsBefore = List<String>.of(loads);
-    expect(_percentOf(progressBefore), greaterThan(0));
-
-    await store.select(AppThemeStyle.classic);
-    await tester.pumpAndSettle();
-
-    // 同一个 ReaderPage State、同一个 pager State、同一份排版；正文位置与
-    // 菜单状态都不变，也没有因为换壳重读章节。
-    expect(tester.state(find.byType(ReaderPage)), same(stateBefore));
-    expect(tester.state(find.byType(ReaderPagedView)), same(pagerBefore));
-    expect(
-      tester.widget<ReaderPagedView>(find.byType(ReaderPagedView)).layout,
-      same(layoutBefore),
-    );
-    expect(loads, loadsBefore);
-    expect(_textOf(tester, 'reader-progress'), progressBefore);
-    expect(
-      tester.getSize(find.byKey(const ValueKey('reader-page-surface'))),
-      viewportBefore,
-    );
-    expect(
-      tester
-          .widget<ReaderClassicControls>(find.byType(ReaderClassicControls))
-          .chapterIndex,
-      0,
-    );
-    expect(
-      find.byKey(const ValueKey('reader-classic-controls')),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('reader-liquid-dock')), findsNothing);
-
-    // 切回档案主题同样不重开页面、不丢位置。
-    await store.select(AppThemeStyle.archive);
-    await tester.pumpAndSettle();
-    expect(tester.state(find.byType(ReaderPage)), same(stateBefore));
-    expect(tester.state(find.byType(ReaderPagedView)), same(pagerBefore));
-    expect(loads, loadsBefore);
-    expect(_textOf(tester, 'reader-progress'), progressBefore);
-    expect(find.byKey(const ValueKey('reader-liquid-dock')), findsOneWidget);
-    expect(find.byKey(const ValueKey('reader-classic-controls')), findsNothing);
-
-    // 收起状态跨主题也保持收起。
-    await _closeControls(tester);
-    await store.select(AppThemeStyle.classic);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('reader-classic-controls')), findsNothing);
-    expect(find.byKey(const ValueKey('reader-classic-toolbar')), findsNothing);
-    expect(tester.state(find.byType(ReaderPage)), same(stateBefore));
-
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
   testWidgets('整书选章气泡只在拖动时显示，松手才跳章和写盘', (tester) async {
     final semantics = tester.ensureSemantics();
     try {
-      final store = AppThemeStyleStore();
-      addTearDown(store.dispose);
-      await store.select(AppThemeStyle.classic);
       final loads = <String>[];
       final history = _CountingStore();
-      await _mountReader(tester, store, loads: loads, readerStore: history);
+      await _mountReader(tester, loads: loads, readerStore: history);
       await _openControls(tester);
       final writesBefore = history.writes;
       final progressBefore = _textOf(tester, 'reader-progress');
@@ -892,11 +744,8 @@ void main() {
   testWidgets('整书选章的无障碍增减直接跳章，首章禁用上一章', (tester) async {
     final semantics = tester.ensureSemantics();
     try {
-      final store = AppThemeStyleStore();
-      addTearDown(store.dispose);
-      await store.select(AppThemeStyle.classic);
       final loads = <String>[];
-      await _mountReader(tester, store, loads: loads);
+      await _mountReader(tester, loads: loads);
       await _openControls(tester);
       final seek = find.byKey(
         const ValueKey('reader-classic-chapter-seek-semantics'),
@@ -959,52 +808,8 @@ void main() {
     }
   });
 
-  testWidgets('整书选章拖动中切风格：移除气泡且不提交目标章', (tester) async {
-    final store = AppThemeStyleStore();
-    addTearDown(store.dispose);
-    await store.select(AppThemeStyle.classic);
-    final loads = <String>[];
-    await _mountReader(tester, store, loads: loads);
-    await _openControls(tester);
-
-    final rect = tester.getRect(
-      find.byKey(const ValueKey('reader-chapter-seek')),
-    );
-    final gesture = await tester.startGesture(
-      rect.centerLeft + const Offset(16, 0),
-    );
-    await tester.pump();
-    await gesture.moveTo(rect.centerRight - const Offset(16, 0));
-    await tester.pump();
-
-    await store.select(AppThemeStyle.archive);
-    await tester.pumpAndSettle();
-    await gesture.up();
-    await tester.pumpAndSettle();
-
-    expect(tester.takeException(), isNull);
-    expect(find.byKey(const ValueKey('reader-toolbar')), findsOneWidget);
-    expect(find.byKey(const ValueKey('reader-liquid-dock')), findsOneWidget);
-    expect(find.byKey(const ValueKey('reader-classic-controls')), findsNothing);
-    expect(
-      find.byKey(const ValueKey('reader-classic-seek-preview')),
-      findsNothing,
-    );
-    // 停在同一章：档案坞拿到的章节号仍是 0，也没有加载更远的章节。
-    expect(
-      tester.widget<ReaderControls>(find.byType(ReaderControls)).chapterIndex,
-      0,
-    );
-    expect(loads.where((id) => id == 'c3' || id == 'c4'), isEmpty);
-
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
   testWidgets('经典底板随 _chrome 收起，终态隐藏且正文 viewport 不变', (tester) async {
-    final store = AppThemeStyleStore();
-    addTearDown(store.dispose);
-    await store.select(AppThemeStyle.classic);
-    await _mountReader(tester, store);
+    await _mountReader(tester);
     await _openControls(tester);
 
     final panel = find.byKey(const ValueKey('reader-classic-controls-panel'));
@@ -1032,12 +837,8 @@ void main() {
 
   for (final config in ['减少动态', '墨水屏']) {
     testWidgets('$config 时经典底板直接到终态', (tester) async {
-      final store = AppThemeStyleStore();
-      addTearDown(store.dispose);
-      await store.select(AppThemeStyle.classic);
       await _mountReader(
         tester,
-        store,
         preferences: config == '墨水屏'
             ? const {'reader_theme_preset': 'eink'}
             : const {},
@@ -1074,9 +875,6 @@ void main() {
 
   testWidgets('真实入口：缓存/章评/书签/设置/AI/入架', (tester) async {
     const bookId = 'reader-classic-entries';
-    final store = AppThemeStyleStore();
-    addTearDown(store.dispose);
-    await store.select(AppThemeStyle.classic);
     final bookmarks = _Bookmarks();
     await AiSettingsStore.instance.setBookOverride(bookId, 'enabled', true);
     addTearDown(
@@ -1084,7 +882,6 @@ void main() {
     );
     await _mountReader(
       tester,
-      store,
       bookId: bookId,
       bookmarkStore: bookmarks,
       ideasLoader: (_) async => _ideas(),
@@ -1213,10 +1010,7 @@ void main() {
   });
 
   testWidgets('经典自动翻页在菜单内高亮，可关闭并保留阅读位置', (tester) async {
-    final store = AppThemeStyleStore();
-    addTearDown(store.dispose);
-    await store.select(AppThemeStyle.classic);
-    await _mountReader(tester, store);
+    await _mountReader(tester);
     await _openControls(tester);
     final entry = find.byKey(const ValueKey('reader-auto-turn-entry'));
     await tester.tap(entry);
@@ -1324,8 +1118,7 @@ ChapterIdeas _ideas() => ChapterIdeas.fromPayload(const {
 });
 
 Future<void> _mountReader(
-  WidgetTester tester,
-  AppThemeStyleStore store, {
+  WidgetTester tester, {
   Size size = const Size(390, 844),
   String bookId = 'reader-classic-chrome',
   List<String>? loads,
@@ -1375,7 +1168,7 @@ Future<void> _mountReader(
       ),
     );
   }
-  await tester.pumpWidget(AppUiHost(store: store, home: page));
+  await tester.pumpWidget(AppUiHost(home: page));
   await tester.pumpAndSettle();
 }
 
@@ -1384,7 +1177,7 @@ Widget _chromeHarness(
   List<String> fired, {
   ReaderThemePreset preset = ReaderThemePreset.light,
 }) => MaterialApp(
-  theme: AppTheme.createTheme(Brightness.light, style: AppThemeStyle.classic),
+  theme: AppTheme.createTheme(Brightness.light),
   home: MediaQuery(
     data: MediaQueryData(size: size, textScaler: const TextScaler.linear(2)),
     child: Scaffold(
@@ -1553,9 +1346,6 @@ bool _actionEnabled(WidgetTester tester, String key) =>
         )
         .onPressed !=
     null;
-
-double _percentOf(String text) =>
-    double.parse(RegExp(r'([\d.]+)%').firstMatch(text)!.group(1)!);
 
 bool _isSolidTopBar(WidgetTester tester) =>
     tester

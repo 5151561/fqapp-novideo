@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fqapp/services/app_theme.dart';
-import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/widgets/shelf/shelf_design.dart';
 import 'package:fqapp/widgets/wenku/wenku_segments.dart';
 
@@ -27,10 +26,7 @@ void main() {
     Future<double> pumpSegments({required Key key, required bool dense}) async {
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.createTheme(
-            Brightness.light,
-            style: AppThemeStyle.archive,
-          ),
+          theme: AppTheme.createTheme(Brightness.light),
           home: Scaffold(
             body: Center(
               child: SizedBox(

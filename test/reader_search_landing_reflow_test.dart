@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/chapter_ideas.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
-import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_device.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
@@ -24,22 +23,18 @@ void main() {
       });
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
-      final style = AppThemeStyleStore();
-      await style.select(AppThemeStyle.classic);
       addTearDown(() async {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();
         await tester.pump(const Duration(seconds: 4));
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
-        style.dispose();
       });
       const query = '还有7小时08分24秒';
       final lateIdeas = Completer<ChapterIdeas>();
       final chapterText = Completer<String>();
       await tester.pumpWidget(
         AppUiHost(
-          store: style,
           home: Builder(
             builder: (context) => MediaQuery(
               data: MediaQuery.of(context).copyWith(disableAnimations: true),

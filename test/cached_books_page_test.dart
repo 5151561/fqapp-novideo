@@ -9,7 +9,6 @@ import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/cached_books_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/app_theme.dart';
-import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/widgets/cache/cache_page_widgets.dart';
 import 'package:fqapp/widgets/home/home_design.dart';
@@ -31,11 +30,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(ArchiveFeaturePage), findsOneWidget);
+    expect(find.byType(ClassicFeaturePage), findsOneWidget);
     expect(find.text('小说离线缓存'), findsOneWidget);
     expect(find.text('暂无缓存章节'), findsOneWidget);
-    expect(find.byType(ArchiveSection), findsOneWidget);
-    expect(find.byType(SettingsSectionHeader), findsNothing);
+    expect(find.byType(CacheEmptyState), findsOneWidget);
   });
 
   testWidgets('墨水屏下缓存卡片使用纯白表面色', (tester) async {
@@ -64,9 +62,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final panel = find.byType(ContentPanel).first;
+    final card = find.byType(SettingsGroupCard).first;
     final surface = tester.widget<Material>(
-      find.descendant(of: panel, matching: find.byType(Material)).first,
+      find.descendant(of: card, matching: find.byType(Material)).first,
     );
     expect(surface.color, const HomePalette(false, eink: true).surface);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -271,73 +269,6 @@ void main() {
     expect(find.textContaining('暂无缓存章节'), findsOneWidget);
     expect(find.byType(CacheSummaryCard), findsNothing);
   });
-
-  testWidgets('切换主题保留缓存页 State 并回到档案壳', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    final cache = await _oneCachedBook();
-    final store = await pumpCacheBooksWithStyle(tester, cache, classic: true);
-    final state = tester.state(find.byType(CachedBooksPage));
-
-    await store.select(AppThemeStyle.archive);
-    await tester.pumpAndSettle();
-
-    expect(find.byType(ArchiveFeaturePage), findsOneWidget);
-    expect(find.byType(ClassicFeaturePage), findsNothing);
-    expect(tester.state(find.byType(CachedBooksPage)), same(state));
-  });
-
-  testWidgets('40 条缓存：切主题按同一本书和行内偏移恢复（中段与尾部）', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    await tester.binding.setSurfaceSize(const Size(800, 600));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final cache = await _manyCachedBooks();
-    final styleStore = AppThemeStyleStore()..value = AppThemeStyle.archive;
-    addTearDown(styleStore.dispose);
-    await tester.pumpWidget(
-      AppUiHost(
-        store: styleStore,
-        home: CachedBooksPage(
-          cacheStore: cache,
-          readerStore: MemoryReaderStore(),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    final list = find.byKey(const ValueKey('cached-books-scroll'));
-    final scrollable = find
-        .descendant(of: list, matching: find.byType(Scrollable))
-        .first;
-    final position = tester.state<ScrollableState>(scrollable).position;
-    position.jumpTo(1300);
-    await tester.pump();
-
-    final mid = _firstVisibleBook(tester, list);
-    expect(mid, isNotNull);
-    await styleStore.select(AppThemeStyle.classic);
-    await tester.pumpAndSettle();
-
-    expect(find.byType(ClassicFeaturePage), findsOneWidget);
-    final midAfter = _firstVisibleBook(tester, list);
-    expect(midAfter, isNotNull);
-    expect(midAfter!.id, mid!.id);
-    expect(midAfter.offset, closeTo(mid.offset, 1.0));
-
-    // 尾部：第 31 本仍有足够行垫底，能保持同一行内偏移。
-    final tailRow = find.byKey(const ValueKey('cached-book-row-book-30'));
-    await tester.scrollUntilVisible(tailRow, 260, scrollable: scrollable);
-    await tester.ensureVisible(tailRow);
-    await tester.pump();
-    final tail = _firstVisibleBook(tester, list);
-    await styleStore.select(AppThemeStyle.archive);
-    await tester.pumpAndSettle();
-
-    expect(find.byType(ArchiveFeaturePage), findsOneWidget);
-    final tailAfter = _firstVisibleBook(tester, list);
-    expect(tailAfter, isNotNull);
-    expect(tailAfter!.id, tail!.id);
-    expect(tailAfter.offset, closeTo(tail.offset, 1.0));
-  });
 }
 
 Future<_ManagedMemoryCache> _oneCachedBook() async {
@@ -358,51 +289,13 @@ Future<_ManagedMemoryCache> _oneCachedBook() async {
   return cache;
 }
 
-({String id, double offset})? _firstVisibleBook(
-  WidgetTester tester,
-  Finder list,
-) {
-  final viewport = tester.getRect(list);
-  final contentTop = viewport.top + kToolbarHeight;
-  for (var index = 0; index < 40; index++) {
-    final finder = find.text('Book ${index + 1}');
-    if (finder.evaluate().isEmpty) continue;
-    final rect = tester.getRect(finder);
-    if (rect.bottom <= contentTop + 0.5) continue;
-    if (rect.top < contentTop - 0.5) continue;
-    if (rect.bottom > viewport.bottom + 0.5) continue;
-    return (id: 'book-$index', offset: contentTop - rect.top);
-  }
-  return null;
-}
-
-Future<_ManagedMemoryCache> _manyCachedBooks() async {
-  final cache = _ManagedMemoryCache();
-  for (var index = 0; index < 40; index++) {
-    final id = 'book-$index';
-    await cache.saveBook(
-      CachedBook(
-        id: id,
-        title: 'Book ${index + 1}',
-        chapters: [Chapter(itemId: '1', title: '缓存章节', volumeName: '')],
-      ),
-    );
-    await cache.write(bookId: id, chapterId: '1', title: '缓存章节', text: '缓存正文');
-  }
-  return cache;
-}
-
-Future<AppThemeStyleStore> pumpCacheBooksWithStyle(
+Future<void> pumpCacheBooksWithStyle(
   WidgetTester tester,
   ChapterCacheStore cache, {
-  required bool classic,
+  bool classic = true,
 }) async {
-  final store = AppThemeStyleStore()
-    ..value = classic ? AppThemeStyle.classic : AppThemeStyle.archive;
-  addTearDown(store.dispose);
   await tester.pumpWidget(
     AppUiHost(
-      store: store,
       home: CachedBooksPage(
         cacheStore: cache,
         readerStore: MemoryReaderStore(),
@@ -410,7 +303,6 @@ Future<AppThemeStyleStore> pumpCacheBooksWithStyle(
     ),
   );
   await tester.pumpAndSettle();
-  return store;
 }
 
 class _UnreadableHistoryStore extends MemoryReaderStore {

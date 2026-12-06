@@ -2,23 +2,18 @@
 // fqapp remains authoritative for preferences, reading engines and device I/O.
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../services/reader_device.dart';
 import '../../services/reader_preferences.dart';
-import '../app_ui/app_ui_scope.dart';
 import '../wenku/wenku_ui.dart';
 import 'reader_theme.dart';
-import 'reader_value_slider.dart';
 import 'settings/reader_font_picker_sheet.dart';
 import 'settings/reader_more_settings_sheet.dart';
-import 'settings/reader_settings_categories.dart';
 import 'settings/reader_settings_state.dart';
 import 'settings/reader_settings_widgets.dart';
 import 'settings/reader_turn_settings.dart';
-import 'settings/reader_typography_settings.dart';
 
 enum ReaderSettingsSection { all, appearance, operations }
 
@@ -53,9 +48,6 @@ Future<void> showReaderSettingsSheet({
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    // Classic keeps the old dimmed Material scrim; archive's plate shows the
-    // page through a transparent one.
-    barrierColor: AppUiScope.isClassic(context) ? null : Colors.transparent,
     // Dragging a value must not compete with the route's dismiss gesture.
     enableDrag: false,
     sheetAnimationStyle: noMotion ? AnimationStyle.noAnimation : null,
@@ -126,36 +118,16 @@ class ReaderAppearanceSheet extends StatefulWidget {
 }
 
 class _ReaderAppearanceSheetState
-    extends ReaderSettingsState<ReaderAppearanceSheet>
-    with SingleTickerProviderStateMixin {
+    extends ReaderSettingsState<ReaderAppearanceSheet> {
   @override
   ReaderPreferences get initialPreferences => widget.initialValue;
   @override
   ValueChanged<ReaderPreferences> get onPreferencesChanged => widget.onChanged;
 
-  late final AnimationController _expand = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 320),
-    value: 1,
-  );
-  final _bodyKey = GlobalKey();
-  final _contentsKey = GlobalKey();
   final _behaviorKey =
       GlobalKey<ReaderSettingsState<ReaderMoreSettingsSheet>>();
-  String? _category;
-  Rect? _categoryOrigin;
-  Key? _activeAdjustment;
   bool _closing = false;
   bool _brightnessPending = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _category = switch (widget.initialSection) {
-      ReaderSettingsSection.operations => 'operations',
-      _ => null,
-    };
-  }
 
   ReaderThemePreset get _displayPreset =>
       widget.einkOverride ? ReaderThemePreset.eink : value.themePreset;
@@ -166,21 +138,11 @@ class _ReaderAppearanceSheetState
       PerformanceScope.reduceMotionOf(context) ||
       !PerformanceScope.of(context).motion;
 
-  /// 分类内容总能退回分类网格：坞上只有「外观」「操作」两个入口，面板会
-  /// 直达某个分类，网格里的其余分类（书签等）也得走得到。
-  bool get _nested => _category != null;
   bool get _alive => mounted && !_closing;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_reduceMotion) _expand.value = 1;
-  }
 
   void _apply(ReaderPreferences next) {
     if (!_alive) return;
     commitPreferences(next);
-    if (_displayPreset.isEink) _expand.value = 1;
   }
 
   void _flushAll() {
@@ -192,52 +154,12 @@ class _ReaderAppearanceSheetState
     }
   }
 
-  void _preview(Key key, bool active) {
-    if (!_alive || (!active && _activeAdjustment != key)) return;
-    setState(() => _activeAdjustment = active ? key : null);
-    widget.onPreviewChanged?.call(active);
-  }
-
-  void _endPreview() {
-    if (_activeAdjustment == null) return;
-    _activeAdjustment = null;
-    widget.onPreviewChanged?.call(false);
-  }
-
   void _close([VoidCallback? action]) {
     if (!_alive) return;
     _flushAll();
-    _endPreview();
     _closing = true;
     Navigator.pop(context);
     action?.call();
-  }
-
-  void _returnCategories() {
-    if (!_alive) return;
-    _flushAll();
-    _expand.stop();
-    _endPreview();
-    setState(() => _category = null);
-  }
-
-  void _openCategory(String category, Rect? origin) {
-    if (!_alive) return;
-    if (category == 'bookmarks') {
-      _close(widget.onMarks);
-      return;
-    }
-    _flushAll();
-    _endPreview();
-    setState(() {
-      _categoryOrigin = origin;
-      _category = category;
-    });
-    if (_reduceMotion) {
-      _expand.value = 1;
-    } else {
-      _expand.forward(from: 0);
-    }
   }
 
   Future<void> _openFontPicker() async {
@@ -295,34 +217,11 @@ class _ReaderAppearanceSheetState
   void dispose() {
     _flushAll();
     _closing = true;
-    if (_activeAdjustment != null) {
-      final preview = widget.onPreviewChanged;
-      scheduleMicrotask(() => preview?.call(false));
-    }
-    _expand.dispose();
     super.dispose();
   }
 
-  Widget _adjustment(Widget child, [Key? key]) {
-    final active = _activeAdjustment != null;
-    final visible = !active || key == _activeAdjustment;
-    return Visibility(
-      visible: visible,
-      maintainSize: true,
-      maintainAnimation: true,
-      maintainState: true,
-      child: CustomPaint(
-        painter: ReaderAdjustmentPlate(
-          active && visible
-              ? _displayPreset.sheetColor.withValues(alpha: .98)
-              : Colors.transparent,
-        ),
-        child: child,
-      ),
-    );
-  }
-
-  Widget _buildClassic(BuildContext context) {
+  @override
+  Widget build(BuildContext context) {
     final preset = _displayPreset;
     final noMotion = _reduceMotion;
     final media = MediaQuery.of(context);
@@ -352,16 +251,12 @@ class _ReaderAppearanceSheetState
               _classicFontSizeRow(),
               _classicBackgroundRow(preset),
               if (value.useCustomImage && !_backgroundLocked)
-                _customImageSettings(classic: true),
+                _customImageSettings(),
               if (_backgroundLocked) _classicBackgroundLockNotice(preset),
               ReaderTurnSettings(value: value, onChanged: _apply),
               _spacingRow(),
               const ReaderSettingsDivider(),
               _classicActionsRow(),
-              // The dock's 操作/听书 entries open this panel directly. Archive
-              // shows only that category; classic keeps its old one-screen
-              // layout and appends the requested section inline so the entry
-              // still lands on the thing it names.
               if (inlineSection != null) ...[
                 const ReaderSettingsDivider(),
                 _behavior(inlineSection),
@@ -383,7 +278,6 @@ class _ReaderAppearanceSheetState
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) return;
         _flushAll();
-        _endPreview();
         _closing = true;
       },
       child: panel,
@@ -614,36 +508,23 @@ class _ReaderAppearanceSheetState
     );
   }
 
-  Widget _customImageSettings({bool classic = false}) => Column(
+  Widget _customImageSettings() => Column(
     children: [
-      if (classic)
-        ReaderSettingsRow(
-          label: '遮罩浓度',
-          child: Slider(
-            key: const ValueKey('reader-custom-image-overlay-opacity'),
-            value: value.customImageOverlayOpacity,
-            min: 0,
-            max: .8,
-            divisions: 16,
-            onChanged: (opacity) =>
-                _apply(value.copyWith(customImageOverlayOpacity: opacity)),
-            onChangeEnd: (_) => flushPreferences(),
-            semanticFormatterCallback: (opacity) =>
-                '遮罩浓度 ${(opacity * 100).round()}%',
-          ),
-        )
-      else
-        _slider(
-          id: 'reader-custom-image-overlay-opacity',
-          label: '遮罩浓度',
-          current: value.customImageOverlayOpacity,
+      ReaderSettingsRow(
+        label: '遮罩浓度',
+        child: Slider(
+          key: const ValueKey('reader-custom-image-overlay-opacity'),
+          value: value.customImageOverlayOpacity,
           min: 0,
           max: .8,
           divisions: 16,
-          format: (opacity) => '${(opacity * 100).round()}%',
-          apply: (preferences, opacity) =>
-              preferences.copyWith(customImageOverlayOpacity: opacity),
+          onChanged: (opacity) =>
+              _apply(value.copyWith(customImageOverlayOpacity: opacity)),
+          onChangeEnd: (_) => flushPreferences(),
+          semanticFormatterCallback: (opacity) =>
+              '遮罩浓度 ${(opacity * 100).round()}%',
         ),
+      ),
       ReaderSettingsChipRow(
         children: [
           for (final mode in ReaderImageOverlayMode.values)
@@ -797,415 +678,19 @@ class _ReaderAppearanceSheetState
     }
   }
 
-  Widget _slider({
-    required String id,
-    required String label,
-    required double current,
-    required double min,
-    required double max,
-    required int divisions,
-    required String Function(double) format,
-    required ReaderPreferences Function(ReaderPreferences, double) apply,
-  }) {
-    final key = ValueKey(id);
-    final category = _category;
-    void update(double next, {bool finish = false}) {
-      if (!_alive || category != _category) return;
-      _apply(apply(value, next));
-      if (finish) flushPreferences();
-    }
-
-    return _adjustment(
-      ReaderValueSlider(
-        sliderKey: key,
-        label: label,
-        value: current,
-        min: min,
-        max: max,
-        divisions: divisions,
-        format: format,
-        preset: _displayPreset,
-        onPreview: update,
-        onCommitted: (next) => update(next, finish: true),
-        onInteractionChanged: (active) => _preview(key, active),
-      ),
-      key,
-    );
-  }
-
-  List<ReaderSettingsCategory> get _categories => [
-    ReaderSettingsCategory(
-      'font',
-      '字体',
-      CupertinoIcons.textformat,
-      '${value.fontSize.round()} pt · ${value.fontWeight} 字重',
-    ),
-    ReaderSettingsCategory(
-      'paragraph',
-      '段落',
-      CupertinoIcons.text_alignleft,
-      '${value.lineHeight.toStringAsFixed(1)} 倍行距',
-    ),
-    const ReaderSettingsCategory(
-      'page',
-      '屏幕',
-      CupertinoIcons.rectangle,
-      '页边距 · 状态栏 · 阅读信息',
-    ),
-    ReaderSettingsCategory(
-      'theme',
-      '主题',
-      CupertinoIcons.paintbrush,
-      _displayPreset.label,
-    ),
-    // 翻页属于外观层面，坞上只有「外观」「操作」两个入口，所以它必须留在
-    // 外观网格里，否则翻页动画与自动翻页没有入口。
-    ReaderSettingsCategory(
-      'turn',
-      '翻页',
-      CupertinoIcons.arrow_left_right,
-      value.pageMode == ReaderPageMode.scroll ? '滚动 · 跨章设置' : '翻页动画 · 自动翻页',
-    ),
-    if (widget.initialSection != ReaderSettingsSection.appearance) ...[
-      ReaderSettingsCategory(
-        'operations',
-        '操作',
-        CupertinoIcons.hand_draw,
-        '点击区域 · 音量键 · 正文替换',
-      ),
-      if (widget.onMarks != null)
-        const ReaderSettingsCategory(
-          'bookmarks',
-          '书签',
-          CupertinoIcons.bookmark,
-          '保存阅读位置与摘录',
-        ),
-    ],
-  ];
-
-  String get _title => _category == null
-      ? widget.initialSection == ReaderSettingsSection.appearance
-            ? '外观'
-            : '阅读设置'
-      : _categories.where((item) => item.id == _category).firstOrNull?.title ??
-            '阅读设置';
-
-  Widget _typography(ReaderTypographyCategory category) =>
-      ReaderTypographySettings(
-        value: value,
-        onChanged: _apply,
-        backgroundLocked: _backgroundLocked,
-        category: category,
-        sliderBuilder: _slider,
-        decorate: _adjustment,
-      );
-
-  Widget _behavior(ReaderBehaviorCategory category) => _adjustment(
-    ReaderMoreSettingsSheet(
-      key: _behaviorKey,
-      initialValue: value,
-      onChanged: _apply,
-      einkOverride: widget.einkOverride,
-      backgroundLocked: _backgroundLocked,
-      category: category,
-      embedded: true,
-      onAction: (action) => _close(switch (action) {
-        ReaderMoreSettingsResult.textReplacement => widget.onTextReplacement,
-      }),
-    ),
+  Widget _behavior(ReaderBehaviorCategory category) => ReaderMoreSettingsSheet(
+    key: _behaviorKey,
+    initialValue: value,
+    onChanged: _apply,
+    einkOverride: widget.einkOverride,
+    backgroundLocked: _backgroundLocked,
+    category: category,
+    embedded: true,
+    onAction: (action) => _close(switch (action) {
+      ReaderMoreSettingsResult.textReplacement => widget.onTextReplacement,
+    }),
   );
 
-  List<Widget> _items(BuildContext context) => switch (_category) {
-    null => [
-      ReaderSettingsCategoryGrid(
-        categories: _categories,
-        onSelected: _openCategory,
-        reduceMotion: _reduceMotion,
-      ),
-    ],
-    'font' => [
-      _adjustment(
-        ReaderSettingsNavRow(
-          key: const ValueKey('reader-font-picker'),
-          label: value.builtinSerifFont
-              ? '字体 · 宋体'
-              : value.fontName.isEmpty
-              ? '字体'
-              : '字体 · ${value.fontName}',
-          onTap: _openFontPicker,
-        ),
-      ),
-      _typography(ReaderTypographyCategory.font),
-    ],
-    'paragraph' => [
-      _adjustment(_spacingRow()),
-      _typography(ReaderTypographyCategory.paragraph),
-    ],
-    'page' => [
-      _typography(ReaderTypographyCategory.page),
-      if (widget.deviceAvailable) ...[
-        _brightnessSlider(),
-        _adjustment(_followSystem()),
-      ],
-      _negativeBrightnessSlider(),
-      _behavior(ReaderBehaviorCategory.page),
-    ],
-    'theme' => [
-      _adjustment(_backgroundChoices()),
-      if (value.useCustomImage && !_backgroundLocked) _customImageSettings(),
-      if (_backgroundLocked)
-        _adjustment(
-          Text(
-            '全局墨水屏模式已开启，背景跟随全局设置',
-            style: TextStyle(
-              color: _displayPreset.mutedTextColor,
-              fontSize: 12,
-            ),
-          ),
-        ),
-      _behavior(ReaderBehaviorCategory.theme),
-    ],
-    'turn' => [
-      _adjustment(ReaderTurnSettings(value: value, onChanged: _apply)),
-      _autoTurn(),
-      _behavior(ReaderBehaviorCategory.turn),
-    ],
-    _ => [
-      _adjustment(ReaderTurnSettings(value: value, onChanged: _apply)),
-      _autoTurn(),
-      _behavior(ReaderBehaviorCategory.operations),
-    ],
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    // Classic restores the pre-#291 one-screen panel; archive keeps the
-    // Wenku8 category grid. Both branches own the same [value] (and therefore
-    // the same 120ms commit/flush), so a style switch under an open sheet
-    // loses neither a draft value nor the last pending write.
-    if (AppUiScope.isClassic(context)) return _buildClassic(context);
-    final preset = _displayPreset;
-    final noMotion = _reduceMotion;
-    final media = MediaQuery.of(context);
-    Widget panel = ReaderSettingsTheme(
-      preset: preset,
-      child: Theme(
-        data: preset.theme(Theme.of(context)),
-        child: MediaQuery(
-          data: media.copyWith(
-            disableAnimations: noMotion,
-            highContrast: media.highContrast || preset.isEink,
-          ),
-          child: Builder(
-            builder: (context) {
-              final body = SingleChildScrollView(
-                key: ValueKey('reader-settings-scroll-${_category ?? 'grid'}'),
-                primary: false,
-                // Freeze scrolling as well as layout while a value owns the pointer.
-                physics: _activeAdjustment == null
-                    ? null
-                    : const NeverScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: _items(context),
-                ),
-              );
-              final contents = Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _adjustment(
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-                      child: Row(
-                        children: [
-                          if (_nested)
-                            GlassIconButton(
-                              key: const ValueKey('reader-settings-back'),
-                              icon: CupertinoIcons.chevron_back,
-                              label:
-                                  widget.initialSection ==
-                                      ReaderSettingsSection.appearance
-                                  ? '返回外观分类'
-                                  : '返回阅读设置分类',
-                              onPressed: _returnCategories,
-                            )
-                          else
-                            const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              _title,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          GlassIconButton(
-                            key: const ValueKey('reader-settings-close'),
-                            icon: CupertinoIcons.xmark,
-                            label: '关闭$_title',
-                            onPressed: _close,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Flexible(
-                    child: SizedBox(
-                      key: _bodyKey,
-                      child: AnimatedBuilder(
-                        animation: _expand,
-                        child: body,
-                        builder: (context, child) {
-                          final progress = _category == null || noMotion
-                              ? 1.0
-                              : Curves.easeOutCubic.transform(_expand.value);
-                          return ClipPath(
-                            key: const ValueKey(
-                              'reader-settings-category-reveal',
-                            ),
-                            clipper: ReaderCategoryRevealClipper(
-                              _categoryOrigin,
-                              _bodyKey,
-                              progress,
-                            ),
-                            child: Opacity(
-                              opacity: .35 + progress * .65,
-                              child: child,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                ],
-              );
-              final retainedContents = KeyedSubtree(
-                key: _contentsKey,
-                child: contents,
-              );
-              return DecoratedBox(
-                decoration: BoxDecoration(
-                  color: _activeAdjustment == null
-                      ? preset.sheetColor
-                      : Colors.transparent,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(24),
-                  ),
-                ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: media.size.height * .82,
-                  ),
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        bottom: media.padding.bottom + media.viewInsets.bottom,
-                      ),
-                      // A zero-duration RenderAnimatedSize notifies from its
-                      // own layout on this SDK. Bypass it for reduced motion;
-                      // a GlobalKey retains active slider state if that policy
-                      // changes at runtime. Preview preserves every layout slot
-                      // and therefore does not need a new size transition.
-                      child: noMotion
-                          ? retainedContents
-                          : AnimatedSize(
-                              duration: const Duration(milliseconds: 320),
-                              alignment: Alignment.topCenter,
-                              curve: Curves.easeOutCubic,
-                              child: retainedContents,
-                            ),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-    // Keep scope ancestry stable when the user changes paper or runtime
-    // motion settings; an active slider must never be remounted mid-pointer.
-    panel = PerformanceScope(
-      preferences: preset.isEink
-          ? const PerformancePreferences(enabled: true)
-          : PerformanceScope.of(context),
-      explicitReduceMotion: noMotion,
-      child: panel,
-    );
-    return PopScope<void>(
-      canPop: !_nested,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) {
-          _flushAll();
-          _endPreview();
-          _closing = true;
-        } else if (_nested) {
-          _returnCategories();
-        }
-      },
-      child: panel,
-    );
-  }
-
-  Widget _brightnessSlider() {
-    const key = ValueKey('reader-brightness');
-    void change(double level) {
-      if (!_alive || _category != 'page') return;
-      setState(
-        () => value = value.copyWith(
-          brightness: level,
-          followSystemBrightness: false,
-        ),
-      );
-      _brightnessPending = true;
-      widget.onBrightness(level);
-    }
-
-    return _adjustment(
-      ReaderValueSlider(
-        sliderKey: key,
-        label: '亮度',
-        value: value.followSystemBrightness
-            ? widget.systemBrightness ?? value.brightness
-            : value.brightness,
-        min: .02,
-        max: 1,
-        format: (n) => '${(n * 100).round()}%',
-        preset: _displayPreset,
-        onPreview: change,
-        onCommitted: (level) {
-          if (!_alive || _category != 'page') return;
-          change(level);
-          _brightnessPending = false;
-          widget.onBrightnessEnd();
-        },
-        onInteractionChanged: (active) => _preview(key, active),
-      ),
-      key,
-    );
-  }
-
-  Widget _negativeBrightnessSlider() => _slider(
-    id: 'reader-negative-brightness',
-    label: '正文压暗',
-    current: value.negativeBrightness,
-    min: ReaderPreferences.minNegativeBrightness,
-    max: ReaderPreferences.maxNegativeBrightness,
-    divisions: 30,
-    format: (level) => '${(level * 100).round()}%',
-    apply: (preferences, level) =>
-        preferences.copyWith(negativeBrightness: level),
-  );
-
-  /// One shared action for both renderers: settle pending edits, flip the
-  /// local display flag, then let the reader page apply/receive the device
-  /// brightness. Classic used to bind the Align-returning builder itself as
-  /// `onPressed`, so a tap only built a discarded widget.
   void _toggleFollowSystem() {
     if (!_alive) return;
     _flushAll();
@@ -1216,28 +701,6 @@ class _ReaderAppearanceSheetState
     );
     widget.onFollowSystem();
   }
-
-  Widget _followSystem() => Align(
-    alignment: Alignment.centerRight,
-    child: GlassTextButton(
-      key: const ValueKey('reader-follow-system'),
-      compact: true,
-      selected: value.followSystemBrightness,
-      onPressed: _toggleFollowSystem,
-      child: const Text('跟随系统', style: TextStyle(fontSize: 12)),
-    ),
-  );
-
-  Widget _autoTurn() => _adjustment(
-    ReaderSettingsNavRow(
-      key: const ValueKey('reader-auto-turn'),
-      label: widget.autoTurnActive ? '停止自动翻页' : '自动翻页',
-      icon: widget.autoTurnActive
-          ? LucideIcons.circle_pause
-          : LucideIcons.circle_play,
-      onTap: widget.onAutoTurn == null ? null : () => _close(widget.onAutoTurn),
-    ),
-  );
 
   Widget _spacingRow() => ReaderSettingsRow(
     label: '间距',
@@ -1268,96 +731,6 @@ class _ReaderAppearanceSheetState
       ],
     ),
   );
-
-  Widget _backgroundChoices() => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: [
-        for (final choice in ReaderThemePreset.values)
-          Semantics(
-            selected:
-                choice == _displayPreset &&
-                (_backgroundLocked ||
-                    (!value.useCustomImage &&
-                        value.customBackgroundColor == null)),
-            button: true,
-            label: '${choice.label}阅读背景',
-            child: GlassTextButton(
-              key: ValueKey('reader-theme-${choice.name}'),
-              selected:
-                  choice == _displayPreset &&
-                  (_backgroundLocked ||
-                      (!value.useCustomImage &&
-                          value.customBackgroundColor == null)),
-              onPressed: _backgroundLocked
-                  ? null
-                  : () => _apply(
-                      value.copyWith(
-                        themePreset: choice,
-                        clearCustomBackground: true,
-                        useCustomImage: false,
-                      ),
-                    ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 18,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      color: choice.backgroundColor,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: _displayPreset.borderColor),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(choice.label),
-                ],
-              ),
-            ),
-          ),
-        _customImageChoice(),
-      ],
-    ),
-  );
-
-  Widget _customImageChoice() {
-    final selected = value.useCustomImage && !_backgroundLocked;
-    return Semantics(
-      selected: selected,
-      button: !_backgroundLocked,
-      enabled: !_backgroundLocked,
-      label: '自定义图片阅读背景',
-      child: GlassTextButton(
-        key: const ValueKey('reader-theme-customImage'),
-        selected: selected,
-        onPressed: _backgroundLocked
-            ? null
-            : () async {
-                if (value.customImagePath.isEmpty) {
-                  await _openBackgroundImagePicker();
-                } else {
-                  _apply(
-                    value.copyWith(
-                      useCustomImage: true,
-                      clearCustomBackground: true,
-                    ),
-                  );
-                }
-              },
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(LucideIcons.image, size: 18),
-            const SizedBox(width: 6),
-            const Text('自定义图片'),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 /// 字号步进器：A− / 当前字号 / A+（pre-#291 panel control，M3 之前的圆角块）。

@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../../services/reader_preferences.dart';
-import '../../app_ui/app_ui_scope.dart';
 import '../reader_tap_zone_sheet.dart';
 import 'reader_settings_state.dart';
 import 'reader_typography_settings.dart';
@@ -29,7 +28,6 @@ Future<ReaderMoreSettingsResult?> showReaderMoreSettings({
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    barrierColor: AppUiScope.isClassic(context) ? null : Colors.transparent,
     clipBehavior: Clip.antiAlias,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -149,9 +147,7 @@ class _ReaderMoreSettingsSheetState
       widget.category == category;
 
   bool get _compactForm =>
-      AppUiScope.isClassic(context) &&
-      widget.category == ReaderBehaviorCategory.all &&
-      !widget.embedded;
+      widget.category == ReaderBehaviorCategory.all && !widget.embedded;
 
   @override
   Widget build(BuildContext context) {

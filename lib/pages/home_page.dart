@@ -8,8 +8,6 @@ import '../models/search_discovery.dart';
 import '../models/media_item.dart';
 import '../services/api_client.dart';
 import '../services/app_log.dart';
-import '../services/app_style_tokens.dart';
-import '../services/app_theme_style.dart';
 import '../services/book_open_preferences.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/frame_stats.dart';
@@ -21,16 +19,11 @@ import '../widgets/home/classic_home_feed_states.dart';
 import '../widgets/home/classic_home_skeleton.dart';
 import '../widgets/home/classic_home_stream_footer.dart';
 import '../widgets/home/home_hero.dart';
-import '../widgets/home/home_archive.dart';
-import '../widgets/home/home_cell_blocks.dart';
 import '../widgets/home/home_cell_renderers.dart';
 import '../widgets/home/home_design.dart';
-import '../widgets/home/home_feed_states.dart';
-import '../widgets/home/home_masthead.dart';
 import '../widgets/home/home_media_card.dart';
 import '../widgets/home/home_reading_row.dart';
 import '../widgets/home/home_shelf.dart';
-import '../widgets/home/home_skeleton.dart';
 import '../widgets/home/home_tab_bar.dart';
 import '../widgets/home/ugc_story_feed.dart';
 import '../widgets/tab_swipe_area.dart';
@@ -137,10 +130,6 @@ class _HomePageState extends ConsumerState<HomePage> {
   Timer? _loadMoreTimer;
   bool _visible = false;
 
-  /// Cached slivers capture geometry/props as well as data. Include the
-  /// interpolated radius so AnimatedTheme cannot leave a halfway value cached.
-  (AppThemeStyle, bool, double)? _presentationKey;
-
   /// Item keys whose entrance animation already played. A sliver disposes the
   /// children that leave its cache extent, so without this each scroll back up
   /// the feed replays a fade layer for every card it re-mounts.
@@ -215,19 +204,6 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final tokens = AppStyleTokens.of(context);
-    final presentationKey = (
-      tokens.style,
-      tokens.showDecorativeCodes,
-      tokens.coverRadius,
-    );
-    if (_presentationKey != presentationKey) {
-      _presentationKey = presentationKey;
-      _gridSliver = null;
-      _blocksBody = null;
-      _tabBodies.clear();
-      _tabBodyKeys.clear();
-    }
     final visible =
         shellVisibleTab.value == null ||
         shellVisibleTab.value == widget.shellIndex;
@@ -392,28 +368,20 @@ class _HomePageState extends ConsumerState<HomePage> {
             bottom: false,
             child: Column(
               children: [
-                ...[
-                  if (AppStyleTokens.of(context).isClassic)
-                    HomeHero(
-                      onSearch: _openSearch,
-                      onCategory: _openCategory,
-                      cueLoader: widget.cueLoader,
-                    )
-                  else
-                    HomeMasthead(
-                      onSearch: _openSearch,
-                      onCategory: _openCategory,
-                    ),
-                  ValueListenableBuilder<double>(
-                    valueListenable: _tabProgress,
-                    builder: (context, progress, _) => HomeTabBar(
-                      selectedIndex: selected,
-                      onSelect: selectVisible,
-                      categories: categories,
-                      progress: progress,
-                    ),
+                HomeHero(
+                  onSearch: _openSearch,
+                  onCategory: _openCategory,
+                  cueLoader: widget.cueLoader,
+                ),
+                ValueListenableBuilder<double>(
+                  valueListenable: _tabProgress,
+                  builder: (context, progress, _) => HomeTabBar(
+                    selectedIndex: selected,
+                    onSelect: selectVisible,
+                    categories: categories,
+                    progress: progress,
                   ),
-                ],
+                ),
                 Expanded(
                   // Headers stay outside both the horizontal transform and
                   // the vertical viewport, including loading/error states.
@@ -527,30 +495,20 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  Widget _skeleton() => AppStyleTokens.of(context).isClassic
-      ? const ClassicHomeSkeleton()
-      : const HomeSkeleton();
+  Widget _skeleton() => const ClassicHomeSkeleton();
 
   List<Widget> _contentSlivers(HomeState state, double gridWidth) {
-    final classic = AppStyleTokens.of(context).isClassic;
     if (state.error != null &&
         state.items.isEmpty &&
         _cellsOfCurrentTab(state).isEmpty) {
       return [
         SliverToBoxAdapter(
-          child: classic
-              ? ClassicHomeFeedError(
-                  headline: '故事还在路上',
-                  message: '暂时无法加载推荐，稍后再试一次。',
-                  detail: state.error!,
-                  onRetry: _refresh,
-                )
-              : HomeFeedError(
-                  headline: '故事还在路上',
-                  message: '暂时无法加载推荐，稍后再试一次。',
-                  detail: state.error!,
-                  onRetry: _refresh,
-                ),
+          child: ClassicHomeFeedError(
+            headline: '故事还在路上',
+            message: '暂时无法加载推荐，稍后再试一次。',
+            detail: state.error!,
+            onRetry: _refresh,
+          ),
         ),
       ];
     }
@@ -591,32 +549,19 @@ class _HomePageState extends ConsumerState<HomePage> {
       // `alx.xml` points its `SkeletonLayout` at `cmc`, so a cold first load
       // paints the skeleton rather than a spinner.
       if (_hadContent) {
-        return [
-          SliverToBoxAdapter(
-            child: classic
-                ? const ClassicHomeFeedLoading()
-                : const HomeFeedLoading(),
-          ),
-        ];
+        return const [SliverToBoxAdapter(child: ClassicHomeFeedLoading())];
       }
       return [SliverToBoxAdapter(child: _skeleton())];
     }
     return [
       SliverFillRemaining(
         hasScrollBody: false,
-        child: classic
-            ? ClassicHomeFeedEmpty(
-                title: '暂无内容',
-                message: '换个分类，或刷新发现新故事',
-                actionLabel: '刷新推荐',
-                onRefresh: _refresh,
-              )
-            : HomeFeedEmpty(
-                title: '暂无内容',
-                message: '换个分类，或刷新发现新故事',
-                actionLabel: '刷新推荐',
-                onRefresh: _refresh,
-              ),
+        child: ClassicHomeFeedEmpty(
+          title: '暂无内容',
+          message: '换个分类，或刷新发现新故事',
+          actionLabel: '刷新推荐',
+          onRefresh: _refresh,
+        ),
       ),
     ];
   }
@@ -792,24 +737,12 @@ class _HomePageState extends ConsumerState<HomePage> {
     ];
   }
 
-  Widget _gridHeader(HomeState state) => AppStyleTokens.of(context).isClassic
-      ? HomeSectionHeader(title: _gridTitle(state))
-      : HomeSectionLabel(code: _gridCode(state), title: _gridTitle(state));
-
-  /// 分区编号：排行榜占了 01，网格就是 02；没有排行榜时网格自己从 01 起。
-  String _gridCode(HomeState state) {
-    final hasRank = _cellsOfCurrentTab(
-      state,
-    ).any((cell) => cell.showType == kHomeCellRank);
-    return hasRank ? '02 / FOR YOU' : '01 / FOR YOU';
-  }
+  Widget _gridHeader(HomeState state) =>
+      HomeSectionHeader(title: _gridTitle(state));
 
   /// One book grid: cover, title, one meta line, nothing else.
   Widget _gridBody(List<MediaItem> entries, double gridWidth) {
     final cardWidth = homeShelfCardWidth(context, gridWidth);
-    final tokens = AppStyleTokens.of(context);
-    final classic = tokens.isClassic;
-    final radius = classic ? 12.0 : tokens.coverRadius;
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: homeGutter),
       sliver: SliverGrid(
@@ -825,9 +758,8 @@ class _HomePageState extends ConsumerState<HomePage> {
             child: HomeMediaCard(
               item: item,
               coverWidth: cardWidth,
-              radius: radius,
-              titleSize: classic ? 15 : homeCardTitleSize,
-              archiveCode: classic ? null : homeFileCode(item),
+              radius: 12.0,
+              titleSize: 15,
               onTap: () => _openItem(item),
             ),
           );
@@ -843,34 +775,18 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   /// 流尾三态：加载中 / 追加失败可重试 / 已到底。
   Widget _footer(HomeState state) {
-    if (AppStyleTokens.of(context).isClassic) {
-      if (state.isLoadMore) {
-        return const SliverToBoxAdapter(
-          child: ClassicHomeStreamFooter.loading(),
-        );
-      }
-      if (state.error != null) {
-        return SliverToBoxAdapter(
-          child: ClassicHomeStreamFooter.retry(onRetry: _retryLoadMore),
-        );
-      }
-      if (!state.hasMore) {
-        return const SliverToBoxAdapter(child: ClassicHomeStreamFooter.done());
-      }
-      return const SliverToBoxAdapter(child: SizedBox.shrink());
-    }
     if (state.isLoadMore) {
-      return SliverToBoxAdapter(
-        child: HomeStreamFooter.loading(onRetry: _retryLoadMore),
+      return const SliverToBoxAdapter(
+        child: ClassicHomeStreamFooter.loading(),
       );
     }
     if (state.error != null) {
       return SliverToBoxAdapter(
-        child: HomeStreamFooter.retry(onRetry: _retryLoadMore),
+        child: ClassicHomeStreamFooter.retry(onRetry: _retryLoadMore),
       );
     }
     if (!state.hasMore) {
-      return const SliverToBoxAdapter(child: HomeStreamFooter.done());
+      return const SliverToBoxAdapter(child: ClassicHomeStreamFooter.done());
     }
     return const SliverToBoxAdapter(child: SizedBox.shrink());
   }

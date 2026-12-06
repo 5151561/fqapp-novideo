@@ -15,7 +15,7 @@ import 'package:fqapp/main.dart';
 import 'package:fqapp/pages/api_service_page.dart';
 import 'package:fqapp/pages/cached_books_page.dart';
 import 'package:fqapp/pages/home_page.dart';
-import 'package:fqapp/widgets/home/home_skeleton.dart';
+import 'package:fqapp/widgets/home/classic_home_skeleton.dart';
 
 import 'support/pump_until.dart';
 
@@ -40,13 +40,13 @@ void main() {
     // 等待文案与转圈都消失了，只剩骨架占住版式。
     expect(find.text('正在读取本地数据…'), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.byType(HomeSkeleton), findsOneWidget);
+    expect(find.byType(ClassicHomeSkeleton), findsOneWidget);
     expect(find.text('ready'), findsNothing);
 
     pending.complete();
     await pumpUntilFound(tester, find.text('ready'));
     expect(find.text('ready'), findsOneWidget);
-    expect(find.byType(HomeSkeleton), findsNothing);
+    expect(find.byType(ClassicHomeSkeleton), findsNothing);
   });
 
   testWidgets('本地服务还没起来时界面先出来，不再整屏遮罩', (tester) async {

@@ -11,11 +11,9 @@ import 'package:fqapp/pages/ai_reading/settings/ai_book_settings_page.dart';
 import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/app_theme.dart';
-import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/catalogue_order_preferences.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/shelf_store.dart';
-import 'package:fqapp/widgets/app_ui/app_ui_scope.dart';
 import 'package:fqapp/widgets/detail/classic_detail_read_bar.dart';
 import 'package:fqapp/widgets/detail/detail_chapter_row.dart';
 import 'package:fqapp/widgets/detail/detail_cover_tile.dart';
@@ -58,7 +56,7 @@ void main() {
       tester,
     ) async {
       final requests = <String>[];
-      final store = await _pumpClassic(
+      await _pumpClassic(
         tester,
         requests: requests,
         withProgress: true,
@@ -69,7 +67,6 @@ void main() {
           'tags': '废土,群像',
         },
       );
-      addTearDown(store.dispose);
 
       expect(find.byKey(const Key('detail_classic_page')), findsOneWidget);
       // The archive shell and its glass dock are gone, not hidden behind it.
@@ -133,12 +130,11 @@ void main() {
 
     testWidgets('the primary pill resumes the saved chapter', (tester) async {
       final observer = _RouteObserver();
-      final store = await _pumpClassic(
+      await _pumpClassic(
         tester,
         observer: observer,
         withProgress: true,
       );
-      addTearDown(store.dispose);
 
       expect(find.text('继续阅读 · 第23章'), findsOneWidget);
       await tester.tap(find.byKey(const Key('detail_read_button')));
@@ -154,8 +150,7 @@ void main() {
 
     testWidgets('全部 opens the searchable directory sheet', (tester) async {
       final observer = _RouteObserver();
-      final store = await _pumpClassic(tester, observer: observer);
-      addTearDown(store.dispose);
+      await _pumpClassic(tester, observer: observer);
 
       final openAll = find.byKey(const Key('detail_directory_button'));
       expect(openAll, findsOneWidget);
@@ -189,8 +184,7 @@ void main() {
     });
 
     testWidgets('下载 opens the same whole-book sheet', (tester) async {
-      final store = await _pumpClassic(tester);
-      addTearDown(store.dispose);
+      await _pumpClassic(tester);
 
       await tester.tap(find.byKey(const Key('detail_action_下载')));
       await tester.pumpAndSettle();
@@ -230,7 +224,7 @@ void main() {
     testWidgets('评论 stays reachable from the classic 书评 section', (
       tester,
     ) async {
-      final store = await _pumpClassic(
+      await _pumpClassic(
         tester,
         extras: const DetailExtras(
           comments: BookCommentPage(
@@ -239,7 +233,6 @@ void main() {
           ),
         ),
       );
-      addTearDown(store.dispose);
 
       expect(find.text('很好看的一本书'), findsOneWidget);
       await tester.tap(find.byKey(const Key('detail_reviews_more')));
@@ -251,8 +244,7 @@ void main() {
     testWidgets('a real tap on 入架 writes through the shared ShelfStore', (
       tester,
     ) async {
-      final store = await _pumpClassic(tester);
-      addTearDown(store.dispose);
+      await _pumpClassic(tester);
 
       final pill = find.byKey(const Key('detail_shelf_button'));
       expect(pill, findsOneWidget);
@@ -277,8 +269,7 @@ void main() {
     });
 
     testWidgets('目录 failure keeps the preview retryable', (tester) async {
-      final store = await _pumpClassic(tester, directoryFails: true);
-      addTearDown(store.dispose);
+      await _pumpClassic(tester, directoryFails: true);
 
       expect(find.byKey(const Key('detail_inline_error')), findsOneWidget);
       expect(find.text('加载失败，请稍后重试'), findsOneWidget);
@@ -298,8 +289,7 @@ void main() {
       testWidgets('${media.kind} keeps its own primary label and entries', (
         tester,
       ) async {
-        final store = await _pumpClassic(tester, item: _item(media.kind));
-        addTearDown(store.dispose);
+        await _pumpClassic(tester, item: _item(media.kind));
 
         expect(find.text(media.label), findsOneWidget);
         // 听书入口已随朗读功能移除。
@@ -322,8 +312,7 @@ void main() {
   group('classic detail appearance', () {
     for (final brightness in [Brightness.light, Brightness.dark]) {
       testWidgets('renders on ${brightness.name} surfaces', (tester) async {
-        final store = await _pumpClassic(tester, brightness: brightness);
-        addTearDown(store.dispose);
+        await _pumpClassic(tester, brightness: brightness);
 
         expect(tester.takeException(), isNull);
         expect(find.byKey(const Key('detail_classic_page')), findsOneWidget);
@@ -338,12 +327,11 @@ void main() {
     testWidgets('a long title and a 320dp screen do not overflow', (
       tester,
     ) async {
-      final store = await _pumpClassic(
+      await _pumpClassic(
         tester,
         size: const Size(320, 560),
         item: _book.copyWith(title: '开局废弃宗门，我召唤了大帝长老，然后在诸天万界开了一家书店'),
       );
-      addTearDown(store.dispose);
 
       expect(tester.takeException(), isNull);
       // The AppBar title ellipsizes instead of pushing the entries off screen.
@@ -363,7 +351,7 @@ void main() {
     testWidgets('书评 uses the old header and 全部 entry, no archive glass', (
       tester,
     ) async {
-      final store = await _pumpClassic(
+      await _pumpClassic(
         tester,
         extras: const DetailExtras(
           comments: BookCommentPage(
@@ -372,7 +360,6 @@ void main() {
           ),
         ),
       );
-      addTearDown(store.dispose);
 
       final header = find.byKey(const Key('detail_reviews_header'));
       expect(header, findsOneWidget);
@@ -395,47 +382,6 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('档案 书评 keeps the archive header and glass entry', (
-      tester,
-    ) async {
-      final store = AppThemeStyleStore();
-      addTearDown(store.dispose);
-      await store.select(AppThemeStyle.archive);
-      await tester.binding.setSurfaceSize(const Size(393, 852));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(
-        _host(
-          store: store,
-          home: DetailPage(
-            item: _book,
-            readerStore: MemoryReaderStore(),
-            chapterCache: MemoryChapterCache(),
-            extrasLoader: (_) async => const DetailExtras(
-              comments: BookCommentPage(
-                comments: [
-                  BookComment(id: 'c1', text: '很好看的一本书', userName: '读者甲'),
-                ],
-                totalCount: 1,
-              ),
-            ),
-            detailLoader: (id, {String tab = '小说'}) async => {
-              'data': {'abstract': '一段故事。'},
-            },
-            directoryLoader: (id, {String tab = '小说'}) async => [_chapters],
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final header = find.byKey(const Key('detail_reviews_header'));
-      expect(
-        find.descendant(of: header, matching: find.byType(ArchiveSection)),
-        findsOneWidget,
-      );
-      expect(find.byType(GlassTextButton), findsWidgets);
-      expect(find.text('03 / REVIEWS'), findsOneWidget);
-    });
-
     testWidgets('the 目录 preview keeps the original order when 倒序 is saved', (
       tester,
     ) async {
@@ -445,8 +391,7 @@ void main() {
       CatalogueOrderPreferences.instance.resetForTest();
       addTearDown(CatalogueOrderPreferences.instance.resetForTest);
 
-      final store = await _pumpClassic(tester, chapters: 20);
-      addTearDown(store.dispose);
+      await _pumpClassic(tester, chapters: 20);
 
       // The persisted order belongs to the 档案 inline catalogue; the classic
       // preview is always the reader's own slice in catalogue order.
@@ -464,8 +409,7 @@ void main() {
     testWidgets('the directory sheet sorts this visit and resets on reopen', (
       tester,
     ) async {
-      final store = await _pumpClassic(tester, chapters: 20);
-      addTearDown(store.dispose);
+      await _pumpClassic(tester, chapters: 20);
 
       Future<void> openSheet() async {
         await tester.tap(find.byKey(const Key('detail_directory_button')));
@@ -499,7 +443,7 @@ void main() {
     });
 
     testWidgets('经典书评标题与正文、条目共用同一条 gutter', (tester) async {
-      final store = await _pumpClassic(
+      await _pumpClassic(
         tester,
         extras: const DetailExtras(
           comments: BookCommentPage(
@@ -508,7 +452,6 @@ void main() {
           ),
         ),
       );
-      addTearDown(store.dispose);
 
       final titleX = tester.getTopLeft(find.text('书评')).dx;
       final bodyX = tester
@@ -525,14 +468,10 @@ void main() {
     });
 
     testWidgets('经典书评 flush 场景同样只有一层 gutter', (tester) async {
-      final store = AppThemeStyleStore();
-      addTearDown(store.dispose);
-      await store.select(AppThemeStyle.classic);
       await tester.binding.setSurfaceSize(const Size(393, 852));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
         _host(
-          store: store,
           home: Scaffold(
             body: DetailReviews(
               page: const BookCommentPage(
@@ -558,54 +497,12 @@ void main() {
       expect(rowX, closeTo(0, 0.5));
     });
 
-    testWidgets('档案书评 flush 分支仍是零外层 gutter', (tester) async {
-      final store = AppThemeStyleStore();
-      addTearDown(store.dispose);
-      await store.select(AppThemeStyle.archive);
-      await tester.binding.setSurfaceSize(const Size(393, 852));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(
-        _host(
-          store: store,
-          home: Scaffold(
-            body: DetailReviews(
-              page: const BookCommentPage(
-                comments: [
-                  BookComment(id: 'c1', text: '很好看的一本书', userName: '读者甲'),
-                ],
-                totalCount: 1,
-              ),
-              bookId: 'book',
-              flush: true,
-              onOpenAll: () {},
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('detail_reviews_header')),
-          matching: find.byType(ArchiveSection),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        tester.getTopLeft(find.text('书评')).dx,
-        closeTo(
-          tester.getTopLeft(find.byKey(const ValueKey('detail_review_c1'))).dx,
-          0.5,
-        ),
-      );
-    });
-
     testWidgets('整本下载 starts from the classic bar and shows progress', (
       tester,
     ) async {
       final cache = MemoryChapterCache();
       final fetched = <String>[];
-      final store = await _pumpClassic(
+      await _pumpClassic(
         tester,
         cache: cache,
         chapters: 4,
@@ -618,7 +515,6 @@ void main() {
           ).toCacheText();
         },
       );
-      addTearDown(store.dispose);
 
       await tester.tap(find.byKey(const Key('detail_action_下载')));
       await tester.pumpAndSettle();
@@ -652,8 +548,7 @@ void main() {
       tester,
     ) async {
       final observer = _RouteObserver();
-      final store = await _pumpClassic(tester, observer: observer);
-      addTearDown(store.dispose);
+      await _pumpClassic(tester, observer: observer);
       final context = tester.element(find.byType(DetailPage));
 
       await tester.tap(find.byKey(const Key('detail_action_ai')));
@@ -668,85 +563,19 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   });
-
-  group('style scope', () {
-    testWidgets('switching to 档案 keeps the page state and the loaded data', (
-      tester,
-    ) async {
-      final requests = <String>[];
-      final store = await _pumpClassic(tester, requests: requests);
-      addTearDown(store.dispose);
-
-      expect(find.byType(ClassicDetailReadBar), findsOneWidget);
-      expect(requests, ['小说:book', '小说:book']);
-
-      await store.select(AppThemeStyle.archive);
-      await tester.pumpAndSettle();
-      // Same State: no second request, no second page element.
-      expect(requests, ['小说:book', '小说:book']);
-      expect(find.byType(WenkuPage), findsOneWidget);
-      expect(find.byType(ClassicDetailReadBar), findsNothing);
-      expect(find.byType(DetailArchiveDock), findsOneWidget);
-      expect(find.text('02 / CONTENTS'), findsOneWidget);
-
-      await store.select(AppThemeStyle.classic);
-      await tester.pumpAndSettle();
-      expect(requests, ['小说:book', '小说:book']);
-      expect(find.byType(ClassicDetailReadBar), findsOneWidget);
-      expect(find.text('01 / SYNOPSIS'), findsNothing);
-    });
-
-    testWidgets('an archive scope stays on the ported layout', (tester) async {
-      final store = AppThemeStyleStore();
-      addTearDown(store.dispose);
-      await store.select(AppThemeStyle.archive);
-      await tester.binding.setSurfaceSize(const Size(393, 852));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-
-      await tester.pumpWidget(
-        _host(
-          store: store,
-          home: DetailPage(
-            item: _book,
-            readerStore: MemoryReaderStore(),
-            chapterCache: MemoryChapterCache(),
-            detailLoader: (id, {String tab = '小说'}) async => {},
-            directoryLoader: (id, {String tab = '小说'}) async => [_chapters],
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byType(WenkuPage), findsOneWidget);
-      expect(find.byType(ClassicDetailReadBar), findsNothing);
-      expect(find.text('02 / CONTENTS'), findsOneWidget);
-      expect(find.byKey(const Key('detail_preview_chapters')), findsNothing);
-      expect(find.byKey(const Key('detail_page_title')), findsOneWidget);
-      final primary = tester.widget<GlassPillButton>(
-        find.byKey(const Key('detail_read_button')),
-      );
-      expect(primary.onPressed, isNotNull);
-    });
-  });
 }
 
 Widget _host({
-  required AppThemeStyleStore store,
   required Widget home,
   Brightness brightness = Brightness.light,
   List<NavigatorObserver> observers = const [],
-}) => ValueListenableBuilder<AppThemeStyle>(
-  valueListenable: store,
-  builder: (context, style, _) => MaterialApp(
-    navigatorObservers: observers,
-    theme: AppTheme.createTheme(brightness, style: style),
-    builder: (context, child) =>
-        AppUiScope(store: store, child: child ?? const SizedBox.shrink()),
-    home: home,
-  ),
+}) => MaterialApp(
+  navigatorObservers: observers,
+  theme: AppTheme.createTheme(brightness),
+  home: home,
 );
 
-Future<AppThemeStyleStore> _pumpClassic(
+Future<void> _pumpClassic(
   WidgetTester tester, {
   MediaItem? item,
   Size size = const Size(393, 852),
@@ -761,8 +590,6 @@ Future<AppThemeStyleStore> _pumpClassic(
   int chapters = 30,
   Map<String, dynamic>? detailData,
 }) async {
-  final store = AppThemeStyleStore();
-  await store.select(AppThemeStyle.classic);
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -771,7 +598,6 @@ Future<AppThemeStyleStore> _pumpClassic(
   final book = item ?? _book;
   await tester.pumpWidget(
     _host(
-      store: store,
       brightness: brightness,
       observers: observer == null ? const [] : [observer],
       home: DetailPage(
@@ -815,7 +641,6 @@ Future<AppThemeStyleStore> _pumpClassic(
     ),
   );
   await tester.pumpAndSettle();
-  return store;
 }
 
 final _book = MediaItem(
@@ -827,11 +652,6 @@ final _book = MediaItem(
   ep: '',
   kind: 'book',
 );
-
-final _chapters = <Chapter>[
-  Chapter(itemId: 'first', title: '第一章', volumeName: ''),
-  Chapter(itemId: 'second', title: '第二章', volumeName: ''),
-];
 
 MediaItem _item(String kind) => MediaItem(
   id: 'book',

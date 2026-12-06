@@ -7,14 +7,12 @@ import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/ai_reading/ai_chapter_snapshot.dart';
 import 'package:fqapp/services/ai_reading/ai_controller.dart';
 import 'package:fqapp/services/ai_reading/ai_settings.dart';
-import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_bookmark_store.dart';
 import 'package:fqapp/services/reader_device.dart';
 import 'package:fqapp/services/text_replacement_store.dart';
 import 'package:fqapp/widgets/reader/reader_book_panel.dart';
 import 'package:fqapp/widgets/reader/reader_classic_chrome.dart';
-import 'package:fqapp/widgets/reader/reader_controls.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
 
@@ -42,170 +40,133 @@ void main() {
     expect(AiSettingsStore.instance.device.cloudConsent, isFalse);
   });
 
-  for (final style in [AppThemeStyle.classic, AppThemeStyle.archive]) {
-    for (final enabled in [false, true]) {
-      testWidgets(
-        '${style.name}, AI enabled=$enabled: classic stays visible, archive follows the view',
-        (tester) async {
-          final classic = style == AppThemeStyle.classic;
-          final bookId = 'local:ai-entry-${style.name}-$enabled';
-          final store = AppThemeStyleStore();
-          final first = Completer<String>();
-          final second = Completer<String>();
-          final loads = <String>[];
-          final controller = AiReadingController.instance;
-          await store.select(style);
-          await controller.settings.setBookOverride(bookId, 'enabled', enabled);
-          expect(controller.configFor(bookId).aiRequestEnabled, enabled);
-          await tester.binding.setSurfaceSize(const Size(390, 844));
-          addTearDown(() async {
-            await tester.pumpWidget(const SizedBox.shrink());
-            // Complete any pending local prefetch after disposing the reader.
-            if (!first.isCompleted) first.complete(_textA);
-            if (!second.isCompleted) second.complete(_textB);
-            await tester.pumpAndSettle();
-            await tester.pump(const Duration(seconds: 4));
-            await controller.settings.clearBookOverride(bookId, 'enabled');
-            store.dispose();
-            await tester.binding.setSurfaceSize(null);
-          });
+  for (final enabled in [false, true]) {
+    testWidgets(
+      'AI enabled=$enabled: entry stays visible and follows book config',
+      (tester) async {
+        final bookId = 'local:ai-entry-classic-$enabled';
+        final first = Completer<String>();
+        final second = Completer<String>();
+        final loads = <String>[];
+        final controller = AiReadingController.instance;
+        await controller.settings.setBookOverride(bookId, 'enabled', enabled);
+        expect(controller.configFor(bookId).aiRequestEnabled, enabled);
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        addTearDown(() async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          if (!first.isCompleted) first.complete(_textA);
+          if (!second.isCompleted) second.complete(_textB);
+          await tester.pumpAndSettle();
+          await tester.pump(const Duration(seconds: 4));
+          await controller.settings.clearBookOverride(bookId, 'enabled');
+          await tester.binding.setSurfaceSize(null);
+        });
 
-          await tester.pumpWidget(
-            AppUiHost(
-              store: store,
-              home: Builder(
-                builder: (context) => MediaQuery(
-                  data: MediaQuery.of(
-                    context,
-                  ).copyWith(disableAnimations: true, highContrast: true),
-                  child: PerformanceScope(
-                    preferences: const PerformancePreferences(enabled: true),
-                    explicitReduceMotion: true,
-                    child: ReaderPage(
-                      bookId: bookId,
-                      title: 'AI 入口策略',
-                      chapters: _chapters,
-                      startIndex: 0,
-                      localOnly: true,
-                      chapterLoader: (chapter) {
-                        loads.add(chapter.itemId);
-                        return chapter.itemId == 'a'
-                            ? first.future
-                            : second.future;
-                      },
-                      readerStore: MemoryReaderStore(),
-                      readerDevice: _Device(),
-                      chapterCache: MemoryChapterCache(),
-                      replacementStore: TextReplacementStore(),
-                      bookmarkStore: _Bookmarks(),
-                    ),
+        await tester.pumpWidget(
+          AppUiHost(
+            home: Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(disableAnimations: true, highContrast: true),
+                child: PerformanceScope(
+                  preferences: const PerformancePreferences(enabled: true),
+                  explicitReduceMotion: true,
+                  child: ReaderPage(
+                    bookId: bookId,
+                    title: 'AI 入口策略',
+                    chapters: _chapters,
+                    startIndex: 0,
+                    localOnly: true,
+                    chapterLoader: (chapter) {
+                      loads.add(chapter.itemId);
+                      return chapter.itemId == 'a'
+                          ? first.future
+                          : second.future;
+                    },
+                    readerStore: MemoryReaderStore(),
+                    readerDevice: _Device(),
+                    chapterCache: MemoryChapterCache(),
+                    replacementStore: TextReplacementStore(),
+                    bookmarkStore: _Bookmarks(),
                   ),
                 ),
               ),
             ),
-          );
-          await _pumpLoading(tester);
-          expect(loads, contains('a'));
-          _expectEntry(tester, classic: classic, visible: classic);
-          if (classic) {
-            await _expectLoadingAiPrompt(tester);
-            await _expectBookPanel(tester, visible: false);
-          }
+          ),
+        );
+        await _pumpLoading(tester);
+        expect(loads, contains('a'));
+        _expectEntry(tester, visible: true);
+        await _expectLoadingAiPrompt(tester);
+        await _expectBookPanel(tester, visible: false);
 
-          first.complete(_textA);
-          await tester.pumpAndSettle();
-          _expectCurrentComposition(tester, controller, bookId, 0, _textA);
-          _expectEntry(tester, classic: classic, visible: classic || enabled);
-          if (classic) {
-            await _expectBookPanel(tester, visible: true, enabled: enabled);
-          }
-          if (classic || enabled) {
-            await _openControls(tester);
-            await tester.tap(find.byKey(const ValueKey('reader-ai')));
-            await tester.pumpAndSettle();
-            _expectAiSheet(enabled);
-            await _closeAiSheet(tester);
-          }
+        first.complete(_textA);
+        await tester.pumpAndSettle();
+        _expectCurrentComposition(tester, controller, bookId, 0, _textA);
+        _expectEntry(tester, visible: true);
+        await _expectBookPanel(tester, visible: true, enabled: enabled);
+        await _openControls(tester);
+        await tester.tap(find.byKey(const ValueKey('reader-ai')));
+        await tester.pumpAndSettle();
+        _expectAiSheet(enabled);
+        await _closeAiSheet(tester);
 
-          // Classic keeps its guarded entry; archive hides the stale A view.
-          final next = classic
-              ? tester
-                    .widget<ReaderClassicControls>(
-                      find.byType(ReaderClassicControls, skipOffstage: false),
-                    )
-                    .onNext
-              : tester
-                    .widget<ReaderControls>(
-                      find.byType(ReaderControls, skipOffstage: false),
-                    )
-                    .onNext;
-          expect(next, isNotNull);
-          next!();
-          await _pumpLoading(tester);
-          expect(loads, contains('b'));
-          _expectEntry(tester, classic: classic, visible: classic);
-          if (classic) {
-            await _expectLoadingAiPrompt(tester);
-            await _expectBookPanel(tester, visible: false);
-          }
-
-          second.complete(_textB);
-          await tester.pumpAndSettle();
-          _expectCurrentComposition(tester, controller, bookId, 1, _textB);
-          _expectEntry(tester, classic: classic, visible: classic || enabled);
-          if (classic) {
-            await _expectBookPanel(tester, visible: true, enabled: enabled);
-          }
-          expect(controller.settings.resolve(bookId).enabled, enabled);
-          expect(controller.settings.device.cloudConsent, isFalse);
-          expect(controller.isReady, isFalse);
-          expect(controller.statusFor(bookId, 'a').running, isFalse);
-          expect(controller.statusFor(bookId, 'b').running, isFalse);
-          expect(tester.takeException(), isNull);
-        },
-      );
-    }
-  }
-}
-
-void _expectEntry(
-  WidgetTester tester, {
-  required bool classic,
-  required bool visible,
-}) {
-  final onAi = classic
-      ? tester
+        final next = tester
             .widget<ReaderClassicControls>(
               find.byType(ReaderClassicControls, skipOffstage: false),
             )
-            .onAi
-      : tester
-            .widget<ReaderControls>(
-              find.byType(ReaderControls, skipOffstage: false),
-            )
-            .onAi;
+            .onNext;
+        expect(next, isNotNull);
+        next!();
+        await _pumpLoading(tester);
+        expect(loads, contains('b'));
+        _expectEntry(tester, visible: true);
+        await _expectLoadingAiPrompt(tester);
+        await _expectBookPanel(tester, visible: false);
+
+        second.complete(_textB);
+        await tester.pumpAndSettle();
+        _expectCurrentComposition(tester, controller, bookId, 1, _textB);
+        _expectEntry(tester, visible: true);
+        await _expectBookPanel(tester, visible: true, enabled: enabled);
+        expect(controller.settings.resolve(bookId).enabled, enabled);
+        expect(controller.settings.device.cloudConsent, isFalse);
+        expect(controller.isReady, isFalse);
+        expect(controller.statusFor(bookId, 'a').running, isFalse);
+        expect(controller.statusFor(bookId, 'b').running, isFalse);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+}
+
+void _expectEntry(WidgetTester tester, {required bool visible}) {
+  final onAi = tester
+      .widget<ReaderClassicControls>(
+        find.byType(ReaderClassicControls, skipOffstage: false),
+      )
+      .onAi;
   expect(onAi, visible ? isNotNull : isNull);
   expect(
     find.byKey(const ValueKey('reader-ai'), skipOffstage: false),
     visible ? findsOneWidget : findsNothing,
   );
-  if (classic) {
-    final row = tester.widget<Row>(
-      find.byKey(
-        const ValueKey('reader-classic-action-row'),
-        skipOffstage: false,
-      ),
-    );
-    expect(row.children, hasLength(4));
-    expect(
-      find.descendant(
-        of: find.byWidget(row.children.last, skipOffstage: false),
-        matching: find.byKey(const ValueKey('reader-ai'), skipOffstage: false),
-        skipOffstage: false,
-      ),
-      findsOneWidget,
-    );
-  }
+  final row = tester.widget<Row>(
+    find.byKey(
+      const ValueKey('reader-classic-action-row'),
+      skipOffstage: false,
+    ),
+  );
+  expect(row.children, hasLength(4));
+  expect(
+    find.descendant(
+      of: find.byWidget(row.children.last, skipOffstage: false),
+      matching: find.byKey(const ValueKey('reader-ai'), skipOffstage: false),
+      skipOffstage: false,
+    ),
+    findsOneWidget,
+  );
 }
 
 void _expectCurrentComposition(

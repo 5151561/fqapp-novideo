@@ -26,15 +26,11 @@ import '../services/book_open_preferences.dart';
 import '../services/library_store.dart';
 import '../services/media_history_store.dart';
 import '../services/shelf_store.dart';
-import '../widgets/app_ui/app_ui_scope.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/home/home_shelf.dart';
 import '../widgets/mine/classic_mine_heatmap.dart';
 import '../widgets/mine/classic_mine_summary.dart';
 import '../widgets/mine/classic_mine_top_books.dart';
-import '../widgets/mine/mine_heatmap.dart';
-import '../widgets/mine/mine_summary.dart';
-import '../widgets/mine/mine_top_books.dart';
 import '../widgets/settings/settings_adaptive.dart';
 import '../widgets/settings/settings_archive_page.dart';
 import '../widgets/wenku/reading_charts.dart';
@@ -145,33 +141,12 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
   @override
   Widget build(BuildContext context) {
     final today = DateUtils.dateOnly(DateTime.now());
-    final classic = AppUiScope.isClassic(context);
     return SettingsArchivePage(
       title: '统计',
       code: 'PERSONAL / READING RECORDS',
       child: _loading
           ? const Center(child: CircularProgressIndicator())
-          : classic
-          ? _classicBody(context, today)
-          : ListView(
-              key: const ValueKey('reading-statistics-list'),
-              padding: featurePadding(context),
-              children: [
-                MineSummary(stats: _stats, today: today),
-                const SizedBox(height: 30),
-                MineLibraryOverview(
-                  today: today,
-                  shelfBooks: _shelfBooks,
-                  readingBooks: _stats.rank.length,
-                ),
-                const SizedBox(height: 34),
-                _rhythm(context, today, classic: false),
-                const SizedBox(height: 34),
-                MineHeatmap(stats: _stats, today: today),
-                const SizedBox(height: 34),
-                MineTopBooks(rank: _visibleRank, onOpen: _openEntry),
-              ],
-            ),
+          : _classicBody(context, today),
     );
   }
 
@@ -215,7 +190,7 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
         const SizedBox(height: 26),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: homeGutter),
-          child: _rhythm(context, today, classic: true),
+          child: _rhythm(context, today),
         ),
         const SizedBox(height: 26),
         ClassicMineHeatmap(stats: _stats, today: today),
@@ -224,19 +199,11 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
     );
   }
 
-  Widget _rhythm(
-    BuildContext context,
-    DateTime today, {
-    required bool classic,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
+  Widget _rhythm(BuildContext context, DateTime today) {
     final dates = [
       for (var back = _rhythmDays - 1; back >= 0; back--)
         DateTime(today.year, today.month, today.day - back),
     ];
-    // The rhythm treats a day with no measured minutes as zero so the 7-day
-    // average is defined at every point; the calendar is where fqapp encodes
-    // "recorded zero" versus "no record" separately (a day-map key).
     final minutes = [for (final day in dates) _stats.minutesOn(day)];
     final averages = <double?>[
       for (var i = 0; i < minutes.length; i++)
@@ -247,7 +214,7 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
     final muted = TextStyle(
       fontSize: 12,
       height: 1.4,
-      color: classic ? HomePalette.of(context).muted : scheme.onSurfaceVariant,
+      color: HomePalette.of(context).muted,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

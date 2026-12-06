@@ -118,19 +118,11 @@ void main() {
   }
 
   Widget app({
-    required bool classic,
     VoidCallback? browse,
     NavigatorObserver? observer,
   }) => MaterialApp(
     navigatorObservers: [?observer],
-    theme: ThemeData(
-      extensions: [
-        if (classic)
-          const AppStyleTokens.classic()
-        else
-          const AppStyleTokens.archive(),
-      ],
-    ),
+    theme: ThemeData(extensions: const [AppStyleTokens()]),
     home: LibraryPage(
       cacheStore: novels,
       cachedLibrary: library,
@@ -160,15 +152,14 @@ void main() {
     bytes: bytes,
   );
 
-  for (final classic in [false, true]) {
-    testWidgets(
-      '${classic ? 'classic' : 'archive'} exposes a peer tab, empty-link switch, swipe and browse action',
-      (tester) async {
-        await tester.binding.setSurfaceSize(const Size(390, 844));
-        addTearDown(() => tester.binding.setSurfaceSize(null));
-        addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-        var browsed = 0;
-        await tester.pumpWidget(app(classic: classic, browse: () => browsed++));
+  testWidgets(
+    'exposes a peer tab, empty-link switch, swipe and browse action',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
+      var browsed = 0;
+      await tester.pumpWidget(app(browse: () => browsed++));
         await settle(tester);
         expect(find.text('书架'), findsWidgets);
         expect(find.text('浏览历史'), findsOneWidget);
@@ -204,19 +195,19 @@ void main() {
       },
     );
 
-    testWidgets(
-      '${classic ? 'classic' : 'archive'} filters groups with inline sizes and resets on tab return',
-      (tester) async {
-        await tester.binding.setSurfaceSize(const Size(390, 1200));
-        addTearDown(() => tester.binding.setSurfaceSize(null));
-        addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-        const groups = {'book': '小说'};
-        library.replace(
-          CachedLibrarySnapshot([
-            for (final kind in groups.keys) entry(kind, '缓存$kind', 25),
-          ]),
-        );
-        await tester.pumpWidget(app(classic: classic));
+  testWidgets(
+    'filters groups with inline sizes and resets on tab return',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
+      const groups = {'book': '小说'};
+      library.replace(
+        CachedLibrarySnapshot([
+          for (final kind in groups.keys) entry(kind, '缓存$kind', 25),
+        ]),
+      );
+      await tester.pumpWidget(app());
         await settle(tester);
         await tester.ensureVisible(find.text('已缓存'));
         await tester.tap(find.text('已缓存'));
@@ -293,7 +284,6 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
-  }
 
   testWidgets(
     'delete confirmation updates entries and inline sizes; store changes refresh the visible tab',
@@ -305,7 +295,7 @@ void main() {
           entry('manga', '保留的漫画', 36),
         ]),
       );
-      await tester.pumpWidget(app(classic: false));
+      await tester.pumpWidget(app());
       await settle(tester);
       await tester.tap(find.text('已缓存'));
       await settle(tester);
@@ -344,7 +334,7 @@ void main() {
     'novel entry renders cached text at the first available chapter',
     (tester) async {
       await tester.runAsync(seed);
-      await tester.pumpWidget(app(classic: false));
+      await tester.pumpWidget(app());
       await settle(tester);
       await tester.tap(find.text('已缓存'));
       await settle(tester);
@@ -365,7 +355,7 @@ void main() {
   testWidgets('kept-alive classic cache tab scans only when visible', (
     tester,
   ) async {
-    await tester.pumpWidget(app(classic: true));
+    await tester.pumpWidget(app());
     await settle(tester);
     await tester.tap(find.byKey(const Key('shelf-cached-books-button')));
     await settle(tester);

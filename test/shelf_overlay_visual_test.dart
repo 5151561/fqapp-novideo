@@ -117,7 +117,7 @@ void main() {
     ShelfViewStore.instance.resetForTest();
   });
 
-  Future<void> pumpShelf(WidgetTester tester, {required bool classic}) async {
+  Future<void> pumpShelf(WidgetTester tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
@@ -127,14 +127,7 @@ void main() {
         key: _boundaryKey,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: ThemeData(
-            extensions: [
-              if (classic)
-                const AppStyleTokens.classic()
-              else
-                const AppStyleTokens.archive(),
-            ],
-          ),
+          theme: ThemeData(extensions: const [AppStyleTokens()]),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(
               context,
@@ -148,51 +141,46 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  for (final classic in [true, false]) {
-    final style = classic ? 'classic' : 'archive';
-    testWidgets('$style category sheet renders from the shelf entry', (
-      tester,
-    ) async {
-      await pumpShelf(tester, classic: classic);
-      await tester.tap(
-        find.byKey(Key(classic ? 'shelf-group-chip' : 'shelf-category')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('书籍分类'), findsOneWidget);
-      expect(find.text('新建分类'), findsOneWidget);
-      final firstLabel = tester.getRect(find.text('全部书籍').last);
-      for (final label in ['未分类', '按作者分类']) {
-        expect(tester.getRect(find.text(label)).left, firstLabel.left);
-      }
-      final allRow = tester.getRect(
-        find.byKey(const ValueKey('shelf-category-option-_all')),
-      );
-      final unfiledRow = tester.getRect(
-        find.byKey(const ValueKey('shelf-category-option-_unfiled')),
-      );
-      expect(allRow.height, 48);
-      expect(unfiledRow.height, 48);
-      expect(unfiledRow.top - allRow.top, 50);
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('shelf-category-create')),
-          matching: find.byIcon(CupertinoIcons.plus),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        tester.getRect(find.byKey(const ValueKey('glass-sheet-drag'))).height,
-        lessThan(360),
-      );
-      expect(tester.takeException(), isNull);
-      await _capture(tester, '$style-categories');
-    });
-  }
+  testWidgets('classic category sheet renders from the shelf entry', (
+    tester,
+  ) async {
+    await pumpShelf(tester);
+    await tester.tap(find.byKey(const Key('shelf-group-chip')));
+    await tester.pumpAndSettle();
+    expect(find.text('书籍分类'), findsOneWidget);
+    expect(find.text('新建分类'), findsOneWidget);
+    final firstLabel = tester.getRect(find.text('全部书籍').last);
+    for (final label in ['未分类', '按作者分类']) {
+      expect(tester.getRect(find.text(label)).left, firstLabel.left);
+    }
+    final allRow = tester.getRect(
+      find.byKey(const ValueKey('shelf-category-option-_all')),
+    );
+    final unfiledRow = tester.getRect(
+      find.byKey(const ValueKey('shelf-category-option-_unfiled')),
+    );
+    expect(allRow.height, 48);
+    expect(unfiledRow.height, 48);
+    expect(unfiledRow.top - allRow.top, 50);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('shelf-category-create')),
+        matching: find.byIcon(CupertinoIcons.plus),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.getRect(find.byKey(const ValueKey('glass-sheet-drag'))).height,
+      lessThan(360),
+    );
+    expect(tester.takeException(), isNull);
+    await _capture(tester, 'classic-categories');
+  });
 
   testWidgets('classic layout menu renders from the shelf entry', (
     tester,
   ) async {
-    await pumpShelf(tester, classic: true);
+    await pumpShelf(tester);
     await tester.tap(find.byKey(const Key('shelf-layout-picker')));
     await tester.pumpAndSettle();
     for (final segment in ['grid', 'double', 'list']) {

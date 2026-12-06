@@ -1,8 +1,6 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/app_theme.dart';
-import '../../services/app_theme_style.dart';
 import '../../services/app_style_tokens.dart';
 import 'src/performance_preferences.dart';
 import 'wenku_archive.dart';
@@ -77,7 +75,6 @@ class WenkuTonalColors extends ThemeExtension<WenkuTonalColors> {
     ColorScheme scheme, {
     required bool eink,
     required bool highContrast,
-    AppThemeStyle style = AppThemeStyle.archive,
   }) {
     final dark = scheme.brightness == Brightness.dark;
     if (eink) {
@@ -93,32 +90,19 @@ class WenkuTonalColors extends ThemeExtension<WenkuTonalColors> {
         action: Colors.black,
       );
     }
-    if (style == AppThemeStyle.classic) {
-      final background = dark
-          ? const Color(0xFF151517)
-          : const Color(0xFFF6F6F6);
-      return WenkuTonalColors(
-        pageStart: background,
-        pageEnd: background,
-        milk: scheme.surface,
-        darkMilk: scheme.onSurface,
-        glassSurface: scheme.surface,
-        active: scheme.primary,
-        track: scheme.surfaceContainerHighest,
-        thumb: scheme.surface,
-        action: scheme.primary,
-      );
-    }
+    final background = dark
+        ? const Color(0xFF151517)
+        : const Color(0xFFF6F6F6);
     return WenkuTonalColors(
-      pageStart: dark ? ArchiveDesign.darkBackground : ArchiveDesign.surface,
-      pageEnd: dark ? ArchiveDesign.darkSurface : ArchiveDesign.background,
-      milk: ArchiveDesign.milk,
-      darkMilk: ArchiveDesign.darkMilk,
-      glassSurface: ArchiveDesign.darkSurface,
-      active: Color.lerp(scheme.onSurface, scheme.surface, dark ? .46 : .48)!,
-      track: Color.lerp(scheme.surface, scheme.onSurface, dark ? .16 : .10)!,
-      thumb: ArchiveDesign.milk,
-      action: scheme.onSurface,
+      pageStart: background,
+      pageEnd: background,
+      milk: scheme.surface,
+      darkMilk: scheme.onSurface,
+      glassSurface: scheme.surface,
+      active: scheme.primary,
+      track: scheme.surfaceContainerHighest,
+      thumb: scheme.surface,
+      action: scheme.primary,
     );
   }
 
@@ -184,98 +168,13 @@ abstract final class WenkuTheme {
     Brightness requestedBrightness, {
     bool eink = true,
     bool highContrast = false,
-    AppThemeStyle style = AppThemeStyle.archive,
   }) {
-    if (eink) {
-      return _withWenkuExtensions(
-        AppTheme.createTheme(Brightness.light, einkMode: true, style: style),
-        eink: true,
-        highContrast: highContrast,
-        style: style,
-      );
-    }
-    if (style == AppThemeStyle.classic) {
-      return _withWenkuExtensions(
-        AppTheme.createTheme(requestedBrightness, style: style),
-        eink: false,
-        highContrast: highContrast,
-        style: style,
-      );
-    }
-
-    // Extracted from the upstream novelTheme original palette. Do not replace
-    // this with hand-picked fqapp colors: the archive surfaces are intentional.
-    final dark = requestedBrightness == Brightness.dark;
-    final baseScheme = ColorScheme.fromSeed(
-      seedColor: accent,
-      brightness: requestedBrightness,
-      dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
-      primary: dark ? Colors.white : ink,
-      onPrimary: dark ? ink : Colors.white,
-      surface: dark ? ArchiveDesign.darkSurface : ArchiveDesign.surface,
-      onSurface: dark ? ArchiveDesign.darkInk : ink,
-      onSurfaceVariant: dark
-          ? ArchiveDesign.darkMuted
-          : const Color(0xFF646B62),
-    );
-    final scheme = dark
-        ? baseScheme.copyWith(
-            surfaceDim: ArchiveDesign.darkBackground,
-            surfaceBright: ArchiveDesign.darkRaisedHigh,
-            surfaceContainerLowest: ArchiveDesign.darkBackground,
-            surfaceContainerLow: ArchiveDesign.darkSurface,
-            surfaceContainer: ArchiveDesign.darkRaised,
-            surfaceContainerHigh: const Color(0xFF333333),
-            surfaceContainerHighest: ArchiveDesign.darkRaisedHigh,
-            outline: const Color(0xFF7A7A7A),
-            outlineVariant: ArchiveDesign.darkOutline,
-            surfaceTint: Colors.transparent,
-          )
-        : baseScheme;
-    final theme = ThemeData(
-      useMaterial3: true,
-      brightness: requestedBrightness,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: dark ? ArchiveDesign.darkBackground : canvas,
-      cupertinoOverrideTheme: CupertinoThemeData(
-        brightness: requestedBrightness,
-        primaryColor: scheme.primary,
-        primaryContrastingColor: scheme.onPrimary,
-        scaffoldBackgroundColor: scheme.surface,
-      ),
-      splashFactory: InkRipple.splashFactory,
-      textTheme: ThemeData(brightness: requestedBrightness).textTheme.apply(
-        bodyColor: scheme.onSurface,
-        displayColor: scheme.onSurface,
-      ),
-      dividerColor: dark ? ArchiveDesign.darkOutline : hairline,
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: scheme.surface,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(ArchiveDesign.panelRadius),
-          borderSide: BorderSide(
-            color: dark ? ArchiveDesign.darkOutline : hairline,
-          ),
-        ),
-      ),
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        elevation: 0,
-        backgroundColor: scheme.inverseSurface,
-        contentTextStyle: TextStyle(
-          color: scheme.onInverseSurface,
-          height: 1.5,
-        ),
-        actionTextColor: scheme.onInverseSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(ArchiveDesign.panelRadius),
-        ),
-      ),
-    );
     return _withWenkuExtensions(
-      theme,
-      eink: false,
+      AppTheme.createTheme(
+        eink ? Brightness.light : requestedBrightness,
+        einkMode: eink,
+      ),
+      eink: eink,
       highContrast: highContrast,
     );
   }
@@ -284,17 +183,15 @@ abstract final class WenkuTheme {
     ThemeData theme, {
     required bool eink,
     required bool highContrast,
-    AppThemeStyle style = AppThemeStyle.archive,
   }) => theme.copyWith(
     extensions: [
       ...theme.extensions.values,
-      AppStyleTokens.forStyle(style),
+      const AppStyleTokens(),
       WenkuAppearance(eink: eink, highContrast: highContrast),
       WenkuTonalColors.forScheme(
         theme.colorScheme,
         eink: eink,
         highContrast: highContrast,
-        style: style,
       ),
     ],
   );
@@ -405,7 +302,6 @@ class _WenkuScopeState extends State<WenkuScope>
       outer.brightness,
       eink: eink,
       highContrast: highContrast,
-      style: AppStyleTokens.of(context).style,
     );
     return MediaQuery(
       data: effectiveMedia,

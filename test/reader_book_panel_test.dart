@@ -17,7 +17,6 @@ import 'package:fqapp/services/ai_reading/ai_controller.dart';
 import 'package:fqapp/services/ai_reading/ai_models.dart';
 import 'package:fqapp/services/api_client.dart';
 import 'package:fqapp/services/app_theme.dart';
-import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_bookmark_store.dart';
 import 'package:fqapp/services/reader_device.dart';
@@ -25,7 +24,6 @@ import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/services/reader_underline_store.dart';
 import 'package:fqapp/services/text_replacement_engine.dart';
 import 'package:fqapp/services/text_replacement_store.dart';
-import 'package:fqapp/widgets/app_ui/app_ui_scope.dart';
 import 'package:fqapp/widgets/reader/reader_book_notes.dart';
 import 'package:fqapp/widgets/reader/reader_book_panel.dart';
 import 'package:fqapp/widgets/reader/reader_directory_sheet.dart';
@@ -104,7 +102,6 @@ class _PanelFixture {
   int? selectedChapter;
   int detailLoads = 0;
   Future<BookDetail> Function()? detailLoader;
-  late AppThemeStyleStore style;
 
   Future<void> open(
     WidgetTester tester, {
@@ -119,31 +116,22 @@ class _PanelFixture {
     Brightness appBrightness = Brightness.light,
     MediaItem? book,
   }) async {
-    style = AppThemeStyleStore();
-    await style.select(AppThemeStyle.classic);
-    addTearDown(style.dispose);
     addTearDown(bookmarks.changes.dispose);
     addTearDown(underlines.changes.dispose);
     addTearDown(insets.dispose);
     _size(tester, size);
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.createTheme(
-          appBrightness,
-          style: AppThemeStyle.classic,
-        ),
-        builder: (context, child) => AppUiScope(
-          store: style,
-          child: ValueListenableBuilder<double>(
-            valueListenable: insets,
-            builder: (context, bottom, _) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: TextScaler.linear(scale),
-                disableAnimations: true,
-                viewInsets: EdgeInsets.only(bottom: bottom),
-              ),
-              child: child!,
+        theme: AppTheme.createTheme(appBrightness),
+        builder: (context, child) => ValueListenableBuilder<double>(
+          valueListenable: insets,
+          builder: (context, bottom, _) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(scale),
+              disableAnimations: true,
+              viewInsets: EdgeInsets.only(bottom: bottom),
             ),
+            child: child!,
           ),
         ),
         home: Builder(
@@ -282,7 +270,6 @@ void main() {
       'reader_page_mode': 'paged',
       'reader_page_turn_style': 'none',
     });
-    resetAppUiTestDiagnostics();
     testerBinding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -369,7 +356,6 @@ void main() {
         reason: '头部两侧留白一致',
       );
       expect(fixture.detailLoads, 1);
-      expect(AppUiScope.debugFallbackReads, 0);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -942,9 +928,6 @@ void main() {
         final underlines = _Underlines();
         addTearDown(bookmarks.changes.dispose);
         addTearDown(underlines.changes.dispose);
-        final style = AppThemeStyleStore();
-        addTearDown(style.dispose);
-        await style.select(AppThemeStyle.classic);
         final replacements = TextReplacementStore();
         addTearDown(replacements.dispose);
         final engine = TextReplacementEngine();
@@ -999,7 +982,6 @@ void main() {
         _size(tester, const Size(390, 800));
         await tester.pumpWidget(
           AppUiHost(
-            store: style,
             home: ReaderPage(
               bookId: _book.id,
               title: _book.title,

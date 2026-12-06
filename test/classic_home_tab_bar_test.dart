@@ -19,7 +19,7 @@ void main() {
     bool disableAnimations = false,
   }) {
     return MaterialApp(
-      theme: ThemeData(extensions: const [AppStyleTokens.classic()]),
+      theme: ThemeData(extensions: const [AppStyleTokens()]),
       home: MediaQuery(
         data: MediaQueryData(size: size, disableAnimations: disableAnimations),
         child: Scaffold(

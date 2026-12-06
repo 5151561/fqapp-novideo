@@ -7,7 +7,6 @@ import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:ui' show ColorFilter, ImageFilter;
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -49,7 +48,6 @@ import '../services/reader_underline_store.dart';
 import '../services/shelf_store.dart';
 import '../services/shuqi_reader_source.dart';
 import '../services/shelf_toggle.dart';
-import '../widgets/app_ui/app_ui_scope.dart';
 import '../widgets/chapter_cache_sheet.dart';
 import '../widgets/reader/reader_appearance_sheet.dart';
 import '../widgets/reader/reader_bubble.dart';
@@ -65,8 +63,6 @@ import '../widgets/reader/reader_toast.dart';
 import '../widgets/reader/reader_bookmark_ribbon.dart';
 import '../widgets/reader/reader_bookmark_pull.dart';
 import '../widgets/reader/reader_full_search_panel.dart';
-import '../widgets/reader/reader_find_panel.dart';
-import '../widgets/reader/reader_controls.dart';
 import '../widgets/reader/reader_cutout_insets.dart';
 import '../widgets/reader/reader_directory_sheet.dart';
 import '../widgets/reader/reader_illustration.dart';
@@ -325,10 +321,6 @@ class _ReaderPageState extends State<ReaderPage>
         MediaQuery.accessibleNavigationOf(context) ||
         !PerformanceScope.of(context).motion;
     if (_reduceReaderMotion) _chrome.value = _controlsVisible ? 1 : 0;
-    final classic = AppUiScope.isClassic(context);
-    if (_readerNoticeClassic != null && _readerNoticeClassic != classic) {
-      _dismissReaderNotice();
-    }
     final current = ModalRoute.isCurrentOf(context) ?? true;
     if (_routeCurrent != current) {
       _routeCurrent = current;

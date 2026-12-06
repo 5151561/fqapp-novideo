@@ -287,9 +287,7 @@ extension _ReaderPageProgress on _ReaderPageState {
       direction: direction,
       page: layout.pages[_pageIndex.clamp(0, layout.pages.length - 1)],
       spec: layout.spec,
-      bookmarked:
-          AppUiScope.isClassic(context) &&
-          _bookmarkedPagesFor(layout).contains(_pageIndex),
+      bookmarked: _bookmarkedPagesFor(layout).contains(_pageIndex),
       bookmarkColor: _effectivePreset.selectionAccentColor,
     );
   }

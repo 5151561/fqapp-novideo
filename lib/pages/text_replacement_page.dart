@@ -18,13 +18,10 @@ import '../models/text_replacement_rule.dart';
 import '../services/chapter_text_formatter.dart';
 import '../services/text_replacement_engine.dart';
 import '../services/text_replacement_store.dart';
-import '../services/app_theme_style.dart';
-import '../widgets/app_ui/app_ui_scope.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/settings/settings_adaptive.dart';
 import '../widgets/settings/settings_archive_page.dart';
 import '../widgets/settings/settings_archive_rows.dart';
-import '../widgets/settings/settings_scroll_anchor.dart';
 import '../widgets/settings/settings_widgets.dart';
 import '../widgets/wenku/wenku_ui.dart';
 
@@ -41,10 +38,7 @@ class _TextReplacementPageState extends State<TextReplacementPage> {
   bool _loading = true;
   bool _saving = false;
 
-  /// One list for both presentations: the shell swaps around it, so the scroll
-  /// position and the remembered section survive a style switch.
   final _scroll = ScrollController();
-  late final _anchor = SettingsScrollAnchor(_scroll);
 
   @override
   void initState() {
@@ -65,7 +59,6 @@ class _TextReplacementPageState extends State<TextReplacementPage> {
   @override
   void dispose() {
     _store.changes.removeListener(_changed);
-    _anchor.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -123,114 +116,64 @@ class _TextReplacementPageState extends State<TextReplacementPage> {
 
   @override
   Widget build(BuildContext context) {
-    final style = AppUiScope.of(context);
-    final classic = style == AppThemeStyle.classic;
-    _anchor.track(style);
     final snapshot = _store.snapshot;
-    final full = snapshot.rules.length >= 50;
     final content = <Widget>[
-      KeyedSubtree(
-        key: _anchor.keyFor('enabled'),
-        child: SettingsCard(
-          children: [
-            SettingsToggleRow(
-              key: const ValueKey('replacement-enabled'),
-              icon: CupertinoIcons.textformat,
-              title: '启用正文替换',
-              description: '应用于所有小说，原始缓存保持不变',
-              value: snapshot.enabled,
-              onChanged: _saving
-                  ? null
-                  : (enabled) => _update(snapshot.rules, enabled: enabled),
-            ),
-          ],
-        ),
+      SettingsCard(
+        children: [
+          SettingsToggleRow(
+            key: const ValueKey('replacement-enabled'),
+            icon: CupertinoIcons.textformat,
+            title: '启用正文替换',
+            description: '应用于所有小说，原始缓存保持不变',
+            value: snapshot.enabled,
+            onChanged: _saving
+                ? null
+                : (enabled) => _update(snapshot.rules, enabled: enabled),
+          ),
+        ],
       ),
       const SizedBox(height: 12),
-      SettingsHint('规则从上到下执行，仅匹配每段正文。'),
+      const SettingsHint('规则从上到下执行，仅匹配每段正文。'),
       if (_store.warning case final warning?) ...[
         const SizedBox(height: 8),
         SettingsHint(warning, emphasis: true),
       ],
       const SizedBox(height: 12),
-      KeyedSubtree(
-        key: _anchor.keyFor('rules'),
-        child: snapshot.rules.isEmpty
-            ? const SettingsNotice(
-                icon: CupertinoIcons.doc_text,
-                classicIcon: LucideIcons.file_text,
-                title: '还没有替换规则',
-                message: '点击下方「添加规则」新增一条。',
-              )
-            : SettingsCard(
-                children: [
-                  // One anchor per rule: the row the user was reading keeps
-                  // its place even though classic and archive rows differ in
-                  // height.
-                  for (var i = 0; i < snapshot.rules.length; i++)
-                    KeyedSubtree(
-                      key: _anchor.keyFor('rule-${snapshot.rules[i].id}'),
-                      child: _ruleBlock(i, snapshot.rules[i], classic: classic),
-                    ),
-                ],
-              ),
-      ),
+      snapshot.rules.isEmpty
+          ? const SettingsNotice(
+              icon: CupertinoIcons.doc_text,
+              classicIcon: LucideIcons.file_text,
+              title: '还没有替换规则',
+              message: '点击下方「添加规则」新增一条。',
+            )
+          : SettingsCard(
+              children: [
+                for (var i = 0; i < snapshot.rules.length; i++)
+                  _ruleBlock(i, snapshot.rules[i]),
+              ],
+            ),
     ];
     return SettingsArchivePage(
       title: '正文替换',
       code: 'SYSTEM / TEXT REPLACEMENT',
-      // Classic pins the add button to the bottom edge like the pre-#291 page;
-      // the archive keeps the floating pill inside the body.
-      classicBottomBar: classic ? _classicAddBar(context) : null,
+      classicBottomBar: _classicAddBar(context),
       child: _loading
           ? const Center(child: CircularProgressIndicator())
-          : Stack(
-              children: [
-                Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: classic ? 640 : 760),
-                    child: ListView(
-                      key: const ValueKey('text-replacement-list'),
-                      controller: _scroll,
-                      padding: classic
-                          ? featurePadding(context)
-                          : featurePadding(context).copyWith(
-                              bottom:
-                                  MediaQuery.paddingOf(context).bottom + 120,
-                            ),
-                      children: content,
-                    ),
-                  ),
+          : Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: ListView(
+                  key: const ValueKey('text-replacement-list'),
+                  controller: _scroll,
+                  padding: featurePadding(context),
+                  children: content,
                 ),
-                if (!classic)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: SafeArea(
-                      top: false,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                        child: Center(
-                          child: GlassPillButton(
-                            key: const ValueKey('replacement-add'),
-                            icon: CupertinoIcons.add,
-                            label: '添加规则',
-                            onPressed: _loading || _saving || full
-                                ? null
-                                : _edit,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+              ),
             ),
     );
   }
 
-  /// Classic fixed action bar (pre-#291 layout). The archive keeps the pill.
   Widget _classicAddBar(BuildContext context) {
     final palette = HomePalette.of(context);
     final full = _store.snapshot.rules.length >= 50;
@@ -251,144 +194,60 @@ class _TextReplacementPageState extends State<TextReplacementPage> {
     );
   }
 
-  Widget _ruleBlock(int i, TextReplacementRule rule, {required bool classic}) {
+  Widget _ruleBlock(int i, TextReplacementRule rule) {
     final palette = HomePalette.of(context);
-    final enabledToggle = classic
-        ? SettingsSwitch(
-            value: rule.enabled,
-            semanticLabel: '第 ${i + 1} 条规则启用',
-            onChanged: _saving
-                ? null
-                : (value) => _updateRule(i, rule, enabled: value),
-          )
-        : GlassControls.toggle(
-            context,
-            value: rule.enabled,
-            semanticLabel: '第 ${i + 1} 条规则启用',
-            onChanged: _saving
-                ? null
-                : (value) => _updateRule(i, rule, enabled: value),
-          );
-    final actions = classic
-        ? Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              IconButton(
-                key: ValueKey('replacement-up-$i'),
-                tooltip: '上移',
-                color: palette.muted,
-                onPressed: _saving || i == 0 ? null : () => _move(i, -1),
-                icon: const Icon(LucideIcons.arrow_up, size: 18),
-              ),
-              IconButton(
-                key: ValueKey('replacement-down-$i'),
-                tooltip: '下移',
-                color: palette.muted,
-                onPressed: _saving || i == _store.snapshot.rules.length - 1
-                    ? null
-                    : () => _move(i, 1),
-                icon: const Icon(LucideIcons.arrow_down, size: 18),
-              ),
-              IconButton(
-                key: ValueKey('replacement-delete-$i'),
-                tooltip: '删除',
-                color: palette.muted,
-                onPressed: _saving
-                    ? null
-                    : () => _update([..._store.snapshot.rules]..removeAt(i)),
-                icon: const Icon(LucideIcons.trash, size: 18),
-              ),
-            ],
-          )
-        : Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              GlassIconButton(
-                key: ValueKey('replacement-up-$i'),
-                icon: CupertinoIcons.chevron_up,
-                label: '上移',
-                onPressed: _saving || i == 0 ? null : () => _move(i, -1),
-              ),
-              const SizedBox(width: 4),
-              GlassIconButton(
-                key: ValueKey('replacement-down-$i'),
-                icon: CupertinoIcons.chevron_down,
-                label: '下移',
-                onPressed: _saving || i == _store.snapshot.rules.length - 1
-                    ? null
-                    : () => _move(i, 1),
-              ),
-              const SizedBox(width: 4),
-              GlassIconButton(
-                key: ValueKey('replacement-delete-$i'),
-                icon: CupertinoIcons.trash,
-                label: '删除',
-                onPressed: _saving
-                    ? null
-                    : () => _update([..._store.snapshot.rules]..removeAt(i)),
-              ),
-            ],
-          );
-    if (classic) {
-      return Column(
-        children: [
-          SettingsRow(
-            key: ValueKey('replacement-edit-$i'),
-            title: rule.pattern,
-            subtitle:
-                '${rule.isRegex ? '正则' : '普通文本'} → '
-                '${rule.replacement.isEmpty ? '（删除）' : rule.replacement}',
-            trailing: enabledToggle,
-            onTap: _saving ? null : () => _edit(i),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-            child: actions,
-          ),
-        ],
-      );
-    }
+    final enabledToggle = SettingsSwitch(
+      value: rule.enabled,
+      semanticLabel: '第 ${i + 1} 条规则启用',
+      onChanged: _saving
+          ? null
+          : (value) => _updateRule(i, rule, enabled: value),
+    );
+    final actions = Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        IconButton(
+          key: ValueKey('replacement-up-$i'),
+          tooltip: '上移',
+          color: palette.muted,
+          onPressed: _saving || i == 0 ? null : () => _move(i, -1),
+          icon: const Icon(LucideIcons.arrow_up, size: 18),
+        ),
+        IconButton(
+          key: ValueKey('replacement-down-$i'),
+          tooltip: '下移',
+          color: palette.muted,
+          onPressed: _saving || i == _store.snapshot.rules.length - 1
+              ? null
+              : () => _move(i, 1),
+          icon: const Icon(LucideIcons.arrow_down, size: 18),
+        ),
+        IconButton(
+          key: ValueKey('replacement-delete-$i'),
+          tooltip: '删除',
+          color: palette.muted,
+          onPressed: _saving
+              ? null
+              : () => _update([..._store.snapshot.rules]..removeAt(i)),
+          icon: const Icon(LucideIcons.trash, size: 18),
+        ),
+      ],
+    );
     return Column(
       children: [
-        JellyTapSurface(
+        SettingsRow(
           key: ValueKey('replacement-edit-$i'),
+          title: rule.pattern,
+          subtitle:
+              '${rule.isRegex ? '正则' : '普通文本'} → '
+              '${rule.replacement.isEmpty ? '（删除）' : rule.replacement}',
+          trailing: enabledToggle,
           onTap: _saving ? null : () => _edit(i),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AppText(
-                        rule.pattern,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 5),
-                      AppText(
-                        '${rule.isRegex ? '正则' : '普通文本'} → '
-                        '${rule.replacement.isEmpty ? '（删除）' : rule.replacement}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.6,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                enabledToggle,
-              ],
-            ),
-          ),
         ),
-        actions,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+          child: actions,
+        ),
       ],
     );
   }
@@ -547,9 +406,7 @@ class _RuleEditorState extends State<_RuleEditor> {
               Text(
                 _error!,
                 style: TextStyle(
-                  color: AppUiScope.isClassic(context)
-                      ? HomePalette.of(context).accentText
-                      : Theme.of(context).colorScheme.error,
+                  color: HomePalette.of(context).accentText,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -571,7 +428,6 @@ class _RuleEditorState extends State<_RuleEditor> {
   );
 
   Widget _regexToggle(BuildContext context) {
-    final classic = AppUiScope.isClassic(context);
     final onChanged = _busy ? null : (bool v) => setState(() => _regex = v);
     return Row(
       children: [
@@ -580,25 +436,15 @@ class _RuleEditorState extends State<_RuleEditor> {
             '使用正则表达式',
             style: TextStyle(
               fontSize: 15,
-              color: classic
-                  ? HomePalette.of(context).ink
-                  : Theme.of(context).colorScheme.onSurface,
+              color: HomePalette.of(context).ink,
             ),
           ),
         ),
-        if (classic)
-          SettingsSwitch(
-            value: _regex,
-            semanticLabel: '使用正则表达式',
-            onChanged: onChanged,
-          )
-        else
-          GlassControls.toggle(
-            context,
-            value: _regex,
-            semanticLabel: '使用正则表达式',
-            onChanged: onChanged,
-          ),
+        SettingsSwitch(
+          value: _regex,
+          semanticLabel: '使用正则表达式',
+          onChanged: onChanged,
+        ),
       ],
     );
   }

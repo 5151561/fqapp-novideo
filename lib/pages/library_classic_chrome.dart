@@ -2,7 +2,7 @@ part of 'library_page.dart';
 
 /// Restored from the pre-archive shelf chrome (f329399). Only action wiring and
 /// the compact access to newer filters/groups differ from the original UI.
-mixin _LibraryClassicChrome on _LibraryShelfViews {
+mixin _LibraryClassicChrome on _LibraryPageActions {
   bool get _classicHasFilters => _classicHasFiltersForTab(_tab);
 
   bool _classicHasFiltersForTab(int tab) =>

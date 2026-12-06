@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
-import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_device.dart';
@@ -63,15 +62,11 @@ Future<ReaderFullSearchPanel> _mountSearch(
   required ChapterTextLoader loader,
 }) async {
   setSingleChapterPrefs({'reader_page_mode': 'scroll'});
-  final style = AppThemeStyleStore();
-  await style.select(AppThemeStyle.classic);
   addTearDown(() async {
     await _unmount(tester);
-    style.dispose();
   });
   await tester.pumpWidget(
     AppUiHost(
-      store: style,
       home: ReaderPage(
         bookId: _shuqiId,
         title: _title,

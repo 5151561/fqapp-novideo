@@ -254,34 +254,27 @@ void main() {
       }
     });
 
-    testWidgets(
-      'shelf categories stay visible and selected after a style change',
-      (tester) async {
-        await _size(tester);
-        final style = _style();
-        await tester.pumpWidget(_app(style));
-        await tester.pumpAndSettle();
-        const kinds = ['all', 'book', 'manga'];
-        final manga = find.byKey(const Key('library-shelf-kind-manga'));
-        await tester.tap(manga);
-        await tester.pumpAndSettle();
-        expect(tester.widget<HomeChip>(manga).selected, isTrue);
-
-        style.value = const AppStyleTokens.archive();
-        await tester.pumpAndSettle();
-        for (final kind in kinds) {
-          expect(
-            find.byKey(Key('library-shelf-kind-$kind')).hitTestable(),
-            findsOneWidget,
-          );
-        }
-        expect(tester.widget<HomeChip>(manga).selected, isTrue);
-        for (final removed in ['video', 'manju', 'audio']) {
-          expect(find.byKey(Key('library-shelf-kind-$removed')), findsNothing);
-        }
-        expect(tester.takeException(), isNull);
-      },
-    );
+    testWidgets('shelf categories stay visible and selected', (tester) async {
+      await _size(tester);
+      final style = _style();
+      await tester.pumpWidget(_app(style));
+      await tester.pumpAndSettle();
+      const kinds = ['all', 'book', 'manga'];
+      final manga = find.byKey(const Key('library-shelf-kind-manga'));
+      await tester.tap(manga);
+      await tester.pumpAndSettle();
+      expect(tester.widget<HomeChip>(manga).selected, isTrue);
+      for (final kind in kinds) {
+        expect(
+          find.byKey(Key('library-shelf-kind-$kind')).hitTestable(),
+          findsOneWidget,
+        );
+      }
+      for (final removed in ['video', 'manju', 'audio']) {
+        expect(find.byKey(Key('library-shelf-kind-$removed')), findsNothing);
+      }
+      expect(tester.takeException(), isNull);
+    });
 
     for (final initial in [0, 2]) {
       for (final swipe in [false, true]) {
@@ -643,7 +636,6 @@ void main() {
         await tester.pumpWidget(_app(style));
         await tester.pumpAndSettle();
         final state = tester.state(find.byType(LibraryPage));
-        final density = ShelfViewStore.instance.state.density;
         for (final width in [512.0, 560.0, 599.0, 600.0]) {
           final size = Size(width, 900);
           await tester.binding.setSurfaceSize(size);
@@ -685,14 +677,6 @@ void main() {
           expect(prefs.getInt('classic_bookshelf_layout'), layout.index);
           expect(prefs.getString('shelfLayout'), 'shelfGrid');
           expect(prefs.getString('shelfGridDensity'), '3x4');
-          style.value = const AppStyleTokens.archive();
-          await tester.pumpAndSettle();
-          expect(tester.state(find.byType(LibraryPage)), same(state));
-          expect(find.byType(ArchiveFileCarousel), findsOneWidget);
-          expect(ShelfViewStore.instance.state.density, density);
-          expect(ShelfViewStore.instance.mode, BookCollectionMode.shelfGrid);
-          style.value = const AppStyleTokens.classic();
-          await tester.pumpAndSettle();
           expect(tester.state(find.byType(LibraryPage)), same(state));
           expect(ClassicShelfLayout.instance.value, layout);
           expect(find.byType(ArchiveFileCarousel), findsNothing);
@@ -741,12 +725,6 @@ void main() {
           find.byKey(const Key('shelf-move-category-action')),
           findsOneWidget,
         );
-        style.value = const AppStyleTokens.archive();
-        await tester.pumpAndSettle();
-        expect(tester.state(find.byType(LibraryPage)), same(state));
-        expect(find.text('已选择 1 本'), findsOneWidget);
-        style.value = const AppStyleTokens.classic();
-        await tester.pumpAndSettle();
         expect(tester.state(find.byType(LibraryPage)), same(state));
         final restored = tester.widget<BookshelfGridCard>(first);
         final otherRestored = tester.widget<BookshelfGridCard>(second);
@@ -967,20 +945,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byTooltip('书架分组：在读'), findsOneWidget);
-
-      // archive 分支不渲染经典胶囊；筛选本身不受版式切换影响。
-      style.value = const AppStyleTokens.archive();
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('shelf-group-chip')), findsNothing);
-      expect(find.byType(ArchiveFileCarousel), findsOneWidget);
       expect(ShelfViewStore.instance.categoryOf(ShelfTabScope.shelf), group);
-
-      style.value = const AppStyleTokens.classic();
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(of: chip, matching: find.text('在读')),
-        findsOneWidget,
-      );
       expect(
         tester.getSemantics(chip).flagsCollection.isSelected,
         Tristate.isTrue,
@@ -1185,7 +1150,7 @@ void main() {
 }
 
 ValueNotifier<AppStyleTokens> _style() {
-  final style = ValueNotifier<AppStyleTokens>(const AppStyleTokens.classic());
+  final style = ValueNotifier<AppStyleTokens>(const AppStyleTokens());
   addTearDown(style.dispose);
   return style;
 }

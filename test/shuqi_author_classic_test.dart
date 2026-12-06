@@ -11,10 +11,8 @@ import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/pages/shuqi_detail_page.dart';
 import 'package:fqapp/services/app_theme.dart';
-import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
-import 'package:fqapp/widgets/app_ui/app_ui_scope.dart';
 import 'package:fqapp/widgets/detail/detail_archive.dart';
 import 'package:fqapp/widgets/home/home_back_button.dart';
 import 'package:fqapp/widgets/home/home_media_card.dart';
@@ -48,8 +46,7 @@ void main() {
 
   group('classic 书旗 detail', () {
     testWidgets('uses the old header, intro and 目录 rows', (tester) async {
-      final store = await _pumpShuqi(tester);
-      addTearDown(store.dispose);
+      await _pumpShuqi(tester);
 
       expect(
         find.byKey(const Key('shuqi-detail-classic-page')),
@@ -82,13 +79,9 @@ void main() {
       tester,
     ) async {
       var tocCalls = 0;
-      final store = AppThemeStyleStore();
-      addTearDown(store.dispose);
-      await store.select(AppThemeStyle.classic);
       await _size(tester);
       await tester.pumpWidget(
         _host(
-          store: store,
           home: ShuqiDetailPage(
             bookId: '34078',
             bookLoader: (_) async => _shuqiBook,
@@ -116,13 +109,9 @@ void main() {
     });
 
     testWidgets('a 400-chapter catalogue still builds lazily', (tester) async {
-      final store = AppThemeStyleStore();
-      addTearDown(store.dispose);
-      await store.select(AppThemeStyle.classic);
       await _size(tester);
       await tester.pumpWidget(
         _host(
-          store: store,
           home: ShuqiDetailPage(
             bookId: '34078',
             bookLoader: (_) async => _shuqiBook,
@@ -156,8 +145,7 @@ void main() {
 
     testWidgets('开始阅读 opens the source-scoped shuqi reader', (tester) async {
       final observer = _RouteObserver();
-      final store = await _pumpShuqi(tester, observer: observer);
-      addTearDown(store.dispose);
+      await _pumpShuqi(tester, observer: observer);
 
       await tester.tap(find.byKey(const Key('shuqi-read-button')));
       await tester.pump();
@@ -213,27 +201,22 @@ void main() {
 
     testWidgets('renders on light and dark surfaces', (tester) async {
       for (final brightness in [Brightness.light, Brightness.dark]) {
-        final store = await _pumpShuqi(tester, brightness: brightness);
+        await _pumpShuqi(tester, brightness: brightness);
         expect(tester.takeException(), isNull);
         expect(
           find.byKey(const Key('shuqi-detail-classic-page')),
           findsOneWidget,
         );
         await tester.pumpWidget(const SizedBox.shrink());
-        store.dispose();
       }
     });
 
     testWidgets('a long title and a 320dp screen do not overflow', (
       tester,
     ) async {
-      final store = AppThemeStyleStore();
-      addTearDown(store.dispose);
-      await store.select(AppThemeStyle.classic);
       await _size(tester, const Size(320, 560));
       await tester.pumpWidget(
         _host(
-          store: store,
           home: ShuqiDetailPage(
             bookId: '34078',
             bookLoader: (_) async => {
@@ -256,37 +239,11 @@ void main() {
       expect(find.byKey(const Key('shuqi-read-button')), findsOneWidget);
       expect(find.byKey(const Key('shuqi-book-title')), findsOneWidget);
     });
-
-    testWidgets('switching to 档案 keeps the loaded book and toc', (
-      tester,
-    ) async {
-      final calls = <String>[];
-      final store = await _pumpShuqi(tester, calls: calls);
-      addTearDown(store.dispose);
-      expect(calls, ['book:34078', 'toc:34078']);
-
-      await store.select(AppThemeStyle.archive);
-      await tester.pumpAndSettle();
-      // Same State: no reload when the shell changes.
-      expect(calls, ['book:34078', 'toc:34078']);
-      expect(find.byType(WenkuPage), findsOneWidget);
-      expect(find.text('书籍详情'), findsOneWidget);
-      expect(find.byType(DetailArchiveDock), findsOneWidget);
-
-      await store.select(AppThemeStyle.classic);
-      await tester.pumpAndSettle();
-      expect(calls, ['book:34078', 'toc:34078']);
-      expect(
-        find.byKey(const Key('shuqi-detail-classic-page')),
-        findsOneWidget,
-      );
-    });
   });
 
   group('classic author home', () {
     testWidgets('uses the old header and the works grid', (tester) async {
-      final store = await _pumpAuthor(tester);
-      addTearDown(store.dispose);
+      await _pumpAuthor(tester);
 
       expect(find.byKey(const Key('author-classic-page')), findsOneWidget);
       expect(find.byType(ArchiveFeaturePage), findsNothing);
@@ -316,7 +273,7 @@ void main() {
 
     testWidgets('a failure offers a retry that reloads', (tester) async {
       var attempts = 0;
-      final store = await _pumpAuthor(
+      await _pumpAuthor(
         tester,
         loader: (_) async {
           attempts++;
@@ -324,7 +281,6 @@ void main() {
           return _author;
         },
       );
-      addTearDown(store.dispose);
 
       expect(find.byKey(const Key('author_retry')), findsOneWidget);
       expect(find.text('作家Lv.5'), findsNothing);
@@ -338,12 +294,11 @@ void main() {
     testWidgets('an empty profile keeps the header and reports no works', (
       tester,
     ) async {
-      final store = await _pumpAuthor(
+      await _pumpAuthor(
         tester,
         loader: (_) async =>
             const AuthorProfile(id: '1', name: '无作品作者', followerCount: 12),
       );
-      addTearDown(store.dispose);
 
       expect(find.text('无作品作者'), findsOneWidget);
       expect(find.byKey(const Key('author_empty')), findsOneWidget);
@@ -352,8 +307,7 @@ void main() {
 
     testWidgets('a work opens the shared book detail route', (tester) async {
       final observer = _RouteObserver();
-      final store = await _pumpAuthor(tester, observer: observer);
-      addTearDown(store.dispose);
+      await _pumpAuthor(tester, observer: observer);
       final context = tester.element(find.byType(AuthorPage));
 
       await tester.tap(
@@ -375,35 +329,27 @@ void main() {
 
     testWidgets('renders on light, dark and a narrow screen', (tester) async {
       for (final brightness in [Brightness.light, Brightness.dark]) {
-        final store = await _pumpAuthor(tester, brightness: brightness);
+        await _pumpAuthor(tester, brightness: brightness);
         expect(tester.takeException(), isNull);
         expect(find.byKey(const Key('author-classic-page')), findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
-        store.dispose();
       }
-      final store = await _pumpAuthor(tester, size: const Size(320, 640));
+      await _pumpAuthor(tester, size: const Size(320, 640));
       expect(tester.takeException(), isNull);
       expect(find.byType(HomeMediaCard), findsNWidgets(2));
       await tester.pumpWidget(const SizedBox.shrink());
-      store.dispose();
     });
   });
 }
 
 Widget _host({
-  required AppThemeStyleStore store,
   required Widget home,
   Brightness brightness = Brightness.light,
   List<NavigatorObserver> observers = const [],
-}) => ValueListenableBuilder<AppThemeStyle>(
-  valueListenable: store,
-  builder: (context, style, _) => MaterialApp(
-    navigatorObservers: observers,
-    theme: AppTheme.createTheme(brightness, style: style),
-    builder: (context, child) =>
-        AppUiScope(store: store, child: child ?? const SizedBox.shrink()),
-    home: home,
-  ),
+}) => MaterialApp(
+  navigatorObservers: observers,
+  theme: AppTheme.createTheme(brightness),
+  home: home,
 );
 
 Future<void> _size(
@@ -415,18 +361,15 @@ Future<void> _size(
   addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
 }
 
-Future<AppThemeStyleStore> _pumpShuqi(
+Future<void> _pumpShuqi(
   WidgetTester tester, {
   Brightness brightness = Brightness.light,
   _RouteObserver? observer,
   List<String>? calls,
 }) async {
-  final store = AppThemeStyleStore();
-  await store.select(AppThemeStyle.classic);
   await _size(tester);
   await tester.pumpWidget(
     _host(
-      store: store,
       brightness: brightness,
       observers: observer == null ? const [] : [observer],
       home: ShuqiDetailPage(
@@ -445,22 +388,18 @@ Future<AppThemeStyleStore> _pumpShuqi(
     ),
   );
   await tester.pumpAndSettle();
-  return store;
 }
 
-Future<AppThemeStyleStore> _pumpAuthor(
+Future<void> _pumpAuthor(
   WidgetTester tester, {
   Brightness brightness = Brightness.light,
   Size size = const Size(400, 800),
   _RouteObserver? observer,
   AuthorLoader? loader,
 }) async {
-  final store = AppThemeStyleStore();
-  await store.select(AppThemeStyle.classic);
   await _size(tester, size);
   await tester.pumpWidget(
     _host(
-      store: store,
       brightness: brightness,
       observers: observer == null ? const [] : [observer],
       home: AuthorPage(
@@ -471,7 +410,6 @@ Future<AppThemeStyleStore> _pumpAuthor(
     ),
   );
   await tester.pumpAndSettle();
-  return store;
 }
 
 const _shuqiBook = {

@@ -1,7 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 
-import '../app_ui/app_ui_scope.dart';
 import '../copyable_text.dart';
 import '../home/home_design.dart';
 import '../home/home_shelf.dart';
@@ -62,12 +60,9 @@ class _DetailDescriptionState extends State<DetailDescription> {
 
   @override
   Widget build(BuildContext context) {
-    final classic = AppUiScope.isClassic(context);
     final palette = HomePalette.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final bodyColor = classic ? palette.ink : scheme.onSurface;
     final style = TextStyle(
-      color: bodyColor,
+      color: palette.ink,
       fontSize: widget.desktop ? 15 : 13,
       height: widget.desktop ? 1.65 : 1.5,
     );
@@ -77,9 +72,9 @@ class _DetailDescriptionState extends State<DetailDescription> {
               .merge(style)
               .merge(const TextStyle(fontWeight: FontWeight.bold))
         : defaultTextStyle.style.merge(style);
-    // 经典窄屏手机才加 48dp 触摸目标;桌面/档案/经典平板保持原样。
+    // 窄屏手机加 48dp 触摸目标;桌面/平板保持原样。
     final classicPhone =
-        classic && !widget.desktop && MediaQuery.sizeOf(context).width < 600;
+        !widget.desktop && MediaQuery.sizeOf(context).width < 600;
     final toggle = JellyTapSurface(
       key: const Key('detail_description_toggle'),
       onTap: _toggle,
@@ -91,7 +86,7 @@ class _DetailDescriptionState extends State<DetailDescription> {
             AppText(
               _isExpanded ? '收起' : '展开全部',
               style: TextStyle(
-                color: classic ? palette.muted : scheme.onSurfaceVariant,
+                color: palette.muted,
                 fontSize: 13,
                 height: 1.5,
               ),
@@ -112,22 +107,13 @@ class _DetailDescriptionState extends State<DetailDescription> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (widget.showHeader)
-          if (classic)
-            DetailSectionHeader(title: widget.title)
-          else
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: homeGutter),
-              child: sectionHeader(context, widget.title, ''),
-            ),
+        if (widget.showHeader) DetailSectionHeader(title: widget.title),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: homeGutter),
           child: widget.text.isEmpty
               ? Text(
                   '暂无简介',
-                  style: style.copyWith(
-                    color: classic ? palette.muted : scheme.onSurfaceVariant,
-                  ),
+                  style: style.copyWith(color: palette.muted),
                 )
               : LayoutBuilder(
                   builder: (context, constraints) {

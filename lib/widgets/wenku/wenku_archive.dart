@@ -100,8 +100,8 @@ class ArchiveMasthead extends StatelessWidget {
                 AppText(
                   title,
                   maxLines: 1,
-                  style: TextStyle(
-                    fontSize: AppStyleTokens.of(context).isClassic ? 21 : 23,
+                  style: const TextStyle(
+                    fontSize: 21,
                     height: 1.18,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -.7,

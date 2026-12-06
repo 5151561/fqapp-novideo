@@ -14,12 +14,6 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
   /// 当前 tab 持久化的分类原值；只给分类弹层的选中态用。
   String get _rawCategory => ShelfViewStore.instance.categoryOf(_scope);
 
-  /// 当前 tab 实际参与过滤的分类。分组未就绪时 [ShelfGroupStore.resolveCategory]
-  /// 返回 null：此时必须降级成「全部」，否则持久化的组 id 在
-  /// [ShelfGroupStore.matchesKey] 里永远匹配不到（未就绪时 `groupOfKey` 恒为
-  /// `_unfiled`），书架 / 收藏 / 历史会整页为空（design D-M4）。
-  String get _category => _categoryForTab(_tab);
-
   String _categoryForTab(int tab) =>
       ShelfGroupStore.instance.resolveCategory(
         ShelfViewStore.instance.categoryOf(_scopeForTab(tab)),
@@ -30,8 +24,6 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
   /// 未就绪时保留原值，弹层自己显示只读提示。
   String get _categoryForSheet =>
       ShelfGroupStore.instance.resolveCategory(_rawCategory) ?? _rawCategory;
-
-  int get _activeFilters => _activeFiltersForTab(_tab);
 
   int _activeFiltersForTab(int tab) {
     if (tab == 1) return 0;
@@ -68,42 +60,6 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     } catch (_) {
       _showSnack(message);
     }
-  }
-
-  Future<void> _openViewSheet({
-    ShelfViewTarget target = ShelfViewTarget.all,
-  }) async {
-    final view = ShelfViewStore.instance;
-    await showJellySheet<void>(
-      context: context,
-      reduceMotion: _reduceMotion,
-      heightFactor: .86,
-      builder: (sheet) => ListenableBuilder(
-        listenable: view,
-        builder: (context, _) => SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-          child: ShelfViewOptions(
-            target: target,
-            mode: view.mode,
-            onModeChanged: (mode) =>
-                _persist(() => view.setMode(mode), message: '布局已更新，但未能保存'),
-            density: view.state.density,
-            onDensityChanged: (density) =>
-                _persist(() => view.setGridDensity(density)),
-            preferences: view.shelfPreferences,
-            onPreferencesChanged: (preferences) =>
-                _persist(() => view.setShelfPreferences(preferences)),
-            gridViewport: _gridViewport,
-            onShowLayoutOptions: target == ShelfViewTarget.collection
-                ? () {
-                    Navigator.pop(sheet);
-                    unawaited(_openViewSheet());
-                  }
-                : null,
-          ),
-        ),
-      ),
-    );
   }
 
   Future<void> _openFilterSheet() async {
@@ -156,38 +112,6 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     await _persist(() => view.setCategoryOf(_scope, ShelfCategory.all));
     if (mounted && _tab == 0 && _shelfKindFilter != null) {
       setState(() => _shelfKindFilter = null);
-    }
-  }
-
-  Future<void> _openMoreMenu(BuildContext anchor) async {
-    final action = await showGlassMenu<_MenuAction>(
-      context: anchor,
-      reduceMotion: _reduceMotion,
-      builder: (menu) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final value in _MenuAction.values)
-            GlassMenuItem(
-              key: Key('library-menu-${value.name}'),
-              label: value.label,
-              icon: value.icon,
-              order: value.index,
-              enabled:
-                  value != _MenuAction.clearHistory ||
-                  _browseHistory.isNotEmpty,
-              onPressed: () => Navigator.pop(menu, value),
-            ),
-        ],
-      ),
-    );
-    if (!mounted || action == null) return;
-    switch (action) {
-      case _MenuAction.importBook:
-        await _importLocalBook();
-      case _MenuAction.cachedBooks:
-        _openCachedBooks();
-      case _MenuAction.clearHistory:
-        await _confirmClear();
     }
   }
 
@@ -430,30 +354,12 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     _enterEdit(entry);
   }
 
-  _ShelfEntry? _entryForItem(MediaItem item) {
-    final key = ShelfIdentity.contentKeyOf(item);
-    for (final entry in _visibleEntries) {
-      if (entry.contentKey == key) return entry;
-    }
-    return null;
-  }
-
   void _tap(_ShelfEntry entry) {
     if (_editing) {
       _toggleSelected(entry);
     } else {
       _open(entry.item, importedResume: entry.importedResume);
     }
-  }
-
-  void _tapItem(MediaItem item) {
-    final entry = _entryForItem(item);
-    if (entry != null) _tap(entry);
-  }
-
-  void _longPressItem(MediaItem item) {
-    final entry = _entryForItem(item);
-    if (entry != null) _longPress(entry);
   }
 
   Future<void> _moveToCategory() async {

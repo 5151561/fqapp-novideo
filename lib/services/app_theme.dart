@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app_style_tokens.dart';
-import 'app_theme_style.dart';
 
 /// Brand seed color retained for legacy callers until Task 3C cleanup.
 const appSeedColor = Color(0xFFEF5038);
@@ -181,9 +180,7 @@ class AppTheme {
   static ThemeData createTheme(
     Brightness brightness, {
     bool einkMode = true,
-    AppThemeStyle style = AppThemeStyle.archive,
   }) {
-    final tokens = AppStyleTokens.forStyle(style);
-    return _createEinkTheme().copyWith(extensions: [tokens]);
+    return _createEinkTheme().copyWith(extensions: const [AppStyleTokens()]);
   }
 }

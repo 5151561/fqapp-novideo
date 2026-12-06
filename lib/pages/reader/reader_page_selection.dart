@@ -282,7 +282,7 @@ extension _ReaderPageSelection on _ReaderPageState {
       showAi: _currentAiView?.aiEnabled == true,
       showIdeas: showIdeas,
       avoidBottom: avoidBottom,
-      classic: AppUiScope.isClassic(context),
+      classic: true,
     );
     return Positioned(
       key: const ValueKey('reader-selection-bar'),

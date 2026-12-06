@@ -5,7 +5,6 @@ import '../../../services/ai_reading/ai_chapter_snapshot.dart';
 import '../../../services/ai_reading/ai_models.dart';
 import '../../../services/ai_reading/ai_protocol.dart';
 import '../../../services/chapter_text_formatter.dart';
-import '../../../widgets/app_ui/app_ui_scope.dart';
 import '../../../widgets/home/home_design.dart';
 import 'ai_sandbox_request_page.dart';
 import 'ai_sandbox_style.dart';
@@ -143,9 +142,7 @@ class AiSandboxProviderSummary extends StatelessWidget {
               height: 30,
               decoration: BoxDecoration(
                 color: AiSandboxStyle(context).soft,
-                borderRadius: BorderRadius.circular(
-                  AppUiScope.isClassic(context) ? 9 : 4,
-                ),
+                borderRadius: BorderRadius.circular(9),
               ),
               child: Icon(LucideIcons.sparkle, size: 17, color: palette.muted),
             ),

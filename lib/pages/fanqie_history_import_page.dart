@@ -20,15 +20,12 @@ import '../models/fanqie_library_capture.dart';
 import '../services/backend_transport.dart';
 import '../services/fanqie_history_import_service.dart';
 import '../services/fanqie_library_capture_service.dart';
-import '../services/app_theme_style.dart';
 import '../services/fanqie_library_import_service.dart';
 import '../services/fanqie_sync_service.dart';
-import '../widgets/app_ui/app_ui_scope.dart';
 import '../widgets/data_transfer_widgets.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/settings/settings_adaptive.dart';
 import '../widgets/settings/settings_archive_page.dart';
-import '../widgets/settings/settings_scroll_anchor.dart';
 import '../widgets/wenku/wenku_ui.dart';
 
 class FanqieHistoryImportPage extends StatefulWidget {
@@ -65,10 +62,7 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
   final _previewKey = GlobalKey();
   final _messageKey = GlobalKey();
 
-  /// One list for both presentations, so the shell switch keeps the scroll
-  /// position and the visible section can be re-anchored.
   final _scroll = ScrollController();
-  late final _anchor = SettingsScrollAnchor(_scroll);
 
   @override
   void initState() {
@@ -79,7 +73,6 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
   @override
   void dispose() {
     _cancelRead();
-    _anchor.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -300,43 +293,26 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
 
   @override
   Widget build(BuildContext context) {
-    final style = AppUiScope.of(context);
-    final classic = style == AppThemeStyle.classic;
-    _anchor.track(style);
-    final scheme = Theme.of(context).colorScheme;
     final palette = HomePalette.of(context);
     final parsed = _libraryPreview;
     final capture = _capture;
     final enabled = !_busy && !_loadingLatest;
-    final muted = TextStyle(
-      fontSize: 13,
-      height: 1.7,
-      color: classic ? palette.ink : scheme.onSurfaceVariant,
-    );
-    final subtle = muted.copyWith(
-      fontSize: 12,
-      color: classic ? palette.muted : scheme.onSurfaceVariant,
-    );
+    final muted = TextStyle(fontSize: 13, height: 1.7, color: palette.ink);
+    final subtle = muted.copyWith(fontSize: 12, color: palette.muted);
     final captureInfo =
         '${capture?.received ?? 0} 个响应已保存 · 无需重新登录'
         '${capture != null && capture.stopReason.isNotEmpty ? ' · 部分采集' : ''}';
     final content = <Widget>[
-      KeyedSubtree(
-        key: _anchor.keyFor('heading'),
-        child: SettingsHeading(
-          icon: LucideIcons.book_open,
-          title: '书架和进度，一起带回来',
-          subtitle: '仅将账号书架小说导入本机书架，全部小说加入浏览历史。',
-        ),
+      const SettingsHeading(
+        icon: LucideIcons.book_open,
+        title: '书架和进度，一起带回来',
+        subtitle: '仅将账号书架小说导入本机书架，全部小说加入浏览历史。',
       ),
       const SizedBox(height: 24),
-      KeyedSubtree(
-        key: _anchor.keyFor('sources'),
-        child: const SettingsSection(
-          key: ValueKey('fanqie-sources-section'),
-          title: '选择导入来源',
-          code: 'MIGRATION / SOURCE',
-        ),
+      const SettingsSection(
+        key: ValueKey('fanqie-sources-section'),
+        title: '选择导入来源',
+        code: 'MIGRATION / SOURCE',
       ),
       const SizedBox(height: 14),
       SettingsCard(
@@ -367,76 +343,38 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
           padding: EdgeInsets.only(top: 20),
           child: LinearProgressIndicator(minHeight: 2),
         ),
-      if (!classic && _busy) ...[
-        const SizedBox(height: 20),
-        ContentPanel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Semantics(
-                liveRegion: true,
-                child: AppText(
-                  _captureProgress ?? '正在处理，请稍候…',
-                  style: muted.copyWith(fontSize: 13),
-                ),
-              ),
-              const SizedBox(height: 10),
-              const LinearProgressIndicator(minHeight: 2),
-              if (_request != null)
-                GlassTextButton(
-                  onPressed: _cancelRead,
-                  child: const AppText('取消读取'),
-                ),
-            ],
-          ),
-        ),
-      ],
       if (capture != null) ...[
         const SizedBox(height: 28),
-        KeyedSubtree(
-          key: _anchor.keyFor('capture'),
-          child: const SettingsSection(
-            title: '最近一次采集',
-            code: 'MIGRATION / CAPTURED',
-          ),
+        const SettingsSection(
+          title: '最近一次采集',
+          code: 'MIGRATION / CAPTURED',
         ),
         const SizedBox(height: 14),
         SettingsCard(
           classicDividers: false,
           children: [
-            if (!classic)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: AppText(
-                  captureInfo,
-                  style: muted.copyWith(fontSize: 13),
-                ),
-              ),
             SettingsActionRow(
               key: const ValueKey('fanqie-use-capture'),
               icon: CupertinoIcons.clock,
               classicIcon: LucideIcons.clock,
               title: '使用已保存的书架数据',
-              subtitle: classic ? captureInfo : null,
+              subtitle: captureInfo,
               enabled: enabled,
               onPressed: _prepareLibrary,
             ),
-            _captureDetails(capture, classic: classic, muted: muted),
+            _captureDetails(capture, muted: muted),
           ],
         ),
       ],
       if (parsed != null) ...[
         const SizedBox(height: 28),
-        KeyedSubtree(
-          key: _anchor.keyFor('preview'),
-          child: SettingsSection(
-            key: _previewKey,
-            title: '导入预览 · $_previewSource',
-            code: 'MIGRATION / PREVIEW',
-            subtitle: parsed.records.isEmpty
-                ? ''
-                : '共 ${parsed.records.length} 本',
-          ),
+        SettingsSection(
+          key: _previewKey,
+          title: '导入预览 · $_previewSource',
+          code: 'MIGRATION / PREVIEW',
+          subtitle: parsed.records.isEmpty
+              ? ''
+              : '共 ${parsed.records.length} 本',
         ),
         const SizedBox(height: 14),
         SettingsCard(
@@ -462,23 +400,14 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
                   ),
                   const SizedBox(height: 8),
                   Text('未取得章节的作品从头开始；已定位的作品从对应章节开头续读。', style: subtle),
-                  if (!classic) const SizedBox(height: 16),
                 ],
               ),
             ),
             for (final record in parsed.previewRecords.take(6))
-              // Every preview row carries its data id. The section header
-              // above scrolls out of the list's build window while the rows
-              // are still on screen, so a header-only anchor cannot restore
-              // the viewport position.
-              KeyedSubtree(
-                key: _anchor.keyFor('preview-book-${_recordKey(record)}'),
-                child: _recordRow(
-                  record,
-                  inShelf: parsed.shelfIds.contains(record['id']),
-                  classic: classic,
-                  muted: subtle,
-                ),
+              _recordRow(
+                record,
+                inShelf: parsed.shelfIds.contains(record['id']),
+                muted: subtle,
               ),
             if (parsed.records.length > 6)
               Padding(
@@ -488,18 +417,6 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
                       ? '仅展示前 6 本（书架优先），导入包含书架 ${parsed.shelfCount} 本、历史 ${parsed.records.length} 本'
                       : '仅展示前 6 本，导入包含全部 ${parsed.records.length} 本浏览历史',
                   style: subtle,
-                ),
-              ),
-            // Classic keeps the merge action in the fixed bottom bar.
-            if (!classic)
-              SettingsCardRow(
-                classicPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                child: SettingsAction(
-                  key: const ValueKey('fanqie-merge'),
-                  label: _mergeButtonLabel(parsed),
-                  onPressed: enabled && parsed.records.isNotEmpty
-                      ? _mergeLibrary
-                      : null,
                 ),
               ),
           ],
@@ -513,13 +430,10 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
         ),
       ],
       const SizedBox(height: 24),
-      KeyedSubtree(
-        key: _anchor.keyFor('footer'),
-        child: Text(
-          '只读取番茄数据，不向账号写入。网页登录状态保存在本应用中，可在右上角退出；'
-          '导出文件不含登录凭证。',
-          style: subtle,
-        ),
+      Text(
+        '只读取番茄数据，不向账号写入。网页登录状态保存在本应用中，可在右上角退出；'
+        '导出文件不含登录凭证。',
+        style: subtle,
       ),
     ];
     return PopScope(
@@ -528,16 +442,13 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
         title: '导入番茄书架',
         code: 'MIGRATION / FANQIE',
         actions: [_loginActions(enabled)],
-        // The pre-#291 page owns a fixed bottom action bar (busy progress or
-        // the primary merge action); the archive keeps them inside the page.
-        classicBottomBar:
-            classic && (_busy || parsed != null || capture != null)
+        classicBottomBar: (_busy || parsed != null || capture != null)
             ? _classicBottomBar(context, parsed: parsed, enabled: enabled)
             : null,
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: classic ? 640 : 760),
+            constraints: const BoxConstraints(maxWidth: 640),
             child: ListView(
               key: const ValueKey('fanqie-import-scroll'),
               controller: _scroll,
@@ -596,14 +507,11 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
     );
   }
 
-  /// 采集详情：来源统计与补齐/导出操作，两种展示共用同一批回调。
   Widget _captureDetails(
     FanqieLibraryCapture capture, {
-    required bool classic,
     required TextStyle muted,
   }) {
     final palette = HomePalette.of(context);
-    final scheme = Theme.of(context).colorScheme;
     return SettingsDisclosure(
       key: const ValueKey('fanqie-capture-details'),
       title: '采集详情与文件',
@@ -625,19 +533,13 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
                 Expanded(
                   child: Text(
                     group.key,
-                    style: TextStyle(
-                      color: classic ? palette.ink : scheme.onSurface,
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: palette.ink, fontSize: 12),
                   ),
                 ),
                 Flexible(
                   child: Text(
                     group.value,
-                    style: TextStyle(
-                      color: classic ? palette.muted : scheme.onSurfaceVariant,
-                      fontSize: 11,
-                    ),
+                    style: TextStyle(color: palette.muted, fontSize: 11),
                   ),
                 ),
               ],
@@ -675,22 +577,15 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
     );
   }
 
-  /// Stable identity of one preview record: the imported book id, so a
-  /// rebuilt row keeps its [SettingsScrollAnchor] key. The identity hash only
-  /// covers a record shape without an id; it is stable for the lifetime of the
-  /// parsed list and never collides, so two rows cannot share a [GlobalKey].
   static String _recordKey(Map<String, dynamic> record) =>
       '${record['id'] ?? record['bookId'] ?? identityHashCode(record)}';
 
-  /// 预览里的一本：经典用 ListTile，档案保持自绘行。
   Widget _recordRow(
     Map<String, dynamic> record, {
     required bool inShelf,
-    required bool classic,
     required TextStyle muted,
   }) {
     final palette = HomePalette.of(context);
-    final scheme = Theme.of(context).colorScheme;
     final title = (record['title'] as String).isEmpty
         ? '未注明书名'
         : record['title'] as String;
@@ -698,54 +593,17 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
         record['ep'] as String? ??
         (record['chapterId'] == null ? '未取得阅读章节' : '打开时重新匹配章节');
     final subtitle = '${inShelf ? '书架 + 历史 · ' : '仅历史 · '}$chapter';
-    if (classic) {
-      return ListTile(
-        key: ValueKey('fanqie-record-${_recordKey(record)}'),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-        leading: _cover(record, soft: palette.soft, icon: palette.muted),
-        title: Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: palette.ink, fontSize: 14),
-        ),
-        subtitle: Text(subtitle, style: muted),
-      );
-    }
-    return Padding(
+    return ListTile(
       key: ValueKey('fanqie-record-${_recordKey(record)}'),
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        children: [
-          _cover(
-            record,
-            soft: scheme.surfaceContainerHighest,
-            icon: scheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: scheme.onSurface, fontSize: 14),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    color: scheme.onSurfaceVariant,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      leading: _cover(record, soft: palette.soft, icon: palette.muted),
+      title: Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: palette.ink, fontSize: 14),
       ),
+      subtitle: Text(subtitle, style: muted),
     );
   }
 

@@ -7,10 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
-import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/reader_device.dart';
 import 'package:fqapp/services/reader_preferences.dart';
-import 'package:fqapp/widgets/app_ui/app_ui_scope.dart';
 import 'package:fqapp/widgets/reader/reader_appearance_sheet.dart';
 import 'package:fqapp/widgets/reader/reader_controls.dart';
 import 'package:fqapp/widgets/reader/settings/reader_settings_widgets.dart';
@@ -528,7 +526,6 @@ Future<List<ReaderPreferences>> _openSheet(
   Size size = const Size(390, 844),
   double scale = 1,
   bool einkOverride = false,
-  AppThemeStyleStore? store,
   ReaderSettingsSection section = ReaderSettingsSection.all,
   Future<ReaderBackgroundImage?> Function()? onPickBackgroundImage,
   Future<void> Function(String path)? onDeleteBackgroundImage,
@@ -541,7 +538,7 @@ Future<List<ReaderPreferences>> _openSheet(
         data: MediaQuery.of(
           context,
         ).copyWith(textScaler: TextScaler.linear(scale)),
-        child: store == null ? child! : AppUiScope(store: store, child: child!),
+        child: child!,
       ),
       home: Builder(
         builder: (context) => Scaffold(

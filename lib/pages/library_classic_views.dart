@@ -165,6 +165,25 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
     );
   }
 
+  /// 离线缓存扫描状态：完成前提示正在检查，失败时说明筛选暂不可用。
+  Widget _cacheStatus() {
+    if (_cacheScanComplete) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: AppText(
+          _cacheScanFailed ? '离线缓存暂不可用' : '正在检查离线缓存…',
+          style: TextStyle(
+            fontSize: 12,
+            height: 1.4,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _classicContent(BuildContext context, int tab) {
     final entries = _visibleEntriesForTab(tab);
     if (entries.isEmpty) {

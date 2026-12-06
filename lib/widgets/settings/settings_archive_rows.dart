@@ -19,10 +19,8 @@
 
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../app_ui/app_ui_scope.dart';
 import '../home/home_design.dart';
 import '../wenku/wenku_ui.dart';
 import 'classic_settings_icons.dart';
@@ -79,62 +77,21 @@ class SettingsToggleRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final change = onChanged;
-    if (AppUiScope.isClassic(context)) {
-      void toggle(bool next) {
-        if (change != null) unawaited(Future<void>.sync(() => change(next)));
-      }
-
-      return SettingsRow(
-        icon: classicSettingsIcon(title, icon),
-        iconTile: true,
-        title: title,
-        subtitle: description,
-        showChevron: false,
-        onTap: change == null ? null : () => toggle(!value),
-        trailing: SettingsSwitch(
-          value: value,
-          semanticLabel: title,
-          onChanged: change == null ? null : toggle,
-        ),
-      );
+    void toggle(bool next) {
+      if (change != null) unawaited(Future<void>.sync(() => change(next)));
     }
-    return JellyTapSurface(
-      onTap: change == null ? null : () => change(!value),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              ArchiveIcon(icon, size: 21),
-              const SizedBox(width: 12),
-              Expanded(
-                child: AppText(
-                  title,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-              const SizedBox(width: 12),
-              GlassControls.toggle(
-                context,
-                value: value,
-                optimistic: optimistic,
-                semanticLabel: title,
-                onChanged: onChanged,
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 33, top: 4),
-            child: AppText(
-              description,
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.6,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ],
+
+    return SettingsRow(
+      icon: classicSettingsIcon(title, icon),
+      iconTile: true,
+      title: title,
+      subtitle: description,
+      showChevron: false,
+      onTap: change == null ? null : () => toggle(!value),
+      trailing: SettingsSwitch(
+        value: value,
+        semanticLabel: title,
+        onChanged: change == null ? null : toggle,
       ),
     );
   }
@@ -220,52 +177,13 @@ class SettingsLinkRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (AppUiScope.isClassic(context)) {
-      return SettingsRow(
-        icon: classicSettingsIcon(title, icon),
-        iconTile: true,
-        title: title,
-        subtitle: subtitle,
-        trailing: trailing,
-        onTap: onTap,
-      );
-    }
-    return JellyTapSurface(
+    return SettingsRow(
+      icon: classicSettingsIcon(title, icon),
+      iconTile: true,
+      title: title,
+      subtitle: subtitle,
+      trailing: trailing,
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(
-          children: [
-            ArchiveIcon(icon, size: 21),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppText(
-                    title,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 5),
-                    AppText(
-                      subtitle!,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.6,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            trailing ??
-                const ArchiveIcon(CupertinoIcons.chevron_forward, size: 14),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -287,25 +205,13 @@ class SettingsHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (AppUiScope.isClassic(context)) {
-      final palette = HomePalette.of(context);
-      return Text(
-        text,
-        style: TextStyle(
-          fontSize: fontSize,
-          height: 1.6,
-          color: emphasis ? palette.ink : palette.muted,
-        ),
-      );
-    }
-    return AppText(
+    final palette = HomePalette.of(context);
+    return Text(
       text,
       style: TextStyle(
         fontSize: fontSize,
         height: 1.6,
-        color: emphasis
-            ? Theme.of(context).colorScheme.onSurface
-            : Theme.of(context).colorScheme.onSurfaceVariant,
+        color: emphasis ? palette.ink : palette.muted,
       ),
     );
   }

@@ -8,12 +8,8 @@
 // Arrow tips are omitted, as in the upstream selection toolbar.
 import 'dart:math' as math;
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
-
-import '../app_ui/app_ui_scope.dart';
-import '../wenku/wenku_ui.dart';
 
 /// What the reader can do with a long-pressed paragraph.
 enum ReaderParagraphAction {
@@ -38,17 +34,7 @@ enum ReaderParagraphAction {
 /// actually perform: 复制 / 划线, plus whole-paragraph extras (段评) for a long
 /// press.
 class ReaderParagraphMenu extends StatelessWidget {
-  /// Width reserved for one action in the anchor maths. The item itself is
-  /// centred inside this slot so the bar width matches [resolvePosition].
-  static const _itemWidth = 100.0;
-  static const _itemHeight = 44.0;
-  static const _iconSize = 20.0;
-  static const _labelSize = 14.0;
-
-  /// Upstream action padding: 12dp horizontal and vertical.
-  static const _multiPadding = 6.0;
-
-  /// The bar floats 8dp away from the anchor (upstream `anchorAbove - 8`).
+  /// The bar floats 8dp away from the anchor.
   static const _arrowHeight = 8.0;
 
   static const _margin = 10.0;
@@ -150,21 +136,10 @@ class ReaderParagraphMenu extends StatelessWidget {
       showAi: showAi,
       showIdeas: showIdeas,
     );
-    // The classic bar's arrow takes layout space and its items are narrower
-    // and shorter; both numbers must match what the widget renders or the bar
-    // lands off its anchor.
-    final barWidth = classic
-        ? (count * _classicItemWidth + _classicMultiPadding * 2).clamp(
-            0.0,
-            (view.width - _margin * 2).clamp(0.0, double.infinity),
-          )
-        : (count * _itemWidth + _multiPadding * 2).clamp(
-            0.0,
-            (view.width - _margin * 2).clamp(0.0, double.infinity),
-          );
-    final barHeight = classic
-        ? _classicVerticalPadding * 2 + _classicItemHeight + _arrowHeight
-        : _itemHeight + _arrowHeight;
+    final barWidth = (count * _classicItemWidth + _classicMultiPadding * 2)
+        .clamp(0.0, (view.width - _margin * 2).clamp(0.0, double.infinity));
+    final barHeight =
+        _classicVerticalPadding * 2 + _classicItemHeight + _arrowHeight;
 
     final minLeft = _margin;
     final maxLeft = (view.width - barWidth - _margin).clamp(
@@ -188,70 +163,7 @@ class ReaderParagraphMenu extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (AppUiScope.isClassic(context)) return _buildClassic(context);
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxWidth: maxWidth ?? MediaQuery.sizeOf(context).width - _margin * 2,
-      ),
-      child: GlassOverlaySurface(
-        key: const ValueKey('reader-selection-glass-bar'),
-        preserveOptics: true,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: _multiPadding),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (showIdeas)
-                  _Item(
-                    key: const ValueKey('reader-action-ideas'),
-                    icon: CupertinoIcons.chat_bubble,
-                    label: '段评',
-                    onTap: () => onAction(ReaderParagraphAction.ideas),
-                  ),
-                _Item(
-                  key: const ValueKey('reader-action-copy'),
-                  icon: CupertinoIcons.doc_on_doc,
-                  label: '复制',
-                  onTap: () => onAction(ReaderParagraphAction.copy),
-                ),
-                if (showBookmark)
-                  _Item(
-                    key: const ValueKey('reader-action-bookmark'),
-                    icon: CupertinoIcons.bookmark,
-                    label: '书签',
-                    onTap: () => onAction(ReaderParagraphAction.bookmark),
-                  ),
-                if (showAi)
-                  _Item(
-                    key: const ValueKey('reader-action-missed'),
-                    icon: CupertinoIcons.sparkles,
-                    label: '漏改了',
-                    onTap: () => onAction(ReaderParagraphAction.missedChange),
-                  ),
-                _Item(
-                  key: const ValueKey('reader-action-underline'),
-                  icon: underlined
-                      ? CupertinoIcons.delete
-                      : CupertinoIcons.pencil,
-                  label: underlined
-                      ? (paragraphScoped ? '取消划线' : '删除划线')
-                      : '划线',
-                  onTap: () => onAction(
-                    underlined
-                        ? ReaderParagraphAction.removeUnderline
-                        : ReaderParagraphAction.underline,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _buildClassic(context);
 
   Color get _classicBackground =>
       isDark ? _classicBarColorDark : _classicBarColor;
@@ -452,57 +364,6 @@ class _ClassicItem extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    ),
-  );
-}
-
-/// One icon + label action in the upstream glass bar; the fixed slot keeps the
-/// bar width equal to the anchor maths above.
-class _Item extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  const _Item({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: label,
-    child: JellyTapSurface(
-      onTap: onTap,
-      child: SizedBox(
-        width: ReaderParagraphMenu._itemWidth,
-        height: ReaderParagraphMenu._itemHeight,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              ArchiveIcon(icon, size: ReaderParagraphMenu._iconSize),
-              const SizedBox(width: 8),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    style: const TextStyle(
-                      fontSize: ReaderParagraphMenu._labelSize,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     ),
   );

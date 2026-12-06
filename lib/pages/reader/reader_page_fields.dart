@@ -68,9 +68,7 @@ mixin _ReaderPageFields on State<ReaderPage> {
   bool _progressPreviewActive = false;
   bool _readerPanelOpen = false;
   double? _pendingChapterPreview;
-  bool _chapterPreviewScheduled = false;
   int? _previewLoadGeneration;
-  double? _chapterPreviewFraction;
   ReaderTextSelection? _locationHighlight;
   Timer? _locationHighlightTimer;
 
@@ -134,11 +132,9 @@ mixin _ReaderPageFields on State<ReaderPage> {
   final _viewportKey = GlobalKey();
   final _bottomControlsKey = GlobalKey();
   final _classicControlsKey = GlobalKey();
-  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _readerNotice;
   String? _readerToastMessage;
   bool _readerToastImmediateDismiss = false;
   Timer? _readerToastTimer;
-  bool? _readerNoticeClassic;
   final _pagedKey = GlobalKey<ReaderPagedViewState>();
   ReaderChapterLayout? _chapterLayout;
   int _layoutDisplayRevision = -1;

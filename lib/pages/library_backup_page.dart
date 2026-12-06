@@ -16,16 +16,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../models/library_backup.dart';
-import '../services/app_theme_style.dart';
 import '../services/library_backup_service.dart';
 import '../services/shelf_group_store.dart';
 import '../services/shelf_store.dart';
-import '../widgets/app_ui/app_ui_scope.dart';
 import '../widgets/data_transfer_widgets.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/settings/settings_adaptive.dart';
 import '../widgets/settings/settings_archive_page.dart';
-import '../widgets/settings/settings_scroll_anchor.dart';
 import '../widgets/wenku/wenku_ui.dart';
 import 'ai_reading/settings/ai_settings_widgets.dart';
 import 'fanqie_history_import_page.dart';
@@ -54,14 +51,10 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
   final _previewKey = GlobalKey();
   final _messageKey = GlobalKey();
 
-  /// One list for both presentations, so the scroll position survives the
-  /// shell switch and the visible section can be re-anchored.
   final _scroll = ScrollController();
-  late final _anchor = SettingsScrollAnchor(_scroll);
 
   @override
   void dispose() {
-    _anchor.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -253,37 +246,23 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
 
   @override
   Widget build(BuildContext context) {
-    final style = AppUiScope.of(context);
-    final classic = style == AppThemeStyle.classic;
-    _anchor.track(style);
-    final scheme = Theme.of(context).colorScheme;
     final palette = HomePalette.of(context);
     final preview = _preview;
     final enabled = _busy == null;
     final exportedAt = preview?.createdAt.toLocal().toString().split('.').first;
-    final muted = TextStyle(
-      fontSize: 13,
-      height: 1.7,
-      color: classic ? palette.ink : scheme.onSurfaceVariant,
-    );
+    final muted = TextStyle(fontSize: 13, height: 1.7, color: palette.ink);
     final content = <Widget>[
-      KeyedSubtree(
-        key: _anchor.keyFor('heading'),
-        child: const SettingsHeading(
-          title: '书架随你走',
-          subtitle:
-              '备份本机收藏与进度，或从番茄带回书架。只补充缺失的收藏与进度，'
-              '保留本机已有记录。',
-        ),
+      const SettingsHeading(
+        title: '书架随你走',
+        subtitle:
+            '备份本机收藏与进度，或从番茄带回书架。只补充缺失的收藏与进度，'
+            '保留本机已有记录。',
       ),
       const SizedBox(height: 24),
-      KeyedSubtree(
-        key: _anchor.keyFor('local'),
-        child: const SettingsSection(
-          key: ValueKey('backup-local-section'),
-          title: '本机数据',
-          code: 'BACKUP / LOCAL',
-        ),
+      const SettingsSection(
+        key: ValueKey('backup-local-section'),
+        title: '本机数据',
+        code: 'BACKUP / LOCAL',
       ),
       const SizedBox(height: 14),
       SettingsCard(
@@ -321,10 +300,7 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
         ],
       ),
       const SizedBox(height: 24),
-      KeyedSubtree(
-        key: _anchor.keyFor('webdav'),
-        child: const SettingsSection(title: '云端同步', code: 'SYNC'),
-      ),
+      const SettingsSection(title: '云端同步', code: 'SYNC'),
       const SizedBox(height: 14),
       ListenableBuilder(
         listenable: MultiDeviceSyncService.instance,
@@ -358,12 +334,9 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
               ),
       ),
       const SizedBox(height: 24),
-      KeyedSubtree(
-        key: _anchor.keyFor('sources'),
-        child: const SettingsSection(
-          title: '其他来源',
-          code: 'BACKUP / OTHER SOURCES',
-        ),
+      const SettingsSection(
+        title: '其他来源',
+        code: 'BACKUP / OTHER SOURCES',
       ),
       const SizedBox(height: 14),
       SettingsEntryCard(
@@ -381,13 +354,10 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
       ),
       if (preview != null) ...[
         const SizedBox(height: 28),
-        KeyedSubtree(
-          key: _anchor.keyFor('preview'),
-          child: SettingsSection(
-            key: _previewKey,
-            title: '恢复预览',
-            code: 'BACKUP / MERGED PREVIEW',
-          ),
+        SettingsSection(
+          key: _previewKey,
+          title: '恢复预览',
+          code: 'BACKUP / MERGED PREVIEW',
         ),
         const SizedBox(height: 14),
         SettingsCard(
@@ -400,10 +370,7 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
                 children: [
                   Text(
                     '备份于 $exportedAt',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: classic ? palette.muted : scheme.onSurfaceVariant,
-                    ),
+                    style: TextStyle(fontSize: 12, color: palette.muted),
                   ),
                   const SizedBox(height: 14),
                   SettingsStats(
@@ -429,22 +396,7 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
                     const SizedBox(height: 8),
                     Text(
                       '此备份不含 ${preview.excludedLocalRecords} 条本地书籍记录。',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: classic
-                            ? palette.muted
-                            : scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                  // Classic keeps the restore action in the fixed bottom bar,
-                  // exactly like the pre-#291 page.
-                  if (!classic) ...[
-                    const SizedBox(height: 16),
-                    SettingsAction(
-                      key: const ValueKey('backup-restore'),
-                      label: '确认恢复到本机',
-                      onPressed: enabled ? _restore : null,
+                      style: TextStyle(fontSize: 12, color: palette.muted),
                     ),
                   ],
                 ],
@@ -452,12 +404,6 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
             ),
           ],
         ),
-      ],
-      if (!classic && _busy != null) ...[
-        const SizedBox(height: 24),
-        AppText(_busy!, style: muted.copyWith(fontSize: 13)),
-        const SizedBox(height: 10),
-        const LinearProgressIndicator(minHeight: 2),
       ],
       if (_message case final message?) ...[
         const SizedBox(height: 20),
@@ -467,28 +413,25 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
         ),
       ],
       const SizedBox(height: 24),
-      KeyedSubtree(
-        key: _anchor.keyFor('help'),
-        child: SettingsCard(
-          classicDividers: false,
-          children: [
-            SettingsDisclosure(
-              key: const ValueKey('backup-help'),
-              title: '备份包含哪些内容？',
-              expanded: _helpExpanded,
-              onExpandedChanged: (value) =>
-                  setState(() => _helpExpanded = value),
-              children: [
-                Text(
-                  '包含在线小说和漫画的收藏、已保存进度与书架分组。\n\n'
-                  '本地 TXT / EPUB 原文件、下载缓存、阅读时长、划线和应用设置需另行保留。\n\n'
-                  '导出前请退出阅读，让当前进度保存；更换设备时传输备份文件，再在这里恢复。',
-                  style: muted.copyWith(fontSize: 13),
-                ),
-              ],
-            ),
-          ],
-        ),
+      SettingsCard(
+        classicDividers: false,
+        children: [
+          SettingsDisclosure(
+            key: const ValueKey('backup-help'),
+            title: '备份包含哪些内容？',
+            expanded: _helpExpanded,
+            onExpandedChanged: (value) =>
+                setState(() => _helpExpanded = value),
+            children: [
+              Text(
+                '包含在线小说和漫画的收藏、已保存进度与书架分组。\n\n'
+                '本地 TXT / EPUB 原文件、下载缓存、阅读时长、划线和应用设置需另行保留。\n\n'
+                '导出前请退出阅读，让当前进度保存；更换设备时传输备份文件，再在这里恢复。',
+                style: muted.copyWith(fontSize: 13),
+              ),
+            ],
+          ),
+        ],
       ),
     ];
     return PopScope(
@@ -496,13 +439,13 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
       child: SettingsArchivePage(
         title: '备份与导入',
         code: 'SYSTEM / DATA TRANSFER',
-        classicBottomBar: classic && (_busy != null || _preview != null)
+        classicBottomBar: (_busy != null || _preview != null)
             ? _classicBottomBar(context)
             : null,
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: classic ? 640 : 760),
+            constraints: const BoxConstraints(maxWidth: 640),
             child: ListView(
               key: const ValueKey('backup-scroll'),
               controller: _scroll,

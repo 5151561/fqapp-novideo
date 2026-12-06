@@ -11,26 +11,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fqapp/models/book_detail.dart';
 import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/models/text_replacement_rule.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/ai_reading/ai_controller.dart';
 import 'package:fqapp/services/ai_reading/ai_models.dart';
 import 'package:fqapp/services/api_client.dart';
-import 'package:fqapp/services/app_theme_style.dart';
-import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_bookmark_store.dart';
 import 'package:fqapp/services/reader_device.dart';
 import 'package:fqapp/services/reader_preferences.dart';
-import 'package:fqapp/services/text_replacement_engine.dart';
-import 'package:fqapp/services/text_replacement_store.dart';
-import 'package:fqapp/widgets/app_ui/app_ui_scope.dart';
 import 'package:fqapp/widgets/reader/reader_appearance_sheet.dart';
 import 'package:fqapp/widgets/reader/reader_bookmarks_panel.dart';
 import 'package:fqapp/widgets/reader/reader_classic_chrome.dart';
 import 'package:fqapp/widgets/reader/reader_directory_sheet.dart';
 import 'package:fqapp/widgets/reader/reader_find_panel.dart';
-import 'package:fqapp/widgets/reader/reader_paged_view.dart';
-import 'package:fqapp/widgets/wenku/wenku_ui.dart';
 import 'package:fqapp/widgets/reader/reader_theme.dart';
 import 'package:fqapp/widgets/reader/settings/reader_settings_widgets.dart';
 
@@ -53,17 +45,14 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    resetAppUiTestDiagnostics();
   });
 
   group('目录', () {
     testWidgets(
       'classic restores search/order/status/volume rows and AI/cache',
       (tester) async {
-        final store = await _style(AppThemeStyle.classic);
         final launched = await _launch<int>(
           tester,
-          store,
           _directory(chapters: _volumes, cachedIds: const {'c1'}),
         );
 
@@ -124,55 +113,42 @@ void main() {
       },
     );
 
-    for (final style in const [AppThemeStyle.classic, AppThemeStyle.archive]) {
-      testWidgets('${style.name} volume header hugs its first chapter', (
-        tester,
-      ) async {
-        final store = await _style(style);
-        await _launch<int>(tester, store, _directory(chapters: _volumes));
-        await tester.pumpAndSettle();
+    testWidgets('classic volume header hugs its first chapter', (
+      tester,
+    ) async {
+      await _launch<int>(tester, _directory(chapters: _volumes));
+      await tester.pumpAndSettle();
 
-        // The header owns a shorter extent than the chapter rows, but its
-        // label hugs the slot bottom: the spare height reads as separation
-        // above the group instead of a gap above the first chapter.
-        final slot = tester.getRect(
-          find.byKey(const ValueKey('reader-volume-卷一')),
-        );
-        final header = tester.getRect(find.text('卷一'));
-        if (style == AppThemeStyle.classic) {
-          // The filled bar shrinks to 40dp while the whole slot stays
-          // tappable. Assert the bar itself: a bare slot-height check would
-          // stay green even if the bar grew back to fill the whole slot.
-          final fill = tester.getRect(
-            find.byKey(const ValueKey('reader-volume-fill-卷一')),
-          );
-          expect(fill.height, closeTo(40, .5));
-          expect(fill.bottom, closeTo(slot.bottom, .5));
-          expect(slot.height, greaterThanOrEqualTo(48));
-        }
-        expect(header.bottom, closeTo(slot.bottom - 10, 1));
-        final first = tester.getRect(find.text('晨光'));
-        expect(
-          first.top - header.bottom,
-          lessThan(34),
-          reason: '${style.name} 卷头必须贴近其下第一章',
-        );
+      final slot = tester.getRect(
+        find.byKey(const ValueKey('reader-volume-卷一')),
+      );
+      final header = tester.getRect(find.text('卷一'));
+      final fill = tester.getRect(
+        find.byKey(const ValueKey('reader-volume-fill-卷一')),
+      );
+      expect(fill.height, closeTo(40, .5));
+      expect(fill.bottom, closeTo(slot.bottom, .5));
+      expect(slot.height, greaterThanOrEqualTo(48));
+      expect(header.bottom, closeTo(slot.bottom - 10, 1));
+      final first = tester.getRect(find.text('晨光'));
+      expect(
+        first.top - header.bottom,
+        lessThan(34),
+        reason: 'classic 卷头必须贴近其下第一章',
+      );
 
-        // Expanding a collapsed volume keeps the same tight spacing.
-        await tester.tap(find.byKey(const ValueKey('reader-volume-卷二')));
-        await tester.pumpAndSettle();
-        final secondHeader = tester.getRect(find.text('卷二'));
-        final secondFirst = tester.getRect(find.text('暮色'));
-        expect(secondFirst.top - secondHeader.bottom, lessThan(34));
-        expect(tester.takeException(), isNull);
-      });
-    }
+      await tester.tap(find.byKey(const ValueKey('reader-volume-卷二')));
+      await tester.pumpAndSettle();
+      final secondHeader = tester.getRect(find.text('卷二'));
+      final secondFirst = tester.getRect(find.text('暮色'));
+      expect(secondFirst.top - secondHeader.bottom, lessThan(34));
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('classic volume header stays tappable above its filled bar', (
       tester,
     ) async {
-      final store = await _style(AppThemeStyle.classic);
-      await _launch<int>(tester, store, _directory(chapters: _volumes));
+      await _launch<int>(tester, _directory(chapters: _volumes));
       await tester.pumpAndSettle();
       final slot = tester.getRect(
         find.byKey(const ValueKey('reader-volume-卷二')),
@@ -192,14 +168,12 @@ void main() {
     testWidgets('classic embedded volume header hugs its first chapter', (
       tester,
     ) async {
-      final store = await _style(AppThemeStyle.classic);
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(
         AppUiHost(
-          store: store,
           home: Scaffold(
             body: SizedBox(
               height: 700,
@@ -238,8 +212,7 @@ void main() {
     testWidgets('embedded directory opens flush with the first volume', (
       tester,
     ) async {
-      final store = await _style(AppThemeStyle.classic);
-      await _pumpEmbeddedDirectory(tester, store: store, chapters: _volumes);
+      await _pumpEmbeddedDirectory(tester, chapters: _volumes);
       final viewport = tester.getRect(
         find.byKey(const ValueKey('reader-directory-scroll')),
       );
@@ -261,10 +234,8 @@ void main() {
       testWidgets(
         'embedded volume header closes with the ${preset.name} chapter rule',
         (tester) async {
-          final store = await _style(AppThemeStyle.classic);
           await _pumpEmbeddedDirectory(
             tester,
-            store: store,
             chapters: _volumes,
             preset: preset,
           );
@@ -296,8 +267,7 @@ void main() {
     testWidgets('classic embedded volume header expands and collapses on tap', (
       tester,
     ) async {
-      final store = await _style(AppThemeStyle.classic);
-      await _pumpEmbeddedDirectory(tester, store: store, chapters: _volumes);
+      await _pumpEmbeddedDirectory(tester, chapters: _volumes);
       final volume = find.byKey(const ValueKey('reader-volume-卷二'));
       Finder chevron(IconData icon) =>
           find.descendant(of: volume, matching: find.byIcon(icon));
@@ -324,7 +294,6 @@ void main() {
     testWidgets('deep-scrolled directory re-anchors on a stride change', (
       tester,
     ) async {
-      final store = await _style(AppThemeStyle.classic);
       final chapters = <Chapter>[
         for (var v = 0; v < 10; v++)
           for (var c = 0; c < 6; c++)
@@ -370,7 +339,6 @@ void main() {
       // `oldWidget.chapters != widget.chapters` 直接跳回当前章，绕过被测路径。
       await _pumpEmbeddedDirectory(
         tester,
-        store: store,
         chapters: chapters,
         textScale: 1,
       );
@@ -396,7 +364,6 @@ void main() {
       // stride 重锚分支。chapters 仍是同一实例，所以不会走 didUpdateWidget 复位。
       await _pumpEmbeddedDirectory(
         tester,
-        store: store,
         chapters: chapters,
         textScale: 2,
       );
@@ -415,57 +382,46 @@ void main() {
     });
 
     for (final scale in const [1.5, 2.0]) {
-      for (final style in const [
-        AppThemeStyle.classic,
-        AppThemeStyle.archive,
-      ]) {
-        testWidgets('${style.name} volume header fits 320dp at ${scale}x', (
+      testWidgets('classic volume header fits 320dp at ${scale}x', (
+        tester,
+      ) async {
+        await _launch<int>(
           tester,
-        ) async {
-          final store = await _style(style);
-          await _launch<int>(
-            tester,
-            store,
-            _directory(chapters: _volumes),
-            size: const Size(320, 700),
-            textScale: scale,
-          );
-          await tester.pumpAndSettle();
-          final slot = tester.getRect(
-            find.byKey(const ValueKey('reader-volume-卷一')),
-          );
-          final header = tester.getRect(find.text('卷一'));
-          expect(
-            slot.bottom - header.bottom,
-            inInclusiveRange(0, 12),
-            reason: '${style.name} 卷头在 ${scale}x 下仍贴槽底',
-          );
-          final first = tester.getRect(find.text('晨光'));
-          final row0 = tester.getRect(
-            find.byKey(const ValueKey('reader-directory-row-0')),
-          );
-          expect(
-            first.top - header.bottom,
-            lessThan(row0.height * .65),
-            reason: '${style.name} 在 ${scale}x 下卷头仍贴近首章',
-          );
-          if (style == AppThemeStyle.classic) {
-            final fill = tester.getRect(
-              find.byKey(const ValueKey('reader-volume-fill-卷一')),
-            );
-            expect(fill.height, closeTo(40, .5));
-          }
-          expect(tester.takeException(), isNull);
-        });
-      }
+          _directory(chapters: _volumes),
+          size: const Size(320, 700),
+          textScale: scale,
+        );
+        await tester.pumpAndSettle();
+        final slot = tester.getRect(
+          find.byKey(const ValueKey('reader-volume-卷一')),
+        );
+        final header = tester.getRect(find.text('卷一'));
+        expect(
+          slot.bottom - header.bottom,
+          inInclusiveRange(0, 12),
+          reason: 'classic 卷头在 ${scale}x 下仍贴槽底',
+        );
+        final first = tester.getRect(find.text('晨光'));
+        final row0 = tester.getRect(
+          find.byKey(const ValueKey('reader-directory-row-0')),
+        );
+        expect(
+          first.top - header.bottom,
+          lessThan(row0.height * .65),
+          reason: 'classic 在 ${scale}x 下卷头仍贴近首章',
+        );
+        final fill = tester.getRect(
+          find.byKey(const ValueKey('reader-volume-fill-卷一')),
+        );
+        expect(fill.height, closeTo(40, .5));
+        expect(tester.takeException(), isNull);
+      });
 
       testWidgets('classic embedded volume header fits 320dp at ${scale}x', (
         tester,
       ) async {
-        final store = await _style(AppThemeStyle.classic);
         await _pumpEmbeddedDirectory(
           tester,
-          store: store,
           chapters: _volumes,
           size: const Size(320, 700),
           textScale: scale,
@@ -491,8 +447,7 @@ void main() {
     testWidgets('classic filtered volume header stays expanded and inert', (
       tester,
     ) async {
-      final store = await _style(AppThemeStyle.classic);
-      await _launch<int>(tester, store, _directory(chapters: _volumes));
+      await _launch<int>(tester, _directory(chapters: _volumes));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('reader-chapter-search')),
@@ -525,28 +480,7 @@ void main() {
     ) async {
       final semantics = tester.ensureSemantics();
       try {
-        final store = await _style(AppThemeStyle.classic);
-        await _launch<int>(tester, store, _directory(chapters: _volumes));
-        await tester.pumpAndSettle();
-        expect(_expandedOf(tester, '卷二'), Tristate.isFalse);
-        await tester.tap(find.byKey(const ValueKey('reader-volume-卷二')));
-        await tester.pumpAndSettle();
-        expect(_expandedOf(tester, '卷二'), Tristate.isTrue);
-        await tester.tap(find.byKey(const ValueKey('reader-volume-卷二')));
-        await tester.pumpAndSettle();
-        expect(_expandedOf(tester, '卷二'), Tristate.isFalse);
-      } finally {
-        semantics.dispose();
-      }
-    });
-
-    testWidgets('archive volume header exposes expanded semantics', (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      try {
-        final store = await _style(AppThemeStyle.archive);
-        await _launch<int>(tester, store, _directory(chapters: _volumes));
+        await _launch<int>(tester, _directory(chapters: _volumes));
         await tester.pumpAndSettle();
         expect(_expandedOf(tester, '卷二'), Tristate.isFalse);
         await tester.tap(find.byKey(const ValueKey('reader-volume-卷二')));
@@ -565,8 +499,7 @@ void main() {
     ) async {
       final semantics = tester.ensureSemantics();
       try {
-        final store = await _style(AppThemeStyle.classic);
-        await _pumpEmbeddedDirectory(tester, store: store, chapters: _volumes);
+        await _pumpEmbeddedDirectory(tester, chapters: _volumes);
         expect(_expandedOf(tester, '卷二'), Tristate.isFalse);
         await tester.tap(find.byKey(const ValueKey('reader-volume-卷二')));
         await tester.pump();
@@ -584,8 +517,7 @@ void main() {
     testWidgets('reversed directory keeps the volume header hugged', (
       tester,
     ) async {
-      final store = await _style(AppThemeStyle.classic);
-      await _launch<int>(tester, store, _directory(chapters: _volumes));
+      await _launch<int>(tester, _directory(chapters: _volumes));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('reader-catalogue-order')));
       await tester.pumpAndSettle();
@@ -616,10 +548,8 @@ void main() {
       testWidgets('classic volume fill follows the ${preset.name} preset', (
         tester,
       ) async {
-        final store = await _style(AppThemeStyle.classic);
         await _launch<int>(
           tester,
-          store,
           _directory(chapters: _volumes, preset: preset),
         );
         await tester.pumpAndSettle();
@@ -642,10 +572,8 @@ void main() {
     testWidgets('classic directory centers the current chapter on open', (
       tester,
     ) async {
-      final store = await _style(AppThemeStyle.classic);
       await _launch<int>(
         tester,
-        store,
         _directory(chapters: _manyChapters, currentIndex: 38),
       );
       await tester.pumpAndSettle();
@@ -665,31 +593,12 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('archive keeps the count-less header and search toggle', (
-      tester,
-    ) async {
-      final store = await _style(AppThemeStyle.archive);
-      await _launch<int>(tester, store, _directory(chapters: _volumes));
-
-      expect(find.text('目录'), findsOneWidget);
-      expect(find.text('目录 · 3 章'), findsNothing);
-      expect(
-        find.byKey(const ValueKey('reader-catalogue-search-toggle')),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('reader-chapter-search')), findsNothing);
-      // Archive rows are the current ListTiles with a trailing column.
-      expect(find.text('晨光'), findsOneWidget);
-    });
-
     for (final scale in const [1.5, 2.0]) {
       testWidgets('directory AI/cache markers fit 320dp at ${scale}x', (
         tester,
       ) async {
-        final store = await _style(AppThemeStyle.classic);
         final launched = await _launch<int>(
           tester,
-          store,
           _directory(
             chapters: [
               Chapter(itemId: 'm0', title: '第一章', volumeName: ''),
@@ -723,76 +632,14 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
-
-    testWidgets('open directory keeps query and scroll across styles', (
-      tester,
-    ) async {
-      final store = await _style(AppThemeStyle.archive);
-      await _launch<int>(tester, store, _directory(chapters: _manyChapters));
-      await tester.tap(
-        find.byKey(const ValueKey('reader-catalogue-search-toggle')),
-      );
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('reader-chapter-search')),
-        '同名 4',
-      );
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.pump();
-      expect(find.byType(ListTile), findsNWidgets(10));
-
-      // Clear, then scroll the unfiltered list and switch styles.
-      await tester.enterText(
-        find.byKey(const ValueKey('reader-chapter-search')),
-        '',
-      );
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.pump();
-      await tester.drag(
-        find.byKey(const ValueKey('reader-directory-scroll')),
-        const Offset(0, -400),
-      );
-      await tester.pumpAndSettle();
-      final before = _firstVisibleDirectoryRow(tester);
-      expect(before, isNotNull);
-      expect(before!.$1, greaterThan(0));
-
-      await store.select(AppThemeStyle.classic);
-      await tester.pumpAndSettle();
-      expect(find.text('目录 · 60 章'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('reader-chapter-search')),
-        findsOneWidget,
-      );
-      final after = _firstVisibleDirectoryRow(tester);
-      expect(after, isNotNull);
-      expect(after!.$1, before.$1, reason: '切风格后首个可见章节必须不变');
-      // The classic row wraps its ListTile in 2dp padding and uses a taller
-      // list padding; the chapter and its scroll position are what anchor.
-      expect(after.$2, closeTo(before.$2, 8));
-
-      await store.select(AppThemeStyle.archive);
-      await tester.pumpAndSettle();
-      // The query controller is the same State; the archive field is still open.
-      expect(
-        find.byKey(const ValueKey('reader-chapter-search')),
-        findsOneWidget,
-      );
-      final back = _firstVisibleDirectoryRow(tester);
-      expect(back!.$1, before.$1);
-      expect(back.$2, closeTo(before.$2, 8));
-      expect(tester.takeException(), isNull);
-    });
   });
 
   group('章内查找', () {
     testWidgets(
       'classic result list keeps UTF-16 offsets and returns a match',
       (tester) async {
-        final store = await _style(AppThemeStyle.classic);
         final launched = await _launch<ReaderFindMatch>(
           tester,
-          store,
           const ReaderFindPanel(
             paragraphs: [ReaderFindParagraph(start: 40, text: '😀 中文内容中文')],
             preset: ReaderThemePreset.light,
@@ -827,191 +674,15 @@ void main() {
       },
     );
 
-    testWidgets('archive keeps its own header and scroll view', (tester) async {
-      final store = await _style(AppThemeStyle.archive);
-      await _launch<ReaderFindMatch>(
-        tester,
-        store,
-        const ReaderFindPanel(
-          paragraphs: [ReaderFindParagraph(start: 0, text: '中文内容')],
-          preset: ReaderThemePreset.light,
-        ),
-      );
-      expect(find.byType(ReaderSettingsSheetFrame), findsNothing);
-      expect(find.byKey(const ValueKey('reader-find-scroll')), findsOneWidget);
-      expect(find.text('章内查找'), findsOneWidget);
-    });
-
-    testWidgets('classic find lands on the exact hit inside replaced text', (
-      tester,
-    ) async {
-      // Same fixture as the archive replacement regression: the display text
-      // is much longer than the source marker, so a source/display round trip
-      // would land on the wrong page. The classic renderer must only change
-      // the shell.
-      setSingleChapterPrefs({'reader_page_mode': 'paged'});
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      tester.view.physicalSize = const Size(390, 800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      const bookId = 'classic:find-replacement';
-      const marker = '短标';
-      const target = '唯一末端命中';
-      final expanded =
-          '${List.filled(100, '山风吹过窗台，书页在阳光下缓缓翻开。').join()}'
-          '$target，故事仍在继续。';
-      final replacements = TextReplacementStore();
-      final engine = TextReplacementEngine();
-      final cache = MemoryChapterCache();
-      final marks = _PanelStore([]);
-      addTearDown(marks.changes.dispose);
-      await replacements.save(
-        enabled: true,
-        rules: [
-          TextReplacementRule(
-            id: 'expand',
-            pattern: marker,
-            replacement: expanded,
-          ),
-        ],
-      );
-      final source = ChapterContent.fromPlainText(
-        marker,
-        illustrationsChecked: true,
-      );
-      await cache.write(
-        bookId: bookId,
-        chapterId: 'a',
-        title: '甲章',
-        text: source.toCacheText(),
-      );
-      final transformed = await tester.runAsync(
-        () => engine.transform(
-          source: source,
-          chapterTitle: '甲章',
-          snapshot: replacements.snapshot,
-        ),
-      );
-      expect(transformed, isNotNull);
-      final store = await _style(AppThemeStyle.classic);
-      await tester.pumpWidget(
-        AppUiHost(
-          store: store,
-          home: ReaderPage(
-            bookId: bookId,
-            title: '查找替换回归',
-            chapters: [Chapter(itemId: 'a', title: '甲章', volumeName: '')],
-            startIndex: 0,
-            localOnly: true,
-            chapterLoader: (_) async => source.toCacheText(),
-            readerStore: MemoryReaderStore(),
-            readerDevice: _Device(),
-            chapterCache: cache,
-            replacementStore: replacements,
-            replacementEngine: engine,
-            bookmarkStore: marks,
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final layout = tester
-          .widget<ReaderPagedView>(find.byType(ReaderPagedView))
-          .layout;
-      final body = layout.blocks.where((b) => !b.isTitle && !b.isImage).single;
-      expect(body.text, expanded);
-      final matchStart = body.start + body.text.indexOf(target);
-      final expectedPage = layout.pageForOffset(matchStart);
-
-      // Chapter-local find remains an archive entry. Keep the same live route
-      // and result offsets while switching its renderer to classic.
-      await store.select(AppThemeStyle.archive);
-      await tester.pumpAndSettle();
-      await _openControls(tester);
-      await tester.tap(find.byKey(const ValueKey('reader-find-entry')));
-      await tester.pumpAndSettle();
-      await store.select(AppThemeStyle.classic);
-      await tester.pumpAndSettle();
-      expect(find.byType(ReaderSettingsSheetFrame), findsOneWidget);
-      await tester.enterText(
-        find.byKey(const ValueKey('reader-find-field')),
-        target,
-      );
-      await tester.pump(const Duration(milliseconds: 220));
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('reader-find-result-0')));
-      await tester.pumpAndSettle();
-      final landed = tester.widget<ReaderPagedView>(
-        find.byType(ReaderPagedView),
-      );
-      expect(landed.pageIndex, expectedPage);
-      expect(landed.selection?.start, matchStart);
-      expect(landed.selection?.end, matchStart + target.length);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('find keeps the top visible match across styles', (
-      tester,
-    ) async {
-      final store = await _style(AppThemeStyle.classic);
-      final text = List.generate(
-        40,
-        (index) =>
-            '第 $index 段 山中 有风，'
-            '${'继续阅读的内容' * (index % 3 + 1)}',
-      ).join();
-      await _launch<ReaderFindMatch>(
-        tester,
-        store,
-        ReaderFindPanel(
-          paragraphs: [ReaderFindParagraph(start: 0, text: text)],
-          preset: ReaderThemePreset.light,
-        ),
-        size: const Size(390, 600),
-      );
-      await tester.enterText(
-        find.byKey(const ValueKey('reader-find-field')),
-        '山中',
-      );
-      await tester.pump(const Duration(milliseconds: 200));
-      await tester.pump();
-      expect(find.text('40 处匹配'), findsOneWidget);
-
-      await tester.drag(
-        find.byKey(const ValueKey('reader-find-results')),
-        const Offset(0, -260),
-      );
-      await tester.pumpAndSettle();
-      final before = _firstVisibleFindResult(tester, 40);
-      expect(before, isNotNull);
-      expect(before!.$1, greaterThan(0), reason: '标题区已滚出视口');
-
-      await store.select(AppThemeStyle.archive);
-      await tester.pumpAndSettle();
-      final after = _firstVisibleFindResult(tester, 40);
-      expect(after, isNotNull);
-      expect(after!.$1, before.$1, reason: '切风格后顶部匹配必须不变');
-      expect(after.$2, closeTo(before.$2, 2));
-
-      await store.select(AppThemeStyle.classic);
-      await tester.pumpAndSettle();
-      final back = _firstVisibleFindResult(tester, 40);
-      expect(back!.$1, before.$1);
-      expect(back.$2, closeTo(before.$2, 2));
-      expect(tester.takeException(), isNull);
-    });
-
     testWidgets('classic re-runs the query when the body updates', (
       tester,
     ) async {
-      final store = await _style(AppThemeStyle.classic);
       final paragraphs = ValueNotifier<List<ReaderFindParagraph>>([
         const ReaderFindParagraph(start: 0, text: '原文 山中 内容'),
       ]);
       addTearDown(paragraphs.dispose);
       await _launch<ReaderFindMatch>(
         tester,
-        store,
         ValueListenableBuilder<List<ReaderFindParagraph>>(
           valueListenable: paragraphs,
           builder: (_, value, _) => ReaderFindPanel(
@@ -1042,118 +713,16 @@ void main() {
       expect((tester.takeException()), isNull);
       expect(find.text('3 处匹配'), findsNothing);
     });
-
-    testWidgets('deep find results keep the top match both ways', (
-      tester,
-    ) async {
-      final store = await _style(AppThemeStyle.classic);
-      final paragraphs = <ReaderFindParagraph>[];
-      var start = 0;
-      for (var i = 0; i < 200; i++) {
-        final text = '第 $i 段 山中 ${'背景文字' * (i % 4 + 1)}';
-        paragraphs.add(ReaderFindParagraph(start: start, text: text));
-        start += text.length + 1;
-      }
-      await _launch<ReaderFindMatch>(
-        tester,
-        store,
-        ReaderFindPanel(
-          paragraphs: paragraphs,
-          preset: ReaderThemePreset.light,
-        ),
-        size: const Size(390, 700),
-      );
-      await tester.enterText(
-        find.byKey(const ValueKey('reader-find-field')),
-        '山中',
-      );
-      await tester.pump(const Duration(milliseconds: 200));
-      await tester.pump();
-      expect(find.text('200 处匹配'), findsOneWidget);
-
-      final results = find.byKey(const ValueKey('reader-find-results'));
-      tester
-          .state<ScrollableState>(
-            find
-                .descendant(of: results, matching: find.byType(Scrollable))
-                .first,
-          )
-          .position
-          .jumpTo(6000);
-      await tester.pumpAndSettle();
-      final before = _firstVisibleFindResult(tester, 200);
-      expect(before, isNotNull);
-      final anchorResult = before!;
-      expect(anchorResult.$1, greaterThan(30), reason: '必须落在结果列表深处');
-
-      for (final style in const [
-        AppThemeStyle.archive,
-        AppThemeStyle.classic,
-        AppThemeStyle.archive,
-      ]) {
-        await store.select(style);
-        await tester.pumpAndSettle();
-        final after = _firstVisibleFindResult(tester, 200);
-        expect(after, isNotNull, reason: '${style.name} 必须仍有可见结果');
-        expect(after!.$1, anchorResult.$1, reason: '${style.name} 顶部匹配必须不变');
-        expect(
-          after.$2,
-          closeTo(anchorResult.$2, 2),
-          reason: '${style.name} 行内偏移必须保持',
-        );
-      }
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('open find keeps the query when the style changes', (
-      tester,
-    ) async {
-      final store = await _style(AppThemeStyle.classic);
-      await _launch<ReaderFindMatch>(
-        tester,
-        store,
-        const ReaderFindPanel(
-          paragraphs: [ReaderFindParagraph(start: 0, text: '中文内容')],
-          preset: ReaderThemePreset.light,
-        ),
-      );
-      await tester.enterText(
-        find.byKey(const ValueKey('reader-find-field')),
-        '中文',
-      );
-      await tester.pump(const Duration(milliseconds: 200));
-      await tester.pump();
-      expect(find.text('1 处匹配'), findsOneWidget);
-
-      await store.select(AppThemeStyle.archive);
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const ValueKey('reader-find-field')))
-            .controller!
-            .text,
-        '中文',
-      );
-      expect(find.text('1 处匹配'), findsOneWidget);
-
-      await store.select(AppThemeStyle.classic);
-      await tester.pumpAndSettle();
-      expect(find.byType(ReaderSettingsSheetFrame), findsOneWidget);
-      expect(find.text('1 处匹配'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
   });
 
   group('书签', () {
     testWidgets('classic rows add/open/delete through the shared store', (
       tester,
     ) async {
-      final store = await _style(AppThemeStyle.classic);
       final marks = _PanelStore([]);
       addTearDown(marks.changes.dispose);
       await tester.pumpWidget(
         AppUiHost(
-          store: store,
           home: Builder(
             builder: (context) => Scaffold(
               body: Center(
@@ -1207,211 +776,13 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('archive keeps its quote layout and record keys', (
-      tester,
-    ) async {
-      final store = await _style(AppThemeStyle.archive);
-      final marks = _PanelStore([_mark(1)]);
-      addTearDown(marks.changes.dispose);
-      await _launch<ReaderBookmark>(
-        tester,
-        store,
-        ReaderBookmarksPanel(
-          bookId: 'book',
-          preset: ReaderThemePreset.light,
-          store: marks,
-          onAdd: () async => null,
-        ),
-      );
-      expect(
-        find.byKey(const ValueKey('reader-bookmarks-scroll')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(ValueKey('bookmark-quote-${_mark(1).key}')),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('open bookmarks keep the visible record across styles', (
-      tester,
-    ) async {
-      final store = await _style(AppThemeStyle.classic);
-      // Short, medium and long excerpts make row heights deliberately uneven.
-      final marks = _PanelStore([
-        for (var i = 0; i < 14; i++)
-          _mark(
-            i,
-            text: switch (i % 3) {
-              0 => '短摘录 $i',
-              1 => '中等长度摘录 $i ${'内容' * 6}',
-              _ => '很长很长的摘录 $i ${'翻页前的那句话还在耳边。' * 12}',
-            },
-          ),
-      ]);
-      addTearDown(marks.changes.dispose);
-      await _launch<ReaderBookmark>(
-        tester,
-        store,
-        ReaderBookmarksPanel(
-          bookId: 'book',
-          preset: ReaderThemePreset.light,
-          store: marks,
-          onAdd: () async => null,
-        ),
-        size: const Size(390, 600),
-      );
-
-      await tester.drag(
-        find.byKey(const ValueKey('reader-bookmarks-list')),
-        const Offset(0, -300),
-      );
-      await tester.pumpAndSettle();
-      final before = _firstVisibleBookmark(tester, marks.records);
-      expect(before, isNotNull);
-
-      await store.select(AppThemeStyle.archive);
-      await tester.pumpAndSettle();
-      final after = _firstVisibleBookmark(tester, marks.records);
-      expect(after, isNotNull);
-      expect(after!.$1, before!.$1, reason: '切风格后顶部书签必须不变');
-      expect(after.$2, closeTo(before.$2, 2));
-      // The archive header is a sliver: at this offset it left the viewport.
-      expect(find.text('本书 14 条记录'), findsNothing);
-
-      await store.select(AppThemeStyle.classic);
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('reader-bookmarks-list')),
-        findsOneWidget,
-      );
-      final back = _firstVisibleBookmark(tester, marks.records);
-      expect(back!.$1, before.$1);
-      expect(back.$2, closeTo(before.$2, 2));
-      expect(find.text('本书 14 条记录'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('deep heterogeneous bookmarks keep the record both ways', (
-      tester,
-    ) async {
-      final store = await _style(AppThemeStyle.classic);
-      // First 100 rows have no excerpt (short), the last 100 carry a long one:
-      // row heights differ wildly, so a proportional guess cannot land on the
-      // same record when switching renderers deep in the list.
-      final marks = _PanelStore([
-        for (var i = 0; i < 200; i++)
-          _mark(i, text: i < 100 ? '' : '第 $i 条长摘录 ${'翻页前的那句话还在耳边。' * 16}'),
-      ]);
-      addTearDown(marks.changes.dispose);
-      await _launch<ReaderBookmark>(
-        tester,
-        store,
-        ReaderBookmarksPanel(
-          bookId: 'book',
-          preset: ReaderThemePreset.light,
-          store: marks,
-          onAdd: () async => null,
-        ),
-        size: const Size(390, 700),
-      );
-
-      final list = find.byKey(const ValueKey('reader-bookmarks-list'));
-      for (var i = 0; i < 10; i++) {
-        await tester.drag(list, const Offset(0, -820));
-        await tester.pump();
-      }
-      await tester.pumpAndSettle();
-      final before = _firstVisibleBookmark(tester, marks.records);
-      expect(before, isNotNull);
-      final anchorRecord = before!;
-      final targetIndex = marks.records.indexWhere(
-        (record) => record.key == anchorRecord.$1,
-      );
-      expect(targetIndex, greaterThanOrEqualTo(100), reason: '必须落在长摘录深段');
-
-      // classic → archive → classic → archive, all at the deep offset.
-      for (final style in const [
-        AppThemeStyle.archive,
-        AppThemeStyle.classic,
-        AppThemeStyle.archive,
-      ]) {
-        await store.select(style);
-        await tester.pumpAndSettle();
-        final after = _firstVisibleBookmark(tester, marks.records);
-        expect(after, isNotNull, reason: '${style.name} 必须仍有可见书签');
-        expect(after!.$1, anchorRecord.$1, reason: '${style.name} 顶部书签必须不变');
-        expect(
-          after.$2,
-          closeTo(anchorRecord.$2, 2),
-          reason: '${style.name} 行内偏移必须保持',
-        );
-        expect(
-          marks.records.indexWhere((record) => record.key == after.$1),
-          targetIndex,
-        );
-      }
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('bookmark error row height keeps the content anchor', (
-      tester,
-    ) async {
-      final store = await _style(AppThemeStyle.classic);
-      final marks = _PanelStore([for (var i = 0; i < 10; i++) _mark(i)]);
-      addTearDown(marks.changes.dispose);
-      await _launch<ReaderBookmark>(
-        tester,
-        store,
-        ReaderBookmarksPanel(
-          bookId: 'book',
-          preset: ReaderThemePreset.light,
-          store: marks,
-          onAdd: () async => null,
-        ),
-        size: const Size(390, 600),
-      );
-      await tester.drag(
-        find.byKey(const ValueKey('reader-bookmarks-list')),
-        const Offset(0, -220),
-      );
-      await tester.pumpAndSettle();
-
-      // A failed reload keeps the last successful list and grows the header.
-      marks.failRead = true;
-      marks.changes.value++;
-      await tester.pumpAndSettle();
-      expect(find.text('书签读取失败，请重试'), findsOneWidget);
-      final before = _firstVisibleBookmark(tester, marks.records);
-      expect(before, isNotNull);
-
-      await store.select(AppThemeStyle.archive);
-      await tester.pumpAndSettle();
-      final after = _firstVisibleBookmark(tester, marks.records);
-      expect(after, isNotNull);
-      expect(after!.$1, before!.$1);
-      expect(after.$2, closeTo(before.$2, 2));
-
-      // Back in classic the fixed header is on screen again, with the same
-      // record still anchored.
-      await store.select(AppThemeStyle.classic);
-      await tester.pumpAndSettle();
-      expect(find.text('书签读取失败，请重试'), findsOneWidget);
-      final back = _firstVisibleBookmark(tester, marks.records);
-      expect(back!.$1, before.$1);
-      expect(back.$2, closeTo(before.$2, 2));
-      expect(tester.takeException(), isNull);
-    });
-
     testWidgets('classic delete failure keeps the record and retries', (
       tester,
     ) async {
-      final store = await _style(AppThemeStyle.classic);
       final marks = _PanelStore([_mark(1)]);
       addTearDown(marks.changes.dispose);
       await _launch<ReaderBookmark>(
         tester,
-        store,
         ReaderBookmarksPanel(
           bookId: 'book',
           preset: ReaderThemePreset.light,
@@ -1453,14 +824,12 @@ void main() {
     testWidgets('classic one-screen panel drives the same preferences', (
       tester,
     ) async {
-      final store = await _style(AppThemeStyle.classic);
       final changes = <ReaderPreferences>[];
       final brightnesses = <double>[];
       var brightnessEnded = 0;
       var textReplacements = 0;
       await _openSettings(
         tester,
-        store,
         changes: changes,
         brightnesses: brightnesses,
         onBrightnessEnd: () => brightnessEnded++,
@@ -1555,127 +924,35 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('archive still opens the category grid', (tester) async {
-      final store = await _style(AppThemeStyle.archive);
-      await _openSettings(tester, store);
-      expect(
-        find.byKey(const ValueKey('reader-settings-category-grid')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('reader-appearance-scroll')),
-        findsNothing,
-      );
-    });
-
-    for (final style in const [AppThemeStyle.classic, AppThemeStyle.archive]) {
-      testWidgets('${style.name} 跟随系统真的切换、回调并带到最终值', (tester) async {
-        final store = await _style(style);
-        final changes = <ReaderPreferences>[];
-        var followCalls = 0;
-        await _openSettings(
-          tester,
-          store,
-          initial: const ReaderPreferences(followSystemBrightness: false),
-          changes: changes,
-          onFollowSystem: () => followCalls++,
-        );
-        if (style == AppThemeStyle.archive) {
-          await tester.tap(
-            find.byKey(const ValueKey('reader-settings-category-page')),
-          );
-          await tester.pumpAndSettle();
-        }
-
-        await tester.tap(find.byKey(const ValueKey('reader-follow-system')));
-        await tester.pump();
-        expect(followCalls, 1, reason: '跟随系统必须调用设备回调');
-        final follow = find.byKey(const ValueKey('reader-follow-system'));
-        if (style == AppThemeStyle.classic) {
-          expect(
-            tester
-                .widget<TextButton>(follow)
-                .style
-                ?.foregroundColor
-                ?.resolve({}),
-            ReaderThemePreset.light.accentColor,
-          );
-        } else {
-          expect(tester.widget<GlassTextButton>(follow).selected, isTrue);
-        }
-
-        // A second edit carries the toggled flag into the merged final write.
-        if (style == AppThemeStyle.classic) {
-          await tester.tap(
-            find.byKey(const ValueKey('reader-font-size-increase')),
-          );
-        } else {
-          await tester.tap(find.byKey(const ValueKey('reader-info-compact')));
-        }
-        await tester.pump(const Duration(milliseconds: 150));
-        expect(changes.last.followSystemBrightness, isTrue);
-        await _closeSettings(tester);
-        expect(followCalls, 1);
-        expect(changes.last.followSystemBrightness, isTrue);
-        expect(tester.takeException(), isNull);
-      });
-    }
-
-    testWidgets('classic slider keeps state through a mid-drag style switch', (
-      tester,
-    ) async {
-      final store = await _style(AppThemeStyle.classic);
-      final brightnesses = <double>[];
-      await _openSettings(tester, store, brightnesses: brightnesses);
-      final rect = tester.getRect(
-        find.byKey(const ValueKey('reader-brightness')),
-      );
-      final gesture = await tester.startGesture(rect.center);
-      await tester.pump();
-      await gesture.moveBy(const Offset(30, 0));
-      await tester.pump();
-      expect(brightnesses, isNotEmpty);
-
-      // The classic Material slider disappears under the pointer.
-      await store.select(AppThemeStyle.archive);
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('reader-settings-category-grid')),
-        findsOneWidget,
-      );
-      await gesture.up();
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-
-      await store.select(AppThemeStyle.classic);
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('reader-appearance-scroll')),
-        findsOneWidget,
-      );
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('style switch under an open panel keeps the edited value', (
-      tester,
-    ) async {
-      final store = await _style(AppThemeStyle.classic);
+    testWidgets('classic 跟随系统真的切换、回调并带到最终值', (tester) async {
       final changes = <ReaderPreferences>[];
-      await _openSettings(tester, store, changes: changes);
+      var followCalls = 0;
+      await _openSettings(
+        tester,
+        initial: const ReaderPreferences(followSystemBrightness: false),
+        changes: changes,
+        onFollowSystem: () => followCalls++,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('reader-follow-system')));
+      await tester.pump();
+      expect(followCalls, 1, reason: '跟随系统必须调用设备回调');
+      final follow = find.byKey(const ValueKey('reader-follow-system'));
+      expect(
+        tester
+            .widget<TextButton>(follow)
+            .style
+            ?.foregroundColor
+            ?.resolve({}),
+        ReaderThemePreset.light.accentColor,
+      );
+
       await tester.tap(find.byKey(const ValueKey('reader-font-size-increase')));
       await tester.pump(const Duration(milliseconds: 150));
-
-      await store.select(AppThemeStyle.archive);
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('reader-settings-category-grid')),
-        findsOneWidget,
-      );
-      expect(changes.last.fontSize, 25);
-
-      await store.select(AppThemeStyle.classic);
-      await tester.pumpAndSettle();
-      expect(find.text('25'), findsOneWidget);
+      expect(changes.last.followSystemBrightness, isTrue);
+      await _closeSettings(tester);
+      expect(followCalls, 1);
+      expect(changes.last.followSystemBrightness, isTrue);
       expect(tester.takeException(), isNull);
     });
   });
@@ -1683,7 +960,6 @@ void main() {
   group('选区工具条', () {});
 
   testWidgets('经典主题长按段落：窄屏大字号下用 classic 工具条复制', (tester) async {
-    final store = await _style(AppThemeStyle.classic);
     final marks = _PanelStore([]);
     addTearDown(marks.changes.dispose);
     final copied = <String>[];
@@ -1704,7 +980,6 @@ void main() {
     );
     await _mountReader(
       tester,
-      store,
       marks,
       size: const Size(280, 620),
       textScale: 2,
@@ -1747,10 +1022,9 @@ void main() {
   });
 
   testWidgets('经典书签跨章：从第二章回到第一章的保存位置', (tester) async {
-    final store = await _style(AppThemeStyle.classic);
     final marks = _PanelStore([]);
     addTearDown(marks.changes.dispose);
-    await _mountReader(tester, store, marks);
+    await _mountReader(tester, marks);
     await _openControls(tester);
 
     // The more sheet adds immediately at the current source position.
@@ -1835,7 +1109,6 @@ Widget _directory({
 /// renders it inside its own bounded surface).
 Future<void> _pumpEmbeddedDirectory(
   WidgetTester tester, {
-  required AppThemeStyleStore store,
   required List<Chapter> chapters,
   int currentIndex = 0,
   ReaderThemePreset preset = ReaderThemePreset.light,
@@ -1849,7 +1122,6 @@ Future<void> _pumpEmbeddedDirectory(
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     AppUiHost(
-      store: store,
       home: Builder(
         builder: (context) => MediaQuery(
           data: MediaQuery.of(
@@ -1906,23 +1178,13 @@ ReaderBookmark _mark(int offset, {String? text}) => ReaderBookmark(
   createdAt: offset,
 );
 
-Future<AppThemeStyleStore> _style(AppThemeStyle style) async {
-  final store = AppThemeStyleStore();
-  addTearDown(store.dispose);
-  await store.select(style);
-  return store;
-}
-
 class _Launched<T> {
   T? value;
   bool closed = false;
 }
 
-/// Pushes [panel] on the root Navigator above the live [AppUiScope] so a style
-/// switch reaches the already-open route.
 Future<_Launched<T>> _launch<T>(
   WidgetTester tester,
-  AppThemeStyleStore store,
   Widget panel, {
   Size size = const Size(390, 844),
   double textScale = 1,
@@ -1934,7 +1196,6 @@ Future<_Launched<T>> _launch<T>(
   final launched = _Launched<T>();
   await tester.pumpWidget(
     AppUiHost(
-      store: store,
       home: Builder(
         builder: (context) => MediaQuery(
           data: MediaQuery.of(
@@ -2015,8 +1276,7 @@ class _SettingsHostState extends State<_SettingsHost> {
 }
 
 Future<void> _openSettings(
-  WidgetTester tester,
-  AppThemeStyleStore store, {
+  WidgetTester tester, {
   ReaderPreferences initial = const ReaderPreferences(),
   List<ReaderPreferences>? changes,
   List<double>? brightnesses,
@@ -2030,7 +1290,6 @@ Future<void> _openSettings(
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     AppUiHost(
-      store: store,
       home: _SettingsHost(
         initial: initial,
         changes: changes ?? <ReaderPreferences>[],
@@ -2043,68 +1302,6 @@ Future<void> _openSettings(
   );
   await tester.tap(find.text('open'));
   await tester.pumpAndSettle();
-}
-
-/// First chapter row that intersects the directory list viewport, with its
-/// top offset relative to the viewport. Row ids are the real chapter indices.
-(int, double)? _firstVisibleDirectoryRow(WidgetTester tester) {
-  final list = find.byKey(const ValueKey('reader-directory-scroll'));
-  if (list.evaluate().isEmpty) return null;
-  final bounds = tester.getRect(list);
-  (int, double)? best;
-  for (var index = 0; index < 200; index++) {
-    final row = find.byKey(ValueKey('reader-directory-row-$index'));
-    if (row.evaluate().isEmpty) continue;
-    final rect = tester.getRect(row);
-    if (rect.bottom <= bounds.top || rect.top >= bounds.bottom) continue;
-    final delta = rect.top - bounds.top;
-    if (best == null || delta < best.$2) best = (index, delta);
-  }
-  return best;
-}
-
-/// First bookmark record that intersects the panel viewport, with its top
-/// offset relative to the scrollable.
-(String, double)? _firstVisibleBookmark(
-  WidgetTester tester,
-  List<ReaderBookmark> records,
-) {
-  final scrollables = find.descendant(
-    of: find.byType(ReaderBookmarksPanel),
-    matching: find.byType(Scrollable),
-  );
-  if (scrollables.evaluate().isEmpty) return null;
-  final bounds = tester.getRect(scrollables.last);
-  (String, double)? best;
-  for (final record in records) {
-    final row = find.byKey(ValueKey('reader-bookmark-${record.key}'));
-    if (row.evaluate().isEmpty) continue;
-    final rect = tester.getRect(row);
-    if (rect.bottom <= bounds.top || rect.top >= bounds.bottom) continue;
-    final delta = rect.top - bounds.top;
-    if (best == null || delta < best.$2) best = (record.key, delta);
-  }
-  return best;
-}
-
-/// First find result that intersects the panel's result viewport.
-(int, double)? _firstVisibleFindResult(WidgetTester tester, int count) {
-  final list =
-      find.byKey(const ValueKey('reader-find-results')).evaluate().isNotEmpty
-      ? find.byKey(const ValueKey('reader-find-results'))
-      : find.byKey(const ValueKey('reader-find-scroll'));
-  if (list.evaluate().isEmpty) return null;
-  final bounds = tester.getRect(list);
-  (int, double)? best;
-  for (var index = 0; index < count; index++) {
-    final row = find.byKey(ValueKey('reader-find-result-$index'));
-    if (row.evaluate().isEmpty) continue;
-    final rect = tester.getRect(row);
-    if (rect.bottom <= bounds.top || rect.top >= bounds.bottom) continue;
-    final delta = rect.top - bounds.top;
-    if (best == null || delta < best.$2) best = (index, delta);
-  }
-  return best;
 }
 
 Future<void> _closeSettings(WidgetTester tester) async {
@@ -2145,7 +1342,6 @@ Future<void> _openClassicBookmarks(WidgetTester tester) async {
 
 Future<void> _mountReader(
   WidgetTester tester,
-  AppThemeStyleStore store,
   _PanelStore marks, {
   Size size = const Size(390, 844),
   double textScale = 1,
@@ -2156,7 +1352,6 @@ Future<void> _mountReader(
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     AppUiHost(
-      store: store,
       home: Builder(
         builder: (context) => MediaQuery(
           data: MediaQuery.of(

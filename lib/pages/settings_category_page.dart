@@ -1,34 +1,9 @@
-// Settings category container.
-//
-// Layout ported from Wenku8_Flutter (revision ebcd7f1) `lib/pages.dart`
-// SettingsPage._sectionEntry + ArchiveFeaturePage option lists:
-//   ArchiveFeaturePage(title, code) with a ContentPanel of dividers.
-//
-// Mechanical substitutions:
-// - `AppControls.toggle` / `GlassSettingMenu` are provided by fqapp's ported
-//   settings components (`lib/widgets/wenku/glass_controls.dart`,
-//   `setting_menu.dart`) through `SettingsToggleRow` /
-//   `GlassSettingMenu`.
-// - `ArchiveFeaturePage` -> `SettingsArchivePage`, which renders the same
-//   header but omits the back button when the nearest Navigator has no route
-//   to pop (the Windows two-pane shell).
-// - The page keeps fqapp's `SettingsCategory` / `SettingsItem` data model so
-//   the Windows two-pane [DesktopSettingsBody] keeps working unchanged.
-// - `rowBuilder` is an fqapp addition: settings rows whose control is a
-//   full-width `GlassSettingMenu` cannot be expressed as a trailing widget.
-//   It renders exactly the upstream row shape inside the shared panel.
-
 import 'package:cupertino_ui/cupertino_ui.dart';
 
-import '../services/app_style_tokens.dart';
 import '../widgets/settings/classic_settings_icons.dart';
 import '../widgets/settings/settings_widgets.dart';
 
-import '../widgets/settings/settings_archive_page.dart';
-import '../widgets/settings/settings_archive_rows.dart';
-import '../widgets/wenku/wenku_ui.dart';
-
-/// PiliPlus-style settings category entry (shown on the settings home page).
+/// Settings category entry (shown on the settings home page).
 class SettingsCategory {
   final IconData icon;
   final String title;
@@ -39,13 +14,9 @@ class SettingsCategory {
   final List<SettingsItem> Function(BuildContext context)? itemsBuilder;
 
   /// When set, tapping the category opens [pageBuilder] directly instead of
-  /// the generic category page (e.g. the About entry jumps straight to the
-  /// About page).
+  /// the generic category page.
   final WidgetBuilder? pageBuilder;
 
-  /// Optional current value shown on the trailing side (e.g. the selected
-  /// theme). It sits next to the chevron, leaving [subtitle] free for the
-  /// description on every presentation.
   final String? value;
 
   const SettingsCategory({
@@ -67,9 +38,6 @@ class SettingsItem {
   final Widget? trailing;
   final Widget Function(BuildContext context)? trailingBuilder;
   final void Function(BuildContext context, StateSetter setState)? onTap;
-
-  /// Full-width custom row (e.g. an upstream `GlassSettingMenu`). When set,
-  /// the standard icon/title/trailing fields are ignored.
   final Widget Function(BuildContext context)? rowBuilder;
 
   const SettingsItem({
@@ -83,8 +51,7 @@ class SettingsItem {
   });
 }
 
-/// Archive address shown under a category title. fqapp category names are its
-/// own; the upstream `SYSTEM / ...` vocabulary is kept for the ported chrome.
+/// Section code retained for compatibility with secondary settings pages.
 String settingsCategoryCode(String title) => switch (title) {
   '外观' => 'SYSTEM / APPEARANCE',
   '阅读' => 'SYSTEM / READING',
@@ -95,15 +62,11 @@ String settingsCategoryCode(String title) => switch (title) {
   _ => 'SYSTEM / SETTINGS',
 };
 
-/// The per-category settings page: archive masthead + one panel of setting
-/// rows, matching upstream `ArchiveFeaturePage` option lists.
+/// The per-category settings page.
 class SettingsCategoryPage extends StatefulWidget {
   final String title;
   final List<SettingsItem> items;
-
-  /// 固定行 items 之外的可选来源：每次 build 重新生成，响应全局偏好变化。
   final List<SettingsItem> Function(BuildContext context)? itemsBuilder;
-
   final String? code;
 
   const SettingsCategoryPage({
@@ -122,43 +85,17 @@ class _SettingsCategoryPageState extends State<SettingsCategoryPage> {
   @override
   Widget build(BuildContext context) {
     final items = widget.itemsBuilder?.call(context) ?? widget.items;
-    if (AppStyleTokens.of(context).isClassic) {
-      return SettingsScaffold(
-        title: widget.title,
-        showBack: Navigator.of(context).canPop(),
-        body: ListView(
-          key: PageStorageKey('settings-category-classic-${widget.title}'),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          children: [
-            SettingsGroupCard(
-              children: [for (final item in items) _buildItem(item)],
-            ),
-          ],
-        ),
-      );
-    }
-    return SettingsArchivePage(
+    return SettingsScaffold(
       title: widget.title,
-      code: widget.code ?? settingsCategoryCode(widget.title),
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: ListView(
-            key: PageStorageKey('settings-category-${widget.title}'),
-            padding: featurePadding(context).add(
-              EdgeInsets.only(
-                left: MediaQuery.paddingOf(context).left,
-                right: MediaQuery.paddingOf(context).right,
-              ),
-            ),
-            children: [
-              SettingsPanel(
-                children: [for (final item in items) _buildItem(item)],
-              ),
-            ],
+      showBack: Navigator.of(context).canPop(),
+      body: ListView(
+        key: PageStorageKey('settings-category-classic-${widget.title}'),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        children: [
+          SettingsGroupCard(
+            children: [for (final item in items) _buildItem(item)],
           ),
-        ),
+        ],
       ),
     );
   }
@@ -167,18 +104,9 @@ class _SettingsCategoryPageState extends State<SettingsCategoryPage> {
     final rowBuilder = item.rowBuilder;
     if (rowBuilder != null) return rowBuilder(context);
     final trailing = item.trailingBuilder?.call(context) ?? item.trailing;
-    if (AppStyleTokens.of(context).isClassic) {
-      return SettingsRow(
-        icon: classicSettingsIcon(item.title, item.icon),
-        iconTile: true,
-        title: item.title,
-        subtitle: item.subtitle,
-        trailing: trailing,
-        onTap: item.onTap == null ? null : () => item.onTap!(context, setState),
-      );
-    }
-    return SettingsLinkRow(
-      icon: item.icon,
+    return SettingsRow(
+      icon: classicSettingsIcon(item.title, item.icon),
+      iconTile: true,
       title: item.title,
       subtitle: item.subtitle,
       trailing: trailing,
@@ -187,8 +115,6 @@ class _SettingsCategoryPageState extends State<SettingsCategoryPage> {
   }
 }
 
-/// Upstream settings rows use Cupertino glyphs; the home page maps fqapp
-/// category icons here so category entries and their rows share a vocabulary.
 abstract final class SettingsCategoryIcons {
   static const appearance = CupertinoIcons.paintbrush;
   static const reading = CupertinoIcons.book;

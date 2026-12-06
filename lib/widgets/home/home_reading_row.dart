@@ -1,18 +1,9 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../models/media_item.dart';
-import '../../services/app_style_tokens.dart';
 import '../../services/library_store.dart';
 import '../../services/media_history_store.dart';
 import 'classic_home_continue_row.dart';
-import 'home_archive.dart';
-import 'home_design.dart';
-
-// 「继续阅读」——推荐页顶上的一张档案条，不是卡片。
-//
-// 用户 2026-10-30 拍板首屏密度优先、主视觉大图整个去掉；2026-11 重做时
-// 这条保留，只是换成档案版式：等宽编号行 + 书名 + 2dp 进度线 + 百分比。
 
 /// 阅读史里的「在读」一本书，这一条要用的文案在这里一次算好。
 class ReadingNow {
@@ -89,8 +80,7 @@ ReadingNow? latestReadingNow() {
   return entry == null ? null : ReadingNow.fromHistory(entry);
 }
 
-/// 一张档案条：编号行（`CONTINUE / 读到 第32章`）、书名 + 作者、进度线、
-/// 右端百分比与关闭。
+/// 推荐页顶上的「继续阅读」条。
 ///
 /// 右端的关闭只关掉「这一本」：点它不再显示这一条，换书后重新出现。
 class HomeContinueRow extends StatelessWidget {
@@ -107,133 +97,10 @@ class HomeContinueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final tokens = AppStyleTokens.of(context);
-    if (tokens.isClassic) {
-      return ClassicHomeContinueRow(
-        now: now,
-        onOpen: onOpen,
-        onDismiss: onDismiss,
-      );
-    }
-    final panelRadius = BorderRadius.circular(tokens.panelRadius);
-    final percent = (now.progress * 100).round();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-      child: Container(
-        decoration: BoxDecoration(
-          color: palette.surface,
-          borderRadius: panelRadius,
-          border: palette.eink
-              ? Border.all(color: palette.ink, width: 1)
-              : null,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: HomePressable(
-                onTap: onOpen,
-                borderRadius: panelRadius,
-                semanticLabel: '${now.verb} ${now.item.title}',
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (tokens.showDecorativeCodes)
-                        HomeCode('CONTINUE / ${now.detail}')
-                      else
-                        Text(
-                          '${now.verb} · ${now.detail}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            height: 1.25,
-                            color: palette.muted,
-                          ),
-                        ),
-                      const SizedBox(height: 5),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              now.item.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                height: 1.25,
-                                fontWeight: FontWeight.w700,
-                                color: palette.ink,
-                              ),
-                            ),
-                          ),
-                          if (now.item.author.isNotEmpty) ...[
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                now.item.author,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  height: 1.25,
-                                  color: palette.muted,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 9),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(1),
-                        child: LinearProgressIndicator(
-                          value: now.progress,
-                          minHeight: 2,
-                          backgroundColor: palette.line,
-                          valueColor: AlwaysStoppedAnimation(palette.mark),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            if (percent > 0)
-              Padding(
-                padding: const EdgeInsets.only(left: 10),
-                child: Text(
-                  '$percent%',
-                  style: homeCodeStyle(palette, size: 12, color: palette.ink)
-                      .copyWith(
-                        letterSpacing: 0,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                ),
-              ),
-            // 32dp 命中区：图标只有 15dp，但点在图标周围也算。
-            GestureDetector(
-              onTap: onDismiss,
-              behavior: HitTestBehavior.opaque,
-              child: SizedBox(
-                width: 34,
-                height: 44,
-                child: Icon(
-                  LucideIcons.x,
-                  size: 15,
-                  color: palette.muted,
-                  semanticLabel: '隐藏继续阅读',
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return ClassicHomeContinueRow(
+      now: now,
+      onOpen: onOpen,
+      onDismiss: onDismiss,
     );
   }
 }

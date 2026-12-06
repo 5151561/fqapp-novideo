@@ -188,7 +188,7 @@ void main() {
   testWidgets('进度在两个标签中心之间插值', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        theme: ThemeData(extensions: const [AppStyleTokens.classic()]),
+        theme: ThemeData(extensions: const [AppStyleTokens()]),
         home: const Scaffold(
           body: Align(
             alignment: Alignment.topCenter,
@@ -216,7 +216,7 @@ void main() {
   testWidgets('选中背景块和下划线一起滑动', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        theme: ThemeData(extensions: const [AppStyleTokens.classic()]),
+        theme: ThemeData(extensions: const [AppStyleTokens()]),
         home: const Scaffold(
           body: Align(
             alignment: Alignment.topCenter,
@@ -247,7 +247,7 @@ void main() {
   testWidgets('进度为 null 时退回点按动画，指示条停在选中标签', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        theme: ThemeData(extensions: const [AppStyleTokens.classic()]),
+        theme: ThemeData(extensions: const [AppStyleTokens()]),
         home: const Scaffold(
           body: Align(
             alignment: Alignment.topCenter,

@@ -7,7 +7,6 @@ import '../models/media_item.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/chapter_download.dart';
 import '../services/reader_preferences.dart';
-import 'app_ui/app_ui_scope.dart';
 import 'home/home_sheet.dart';
 import 'reader/reader_theme.dart';
 import 'reader/settings/reader_settings_widgets.dart';
@@ -154,8 +153,7 @@ class _ChapterCacheSheetState extends State<ChapterCacheSheet> {
       for (final count in _presetCounts)
         if (remaining > 0) remaining < count ? remaining : count,
     };
-    if (widget.shell == ChapterCacheShell.reader &&
-        AppUiScope.isClassic(context)) {
+    if (widget.shell == ChapterCacheShell.reader) {
       return [
         _classicContent(
           state: state,

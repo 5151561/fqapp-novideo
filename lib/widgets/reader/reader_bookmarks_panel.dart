@@ -1,17 +1,11 @@
 import 'dart:async';
-import 'dart:math' as math;
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../services/reader_bookmark_store.dart';
 import '../../services/reader_preferences.dart';
-import '../app_ui/app_ui_scope.dart';
-import '../wenku/src/app_text.dart';
-import '../wenku/wenku_glass.dart';
 import '../wenku/wenku_overlay.dart';
-import 'reader_panel_scroll_anchor.dart';
 import 'reader_theme.dart';
 import 'settings/reader_settings_widgets.dart';
 
@@ -50,25 +44,12 @@ class _ReaderBookmarksPanelState extends State<ReaderBookmarksPanel> {
   int _generation = 0;
   int _epoch = 0;
   final _scroll = ScrollController();
-  late final _anchor = ReaderPanelScrollAnchor(_scroll);
-  bool? _wasClassic;
-  bool _captureScheduled = false;
 
   @override
   void initState() {
     super.initState();
     widget.store.changes.addListener(_changed);
-    _scroll.addListener(_scheduleAnchorCapture);
     unawaited(_load());
-  }
-
-  void _scheduleAnchorCapture() {
-    if (_captureScheduled) return;
-    _captureScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _captureScheduled = false;
-      if (mounted) _anchor.capture();
-    });
   }
 
   @override
@@ -173,27 +154,9 @@ class _ReaderBookmarksPanelState extends State<ReaderBookmarksPanel> {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Classic and archive mount different scrollables, and bookmark excerpts
-    // make rows variable height. Keep the top visible record (id + in-row
-    // offset) rather than a pixel offset; records, errors and in-flight
-    // operations stay in this State either way.
-    final classic = AppUiScope.isClassic(context);
-    if (_wasClassic != null && _wasClassic != classic) {
-      _anchor.restore(
-        fallbackOffset: _scroll.hasClients ? _scroll.offset : null,
-      );
-    }
-    _wasClassic = classic;
-  }
-
-  @override
   void dispose() {
     _generation++;
     _epoch++;
-    _anchor.cancel();
-    _scroll.removeListener(_scheduleAnchorCapture);
     _scroll.dispose();
     widget.store.changes.removeListener(_changed);
     super.dispose();
@@ -201,14 +164,9 @@ class _ReaderBookmarksPanelState extends State<ReaderBookmarksPanel> {
 
   @override
   Widget build(BuildContext context) {
-    _scheduleAnchorCapture();
     return Theme(
       data: widget.preset.theme(Theme.of(context)),
-      child: Builder(
-        builder: (context) => AppUiScope.isClassic(context)
-            ? _buildClassic(context)
-            : _buildArchive(context),
-      ),
+      child: Builder(builder: _buildClassic),
     );
   }
 
@@ -294,10 +252,7 @@ class _ReaderBookmarksPanelState extends State<ReaderBookmarksPanel> {
                       itemCount: records.length,
                       itemBuilder: (context, index) {
                         final record = records[index];
-                        return KeyedSubtree(
-                          key: _anchor.keyFor(record.key, index: index),
-                          child: _classicRow(preset, record, index, busy),
-                        );
+                        return _classicRow(preset, record, index, busy);
                       },
                     ),
             ),
@@ -405,254 +360,4 @@ class _ReaderBookmarksPanelState extends State<ReaderBookmarksPanel> {
       ),
     );
   }
-
-  Widget _buildArchive(BuildContext context) {
-    final records = _records;
-    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-    final previewHeight =
-        36 +
-        (records ?? const <ReaderBookmark>[])
-            .take(4)
-            .fold<double>(
-              0,
-              (height, record) =>
-                  height + 66 + (record.text.isEmpty ? 0 : 62 * scale),
-            );
-    final hasError = _readError != null || _actionError != null;
-    final bodyHeight = records == null || records.isEmpty
-        ? (hasError ? 216.0 : 132.0)
-        : math.min(
-            math.min(480.0, MediaQuery.sizeOf(context).height * .56),
-            previewHeight + (hasError ? 84 : 0),
-          );
-    final busy = _adding || _deleting != null;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-          child: Row(
-            children: [
-              const SizedBox(width: 10),
-              const Expanded(
-                child: AppText(
-                  '书签',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-                ),
-              ),
-              GlassIconButton(
-                key: const ValueKey('reader-add-bookmark'),
-                icon: CupertinoIcons.add,
-                label: _adding ? '正在保存书签' : '添加当前位置书签',
-                liveGlass: false,
-                transparent: true,
-                onPressed: busy ? null : _add,
-              ),
-              GlassIconButton(
-                key: const ValueKey('reader-bookmarks-close'),
-                icon: CupertinoIcons.xmark,
-                label: '关闭书签',
-                onPressed: () => Navigator.pop(context),
-              ),
-            ],
-          ),
-        ),
-        Flexible(
-          child: SizedBox(
-            height: bodyHeight,
-            child: CustomScrollView(
-              key: const ValueKey('reader-bookmarks-scroll'),
-              primary: false,
-              controller: _scroll,
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                  sliver: SliverToBoxAdapter(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        AppText(
-                          records == null ? '本地书签' : '本书 ${records.length} 条记录',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        if (_loading) ...[
-                          const SizedBox(height: 8),
-                          const LinearProgressIndicator(),
-                        ],
-                        if (_readError != null)
-                          _errorRow(
-                            context,
-                            _readError!,
-                            const ValueKey('reader-bookmarks-retry-read'),
-                            _load,
-                          ),
-                        if (_actionError != null)
-                          _errorRow(
-                            context,
-                            _actionError!,
-                            const ValueKey('reader-bookmarks-retry-action'),
-                            busy
-                                ? null
-                                : () {
-                                    final record = _retryDelete;
-                                    if (record == null) {
-                                      unawaited(_add());
-                                    } else {
-                                      unawaited(_delete(context, record));
-                                    }
-                                  },
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (records != null && records.isEmpty)
-                  const SliverPadding(
-                    padding: EdgeInsets.fromLTRB(24, 20, 24, 28),
-                    sliver: SliverToBoxAdapter(
-                      child: AppText('点右上角＋保存当前位置。书签仅保存在本机。'),
-                    ),
-                  )
-                else if (records != null)
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-                    sliver: SliverList.builder(
-                      itemCount: records.length,
-                      itemBuilder: (context, index) {
-                        final record = records[index];
-                        return KeyedSubtree(
-                          key: _anchor.keyFor(record.key, index: index),
-                          child: JellyTapSurface(
-                            key: ValueKey('reader-bookmark-${record.key}'),
-                            onTap: busy
-                                ? null
-                                : () => Navigator.pop(context, record),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 8,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Row(
-                                    key: ValueKey(
-                                      'reader-bookmark-heading-${record.key}',
-                                    ),
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            AppText(
-                                              record.title,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            AppText(
-                                              '本地书签',
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                color: Theme.of(
-                                                  context,
-                                                ).colorScheme.onSurfaceVariant,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      GlassIconButton(
-                                        key: ValueKey(
-                                          'reader-bookmark-delete-${record.key}',
-                                        ),
-                                        icon: CupertinoIcons.trash,
-                                        label: '删除书签 ${record.title}',
-                                        liveGlass: false,
-                                        transparent: true,
-                                        onPressed: busy
-                                            ? null
-                                            : () => _delete(context, record),
-                                      ),
-                                    ],
-                                  ),
-                                  if (record.text.isNotEmpty)
-                                    _excerpt(context, record),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _errorRow(
-    BuildContext context,
-    String message,
-    Key key,
-    VoidCallback? retry,
-  ) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      AppText(
-        message,
-        style: TextStyle(color: Theme.of(context).colorScheme.error),
-      ),
-      GlassTextButton(key: key, onPressed: retry, child: const AppText('重试')),
-    ],
-  );
-
-  Widget _excerpt(BuildContext context, ReaderBookmark record) => DecoratedBox(
-    key: ValueKey('bookmark-quote-${record.key}'),
-    decoration: BoxDecoration(
-      border: Border(
-        left: BorderSide(
-          color: widget.preset.textColor.withValues(alpha: .64),
-          width: 2,
-        ),
-      ),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.only(left: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppText(
-            '摘录',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 4),
-          AppText(
-            record.text,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 15, height: 1.5),
-          ),
-        ],
-      ),
-    ),
-  );
 }

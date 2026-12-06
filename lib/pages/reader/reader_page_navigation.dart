@@ -6,58 +6,6 @@ extension _ReaderPageNavigation on _ReaderPageState {
   ReaderTextSelection? get _paintedSelection =>
       _selection ?? _locationHighlight;
 
-  double? get _chapterLocalFraction {
-    if (_loading || !_progressReady || _chapterLayout == null) return null;
-    if (_chapterPreviewFraction != null) return _chapterPreviewFraction;
-    if (_paged) {
-      final count = _chapterLayout!.pages.length;
-      return count <= 1 ? 0 : (_pageIndex / (count - 1)).clamp(0.0, 1.0);
-    }
-    if (!_scrollController.hasClients) return null;
-    final max = _joined
-        ? _chapterLayout!.maxScroll
-        : _scrollController.position.maxScrollExtent;
-    final offset = _joined
-        ? _joinedKey.currentState?.position?.scroll ?? _lastPosition
-        : _scrollController.offset;
-    return max <= 0 ? 0 : (offset / max).clamp(0.0, 1.0);
-  }
-
-  void _setChapterPreview(bool active) {
-    if (!mounted) return;
-    if (!active) {
-      _finishChapterPreview();
-      return;
-    }
-    if (_chapterLocalFraction == null) return;
-    _stopAutoTurn();
-    _closeSelectionBar(clearSelection: true);
-    _clearLocationHighlight();
-    _saveTimer?.cancel();
-    _setState(() {
-      _progressPreviewActive = true;
-      _previewLoadGeneration = _loadGeneration;
-    });
-  }
-
-  void _previewChapterFraction(double value) {
-    if (!_progressPreviewActive) _setChapterPreview(true);
-    if (!_progressPreviewActive) return;
-    _pendingChapterPreview = value.clamp(0.0, 1.0);
-    if (_chapterPreviewScheduled) return;
-    _chapterPreviewScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _chapterPreviewScheduled = false;
-      if (!mounted || !_progressPreviewActive) return;
-      final pending = _pendingChapterPreview;
-      _pendingChapterPreview = null;
-      if (pending != null && _previewLoadGeneration == _loadGeneration) {
-        _applyChapterFraction(pending);
-      }
-    });
-    WidgetsBinding.instance.ensureVisualUpdate();
-  }
-
   void _applyChapterFraction(double value) {
     final layout = _chapterLayout;
     if (layout == null || _loading || !_progressReady) return;
@@ -75,15 +23,6 @@ extension _ReaderPageNavigation on _ReaderPageState {
       _jumpScroll(max * fraction);
       _captureScrollProgress(updateTextOffset: true);
     }
-    _setState(() => _chapterPreviewFraction = fraction);
-  }
-
-  void _commitChapterFraction(double value) {
-    if (!mounted || _loading || !_progressReady) return;
-    // Semantic increments do not send a pointer-start callback.
-    if (!_progressPreviewActive) _setChapterPreview(true);
-    _pendingChapterPreview = value.clamp(0.0, 1.0);
-    _finishChapterPreview();
   }
 
   void _finishChapterPreview() {
@@ -97,7 +36,6 @@ extension _ReaderPageNavigation on _ReaderPageState {
     if (!mounted) return;
     _setState(() {
       _progressPreviewActive = false;
-      _chapterPreviewFraction = null;
       _previewLoadGeneration = null;
     });
     // Joined scroll reports its actual chapter position after layout. Save that
@@ -109,42 +47,6 @@ extension _ReaderPageNavigation on _ReaderPageState {
       unawaited(_persistProgress());
     });
     WidgetsBinding.instance.ensureVisualUpdate();
-  }
-
-  Future<void> _showFind() async {
-    ++_readerNavigationGeneration;
-    final layout = _chapterLayout;
-    if (_loading || !_progressReady || layout == null) return;
-    final chapterId = _chapter.itemId;
-    final replacement = _replacement;
-    _readerPanelOpen = true;
-    _setControlsVisible(false);
-    final preset = _effectivePreset;
-    final match = await showJellySheet<ReaderFindMatch>(
-      context: context,
-      reduceMotion: _reduceReaderMotion,
-      surfaceWrapper: (child) => _readerOverlay(preset, child),
-      builder: (_) => ReaderFindPanel(
-        paragraphs: [
-          for (final block in layout.blocks)
-            if (!block.isTitle && !block.isImage)
-              ReaderFindParagraph(start: block.start, text: block.text),
-        ],
-        preset: preset,
-      ),
-    );
-    if (!mounted || match == null || _chapter.itemId != chapterId) return;
-    // Geometry changes do not change display-text offsets. Mapping a match
-    // through source offsets would expand a hit inside a replacement to the
-    // entire replacement, so retain its exact range while the text is stable.
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted || _chapter.itemId != chapterId) return;
-    final current = _chapterLayout;
-    if (current == null || !identical(replacement, _replacement)) {
-      _showMessage('正文已更新，请重新查找');
-      return;
-    }
-    await _landAtOffset(match.start, end: match.end);
   }
 
   Future<ReaderBookmark?> _addBookmark({ReaderTextSelection? selection}) async {

@@ -63,7 +63,7 @@ class AiSandboxRequestPage extends StatelessWidget {
         length: 3,
         child: Padding(
           padding: padding.copyWith(
-            top: padding.top - (style.classic ? 12 : 20),
+            top: padding.top - 12,
             left: wide ? 28 : 16,
             right: wide ? 28 : 16,
           ),

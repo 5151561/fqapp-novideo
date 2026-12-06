@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/api_client.dart';
-import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_device.dart';
 import 'package:fqapp/services/reader_full_search.dart';
@@ -32,16 +31,12 @@ Future<ReaderFullSearchPanel> _mountSearch(
   bool localOnly = true,
 }) async {
   setSingleChapterPrefs({'reader_page_mode': 'scroll'});
-  final style = AppThemeStyleStore();
-  await style.select(AppThemeStyle.classic);
   addTearDown(() async {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
-    style.dispose();
   });
   await tester.pumpWidget(
     AppUiHost(
-      store: style,
       home: ReaderPage(
         bookId: bookId,
         title: '来源缓存测试',

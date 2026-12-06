@@ -136,9 +136,7 @@ extension _ReaderPageContent on _ReaderPageState {
                               pageTurnStyle: _preferences.pageTurnStyle,
                             ),
                             backgroundColor: _effectiveBackgroundColor,
-                            bookmarkedPages: AppUiScope.isClassic(context)
-                                ? _bookmarkedPagesFor(layout)
-                                : const {},
+                            bookmarkedPages: _bookmarkedPagesFor(layout),
                             bookmarkColor: preset.selectionAccentColor,
                             endPage: _index == widget.chapters.length - 1
                                 ? _buildChapterEndPage(preset)
@@ -210,17 +208,11 @@ extension _ReaderPageContent on _ReaderPageState {
           // 提前触发。
           final overscroll = notification.overscroll;
           final canAdvance = _index < widget.chapters.length - 1;
-          final canRetreat = _index > 0;
-          if ((overscroll > 0 && canAdvance) ||
-              (overscroll < 0 && canRetreat)) {
+          if (overscroll > 0 && canAdvance) {
             _scrollOverscroll += overscroll;
             if (_scrollOverscroll > 32) {
               _scrollOverscroll = 0;
               unawaited(_next());
-            } else if (_scrollOverscroll < -32 &&
-                !AppUiScope.isClassic(context)) {
-              _scrollOverscroll = 0;
-              unawaited(_prev(startAtEnd: true));
             }
           }
         }

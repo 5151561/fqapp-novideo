@@ -3,7 +3,6 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/app_style_tokens.dart';
-import '../app_ui/app_ui_scope.dart';
 import '../settings/settings_widgets.dart';
 
 import 'src/app_text.dart';
@@ -88,12 +87,8 @@ class ClassicFeaturePage extends StatelessWidget {
   );
 }
 
-/// Selects the shared business page's chrome for the live style.
-///
-/// The page content keeps one element (and State) across the shell switch: the
-/// state holds a stable [GlobalKey] above the shell branch, so an open draft,
-/// focus or scroll position is not re-inflated with the new header.
-class AppFeaturePage extends StatefulWidget {
+/// Feature page shell.
+class AppFeaturePage extends StatelessWidget {
   const AppFeaturePage({
     super.key,
     required this.title,
@@ -107,61 +102,24 @@ class AppFeaturePage extends StatefulWidget {
   final String code;
   final Widget child;
   final List<Widget> actions;
-
-  /// Archive shell override; the classic shell derives this from the nearest
-  /// Navigator (see [ClassicFeaturePage]).
   final bool? canPop;
 
   @override
-  State<AppFeaturePage> createState() => _AppFeaturePageState();
-}
-
-class _AppFeaturePageState extends State<AppFeaturePage> {
-  /// Owned above the shell branch: the child's Element moves between shells
-  /// instead of being recreated.
-  final _contentKey = GlobalKey(debugLabel: 'app-feature-content');
-
-  @override
   Widget build(BuildContext context) {
-    final content = KeyedSubtree(key: _contentKey, child: widget.child);
-    if (AppUiScope.isClassic(context)) {
-      return ClassicFeaturePage(
-        title: widget.title,
-        actions: widget.actions,
-        child: content,
-      );
-    }
-    return ArchiveFeaturePage(
-      title: widget.title,
-      code: widget.code,
-      actions: widget.actions,
-      canPop: widget.canPop ?? Navigator.of(context).canPop(),
-      child: content,
+    return ClassicFeaturePage(
+      title: title,
+      actions: actions,
+      child: child,
     );
   }
 }
 
-/// Clearance for the floating archive header used by `WenkuPage` /
-/// `ArchiveFeaturePage`: status bar + toolbar height + the style's extra gap.
-///
-/// [ClassicFeaturePage] extends its body behind the opaque AppBar, so a page
-/// that keeps using this padding lands 12dp below the classic AppBar instead
-/// of reserving the header height twice.
-///
-/// The gutter and gap come from the **discrete** style when [AppUiScope] is
-/// above the page, not from the interpolated `AppStyleTokens` the animated
-/// theme reports mid-transition: a padding that lerps would move the whole
-/// list while a style switch is animating, and a scroll anchor restored at the
-/// start of that animation would end up a few pixels off.
+/// Clearance for feature pages below the opaque AppBar.
 EdgeInsets featurePadding(BuildContext context) {
-  final tokens = AppUiScope.isAvailable(context)
-      ? AppUiScope.presentationOf(context).tokens
-      : AppStyleTokens.of(context);
+  final tokens = AppStyleTokens.of(context);
   return EdgeInsets.fromLTRB(
     tokens.pageGutter,
-    MediaQuery.paddingOf(context).top +
-        FrostedHeader.toolbarHeight +
-        (tokens.isClassic ? 12 : 20),
+    MediaQuery.paddingOf(context).top + FrostedHeader.toolbarHeight + 12,
     tokens.pageGutter,
     MediaQuery.paddingOf(context).bottom + 32,
   );

@@ -1,42 +1,16 @@
 // Shared body vocabulary for the secondary settings surfaces: the local API
-// console, logs, text replacement, system TTS, about, backup/import and
-// reading statistics.
-//
-// Two presentations, one business body:
-// - classic restores the pre-#291 vocabulary from fqapp-backup@f329399
-//   (SettingsGroupCard / SettingsRow / SettingsSwitch / FilledButton /
-//   OutlinedButton / HomeStateView / DataTransfer*).
-// - archive keeps the Wenku8 rev ebcd7f1 surfaces #291 introduced
-//   (ArchiveSection / ContentPanel / GlassTextButton / ContentNotice).
-//
-// Branches read [AppUiScope.isClassic], never the animated token value: a
-// layout is decided once per selection, not from the in-between style
-// `AnimatedTheme` produces mid-transition. Business state, persistence and
-// result values stay in the pages; these widgets only choose a container. A
-// page keeps one `State` and one body, so drafts, focus, in-flight saves and
-// scroll targets survive a style switch.
-//
-// Geometry contract: classic rows carry their own 16dp horizontal padding
-// (`SettingsRow`), archive rows sit inside `ContentPanel`'s 16dp padding, so
-// [SettingsCard] never adds padding of its own. Rows with custom content wrap
-// themselves in [SettingsCardRow], which supplies the classic padding and is a
-// no-op under the archive panel.
+// console, logs, text replacement, about, backup/import and reading statistics.
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
-import '../app_ui/app_ui_scope.dart';
 import '../data_transfer_widgets.dart';
 import '../home/home_design.dart';
 import '../home/home_feed_states.dart';
-import '../wenku/wenku_ui.dart';
 import 'classic_settings_icons.dart';
 import 'settings_widgets.dart';
 
 /// Section title above a settings card.
-///
-/// Classic uses the home section header from f329399; archive keeps the
-/// Wenku8 archive section (address code + rule line).
 class SettingsSection extends StatelessWidget {
   const SettingsSection({
     super.key,
@@ -50,16 +24,10 @@ class SettingsSection extends StatelessWidget {
   final String subtitle;
 
   @override
-  Widget build(BuildContext context) => AppUiScope.isClassic(context)
-      ? SettingsSectionHeader(title: title)
-      : ArchiveSection(title: title, code: code, subtitle: subtitle);
+  Widget build(BuildContext context) => SettingsSectionHeader(title: title);
 }
 
 /// A group of settings rows.
-///
-/// [children] must be net-zero horizontally: [SettingsRow] and
-/// [SettingsActionRow]/[SettingsLinkRow] pad themselves in classic, and every
-/// child is already inside `ContentPanel`'s padding in archive.
 class SettingsCard extends StatelessWidget {
   const SettingsCard({
     super.key,
@@ -71,39 +39,24 @@ class SettingsCard extends StatelessWidget {
 
   final List<Widget> children;
 
-  /// Turn off for classic cards whose rows have no leading icon tile, where
+  /// Turn off for cards whose rows have no leading icon tile, where
   /// `SettingsGroupCard`'s 68dp-indented divider would not line up.
   final bool classicDividers;
 
-  /// Turn off to keep an archive panel that had no hairlines before #292.
   final bool archiveDividers;
 
   final double dividerHeight;
 
   @override
   Widget build(BuildContext context) {
-    if (AppUiScope.isClassic(context)) {
-      return SettingsGroupCard(
-        showDividers: classicDividers,
-        children: children,
-      );
-    }
-    return ContentPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var index = 0; index < children.length; index++) ...[
-            if (index > 0 && archiveDividers) Divider(height: dividerHeight),
-            children[index],
-          ],
-        ],
-      ),
+    return SettingsGroupCard(
+      showDividers: classicDividers,
+      children: children,
     );
   }
 }
 
-/// Custom content inside a [SettingsCard]: padded like a settings row in
-/// classic, untouched under the archive panel.
+/// Custom content inside a [SettingsCard].
 class SettingsCardRow extends StatelessWidget {
   const SettingsCardRow({
     super.key,
@@ -115,13 +68,11 @@ class SettingsCardRow extends StatelessWidget {
   final EdgeInsetsGeometry classicPadding;
 
   @override
-  Widget build(BuildContext context) => AppUiScope.isClassic(context)
-      ? Padding(padding: classicPadding, child: child)
-      : child;
+  Widget build(BuildContext context) =>
+      Padding(padding: classicPadding, child: child);
 }
 
-/// An in-card action: label only in archive (the Wenku8 `GlassTextButton`
-/// vocabulary), icon/title/subtitle row in classic.
+/// An in-card action row.
 class SettingsActionRow extends StatelessWidget {
   const SettingsActionRow({
     super.key,
@@ -134,7 +85,6 @@ class SettingsActionRow extends StatelessWidget {
     this.trailing,
   });
 
-  /// Archive glyph; classic falls back to [classicSettingsIcon] or this value.
   final IconData icon;
   final IconData? classicIcon;
   final String title;
@@ -146,9 +96,6 @@ class SettingsActionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final action = enabled ? onPressed : null;
-    if (!AppUiScope.isClassic(context)) {
-      return GlassTextButton(onPressed: action, child: AppText(title));
-    }
     return SettingsRow(
       icon: classicIcon ?? classicSettingsIcon(title, icon),
       iconTile: true,
@@ -164,9 +111,7 @@ class SettingsActionRow extends StatelessWidget {
 /// Visual role of a [SettingsAction].
 enum SettingsActionStyle { text, filled, outlined }
 
-/// A standalone entry that owns its card: archive keeps the Wenku8
-/// `FeatureEntry` panel, classic wraps one `SettingsRow` in a
-/// `SettingsGroupCard` like the pre-#291 settings pages.
+/// A standalone entry that owns its card.
 class SettingsEntryCard extends StatelessWidget {
   const SettingsEntryCard({
     super.key,
@@ -178,7 +123,6 @@ class SettingsEntryCard extends StatelessWidget {
     this.enabled = true,
   });
 
-  /// Archive glyph.
   final IconData icon;
   final IconData? classicIcon;
   final String title;
@@ -189,34 +133,22 @@ class SettingsEntryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final action = enabled ? onTap : null;
-    if (AppUiScope.isClassic(context)) {
-      return SettingsGroupCard(
-        children: [
-          SettingsRow(
-            icon: classicIcon ?? classicSettingsIcon(title, icon),
-            iconTile: true,
-            title: title,
-            subtitle: subtitle,
-            enabled: enabled,
-            onTap: action,
-          ),
-        ],
-      );
-    }
-    return FeatureEntry(
-      icon: icon,
-      title: title,
-      subtitle: subtitle,
-      onTap: action,
+    return SettingsGroupCard(
+      children: [
+        SettingsRow(
+          icon: classicIcon ?? classicSettingsIcon(title, icon),
+          iconTile: true,
+          title: title,
+          subtitle: subtitle,
+          enabled: enabled,
+          onTap: action,
+        ),
+      ],
     );
   }
 }
 
 /// A standalone button outside the row vocabulary.
-///
-/// Archive keeps the shared `GlassTextButton` (its label is what the current
-/// pages show); classic picks the stock Material button the page used before
-/// #291 so heights, radii and contrast match the rest of the classic UI.
 class SettingsAction extends StatelessWidget {
   const SettingsAction({
     super.key,
@@ -244,19 +176,12 @@ class SettingsAction extends StatelessWidget {
   /// Left-align text actions that act as disclosure toggles.
   final bool leftAligned;
 
-  /// Fill the available width; classic uses the 50dp primary height then.
+  /// Fill the available width.
   final bool expand;
 
   @override
   Widget build(BuildContext context) {
     final action = onPressed;
-    if (!AppUiScope.isClassic(context)) {
-      return GlassTextButton(
-        compact: compact,
-        onPressed: action,
-        child: AppText(label),
-      );
-    }
     final palette = HomePalette.of(context);
     final glyph = icon == null ? null : Icon(icon, size: 18);
     switch (style) {
@@ -441,14 +366,10 @@ class _SettingsDisclosureState extends State<SettingsDisclosure>
 
   @override
   Widget build(BuildContext context) {
-    final classic = AppUiScope.isClassic(context);
     final palette = HomePalette.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final muted = classic ? palette.muted : scheme.onSurfaceVariant;
+    final muted = palette.muted;
     final body = Padding(
-      padding: classic
-          ? const EdgeInsets.fromLTRB(16, 0, 16, 12)
-          : EdgeInsets.zero,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: widget.children,
@@ -465,20 +386,16 @@ class _SettingsDisclosureState extends State<SettingsDisclosure>
             // Space toggle the block once it has focus.
             onTap: () => widget.onExpandedChanged(!widget.expanded),
             child: Padding(
-              // Classic rows own their 16dp gutter; the archive panel already
-              // pads its content, so the header stays flush there.
-              padding: classic
-                  ? const EdgeInsets.fromLTRB(16, 12, 16, 12)
-                  : const EdgeInsets.symmetric(vertical: 10),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
                       widget.title,
                       style: TextStyle(
-                        fontSize: classic ? 15 : 14,
-                        fontWeight: classic ? FontWeight.w600 : null,
-                        color: classic ? palette.ink : scheme.onSurface,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: palette.ink,
                       ),
                     ),
                   ),
@@ -511,9 +428,6 @@ class _SettingsDisclosureState extends State<SettingsDisclosure>
 }
 
 /// Empty / error state.
-///
-/// Classic keeps `HomeStateView` (soft icon tile, accent action); archive keeps
-/// `ContentNotice` (ambient archive glyph).
 class SettingsNotice extends StatelessWidget {
   const SettingsNotice({
     super.key,
@@ -525,10 +439,7 @@ class SettingsNotice extends StatelessWidget {
     this.onAction,
   });
 
-  /// Archive glyph.
   final IconData icon;
-
-  /// Classic glyph (Lucide); defaults to [icon].
   final IconData? classicIcon;
   final String title;
   final String? message;
@@ -537,22 +448,13 @@ class SettingsNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (AppUiScope.isClassic(context)) {
-      return HomeStateView(
-        icon: classicIcon ?? icon,
-        title: title,
-        message: message,
-        actionLabel: actionLabel,
-        actionIcon: actionLabel == null ? null : LucideIcons.refresh_cw,
-        onAction: onAction,
-      );
-    }
-    return ContentNotice(
-      icon: icon,
+    return HomeStateView(
+      icon: classicIcon ?? icon,
       title: title,
       message: message,
-      actionLabel: actionLabel ?? '重试',
-      onRetry: onAction,
+      actionLabel: actionLabel,
+      actionIcon: actionLabel == null ? null : LucideIcons.refresh_cw,
+      onAction: onAction,
     );
   }
 }
@@ -566,16 +468,7 @@ class SettingsMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (AppUiScope.isClassic(context)) {
-      return DataTransferNotice(message: message, error: error);
-    }
-    if (error) return FeatureError(message);
-    final muted = TextStyle(
-      fontSize: 13,
-      height: 1.7,
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-    );
-    return ContentPanel(child: AppText(message, style: muted));
+    return DataTransferNotice(message: message, error: error);
   }
 }
 
@@ -590,40 +483,15 @@ class SettingsHeading extends StatelessWidget {
 
   final String title;
   final String subtitle;
-
-  /// Classic header tile glyph; archive keeps the type-only heading.
   final IconData icon;
 
   @override
   Widget build(BuildContext context) {
-    if (AppUiScope.isClassic(context)) {
-      return DataTransferHeader(icon: icon, title: title, subtitle: subtitle);
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AppText(
-          title,
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 12),
-        AppText(
-          subtitle,
-          style: TextStyle(
-            fontSize: 13,
-            height: 1.7,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-    );
+    return DataTransferHeader(icon: icon, title: title, subtitle: subtitle);
   }
 }
 
 /// Preview counters (backup/import totals).
-///
-/// Classic uses the soft stat chips from f329399; archive keeps the tabular
-/// 72dp columns introduced by #291.
 class SettingsStats extends StatelessWidget {
   const SettingsStats({super.key, required this.values});
 
@@ -631,40 +499,6 @@ class SettingsStats extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (AppUiScope.isClassic(context)) {
-      return DataTransferStats(values: values);
-    }
-    final muted = TextStyle(
-      fontSize: 12,
-      height: 1.4,
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-    );
-    return Wrap(
-      spacing: 14,
-      runSpacing: 12,
-      children: [
-        for (final entry in values.entries)
-          SizedBox(
-            width: 72,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppText(entry.key, style: muted),
-                const SizedBox(height: 6),
-                AppText(
-                  '${entry.value}',
-                  style: const TextStyle(
-                    fontSize: 24,
-                    height: 1.1,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: -.6,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
+    return DataTransferStats(values: values);
   }
 }

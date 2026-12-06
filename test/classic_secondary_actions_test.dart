@@ -17,7 +17,6 @@ import 'package:fqapp/pages/log_viewer_page.dart';
 import 'package:fqapp/pages/text_replacement_page.dart';
 import 'package:fqapp/services/app_log.dart';
 import 'package:fqapp/services/app_theme.dart';
-import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/backend_transport.dart';
 import 'package:fqapp/services/book_txt_export.dart';
 import 'package:fqapp/services/fanqie_library_capture_service.dart';
@@ -25,7 +24,6 @@ import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_group_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/text_replacement_store.dart';
-import 'package:fqapp/widgets/settings/settings_archive_page.dart';
 import 'package:fqapp/widgets/settings/settings_widgets.dart';
 
 import 'support/app_ui_host.dart';
@@ -67,20 +65,16 @@ void main() {
     }
   });
 
-  Future<AppThemeStyleStore> pumpStyled(
+  Future<void> pumpStyled(
     WidgetTester tester,
     Widget page, {
-    AppThemeStyle style = AppThemeStyle.classic,
     Size size = const Size(500, 1000),
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    final store = AppThemeStyleStore()..value = style;
-    addTearDown(store.dispose);
-    await tester.pumpWidget(AppUiHost(store: store, home: page));
+    await tester.pumpWidget(AppUiHost(home: page));
     await tester.pumpAndSettle();
-    return store;
   }
 
   /// Real Hive/isolate work cannot complete inside the fake-async test zone.
@@ -179,12 +173,7 @@ void main() {
         ),
       );
 
-      await pumpStyled(
-        tester,
-        const LibraryBackupPage(),
-        style: AppThemeStyle.archive,
-      );
-      expect(find.byType(SettingsArchivePage), findsOneWidget);
+      await pumpStyled(tester, const LibraryBackupPage());
 
       await tapAndWait(tester, find.text('从备份文件恢复'), find.text('恢复预览'));
       expect(find.text('分组'), findsOneWidget);
@@ -372,11 +361,7 @@ void main() {
         final collector = _CancellingCaptureService();
         addTearDown(collector.dispose);
 
-        await pumpStyled(
-          tester,
-          FanqieHistoryImportPage(collector: collector),
-          style: AppThemeStyle.archive,
-        );
+        await pumpStyled(tester, FanqieHistoryImportPage(collector: collector));
 
         await tester.tap(find.text('从番茄账号读取'));
         await tester.pump();
@@ -478,11 +463,7 @@ void main() {
     testWidgets('档案导出筛选结果交给 TXT sink', (tester) async {
       AppLog.i('boot', '待导出的日志');
       final sink = _RecordingSink();
-      await pumpStyled(
-        tester,
-        LogViewerPage(exportSink: sink),
-        style: AppThemeStyle.archive,
-      );
+      await pumpStyled(tester, LogViewerPage(exportSink: sink));
 
       await tester.tap(find.byTooltip('日志操作'));
       await tester.pumpAndSettle();

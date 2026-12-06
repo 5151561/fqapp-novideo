@@ -1,24 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../widgets/app_ui/app_ui_scope.dart';
 import '../../../widgets/home/home_design.dart';
 
 /// The console prototype's tokens, scoped to its routes and local editor.
 class AiSandboxStyle {
-  AiSandboxStyle(BuildContext context)
-    : palette = HomePalette.of(context),
-      classic = AppUiScope.isClassic(context);
+  AiSandboxStyle(BuildContext context) : palette = HomePalette.of(context);
 
   final HomePalette palette;
-  final bool classic;
   Color get line => palette.eink
       ? Colors.black
-      : classic && palette.dark
+      : palette.dark
       ? const Color(0xFF3B3B40)
       : palette.line;
-  Color get soft => classic && palette.dark && !palette.eink
-      ? const Color(0xFF303034)
-      : palette.soft;
+  Color get soft =>
+      palette.dark && !palette.eink ? const Color(0xFF303034) : palette.soft;
   Color get accent => palette.eink
       ? Colors.black
       : palette.dark
@@ -44,7 +39,7 @@ class AiSandboxStyle {
       : palette.dark
       ? const Color(0xFF52332D)
       : const Color(0xFFFFEBE4);
-  double get editorRadius => classic ? 12 : 4;
+  double get editorRadius => 12;
 
   ButtonStyle textButton({bool muted = false, double size = 13}) =>
       TextButton.styleFrom(
@@ -99,9 +94,7 @@ class AiSandboxPanel extends StatelessWidget {
       decoration: BoxDecoration(
         color: style.palette.surface,
         border: Border.all(color: style.line),
-        borderRadius: BorderRadius.circular(
-          raw && style.classic ? 10 : style.editorRadius,
-        ),
+        borderRadius: BorderRadius.circular(raw ? 10 : style.editorRadius),
       ),
       child: child,
     );
