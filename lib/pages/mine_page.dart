@@ -151,7 +151,6 @@ class _MinePageState extends State<MinePage> {
           body: LayoutBuilder(
             builder: (context, constraints) {
               final wide = constraints.maxWidth >= 960;
-              final desktopTopBar = const SizedBox.shrink();
               if (wide) {
                 return ListView(
                   key: const PageStorageKey('my-page-classic'),
@@ -163,7 +162,6 @@ class _MinePageState extends State<MinePage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            desktopTopBar,
                             Row(
                               key: const Key('windows-mine-two-column'),
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -220,7 +218,6 @@ class _MinePageState extends State<MinePage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          desktopTopBar,
                           if (FanqieAccountCard.supported)
                             const FanqieAccountCard(classic: true),
                           ClassicMineSummary(stats: _stats, today: today),

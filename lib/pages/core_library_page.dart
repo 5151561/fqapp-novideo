@@ -136,7 +136,7 @@ class _CoreLibraryPageState extends State<CoreLibraryPage> {
             ),
             const SizedBox(height: 14),
             Text(
-              '导入核心只保存在 App 私有目录。macOS 若被系统签名策略拒绝，系统会保留内置核心。',
+              '导入核心仅保存在 App 私有目录；若启动校验失败，系统会自动回退到内置核心。',
               style: TextStyle(
                 color: HomePalette.of(context).muted,
                 fontSize: 12,

@@ -21,7 +21,6 @@ enum CoreLibraryImportFailure {
   incompleteFile,
   loadRejected,
   incompatible,
-  macOSPolicy,
   fileAccess,
   permission,
 }
@@ -38,7 +37,6 @@ class CoreLibraryImportException implements Exception {
     CoreLibraryImportFailure.incompleteFile => '核心库文件不完整或头部损坏',
     CoreLibraryImportFailure.loadRejected => '系统无法加载该核心库',
     CoreLibraryImportFailure.incompatible => '核心接口与当前 App 不兼容',
-    CoreLibraryImportFailure.macOSPolicy => 'macOS 系统策略拒绝加载该核心库；未修改系统签名设置',
     CoreLibraryImportFailure.fileAccess => '无法读取或复制核心库文件',
     CoreLibraryImportFailure.permission => '无法将核心库设为只读',
   };
@@ -84,11 +82,14 @@ class CoreLibraryState {
 /// Owns the selected core file and its startup recovery journal.
 ///
 /// The selected import only becomes the active runtime after a fresh App
-/// process starts. This keeps FRB and desktop media on the same library for
-/// the entire lifetime of a process.
+/// process starts. This keeps FRB on the same library for the entire lifetime
+/// of a process.
 class CoreLibraryManager {
-  CoreLibraryManager({Future<Directory> Function()? supportDirectory})
-    : _supportDirectory = supportDirectory ?? getApplicationSupportDirectory;
+  CoreLibraryManager({
+    Future<Directory> Function()? supportDirectory,
+    @visibleForTesting this._targetResolver,
+    @visibleForTesting this._contractVerifier,
+  }) : _supportDirectory = supportDirectory ?? getApplicationSupportDirectory;
 
   static final _defaultInstance = CoreLibraryManager();
   static CoreLibraryManager _instance = _defaultInstance;
@@ -104,6 +105,8 @@ class CoreLibraryManager {
   static const _androidRestartChannel = MethodChannel('fqapp/core_restart');
 
   final Future<Directory> Function() _supportDirectory;
+  final CoreLibraryTarget Function()? _targetResolver;
+  final void Function(String path)? _contractVerifier;
   final ValueNotifier<CoreLibraryState> state = ValueNotifier(
     const CoreLibraryState(),
   );
@@ -118,14 +121,6 @@ class CoreLibraryManager {
   CoreLibraryState get currentState => state.value;
   String? get activeImportedPath => _activeImportedPath;
   bool get startupUsesImportedCore => _startupUsesImportedCore;
-
-  /// Resolves the one desktop library path shared by FRB and media FFI.
-  ///
-  /// The process's runtime selection is frozen at startup. A newly staged
-  /// import must not make desktop media load a different library while FRB is
-  /// still using the bundled core.
-  String resolveDesktopLibraryPath(String bundledPath) =>
-      _activeImportedPath ?? bundledPath;
 
   static bool get supportedPlatform {
     try {
@@ -144,11 +139,7 @@ class CoreLibraryManager {
   Future<CoreLibraryImportResult?> pickAndImportCore() async {
     final target = _currentTarget();
     final extension = switch (target) {
-      CoreLibraryTarget.androidArmv7 ||
-      CoreLibraryTarget.androidArm64 ||
-      CoreLibraryTarget.linuxX64 => 'so',
-      CoreLibraryTarget.windowsX64 => 'dll',
-      CoreLibraryTarget.macOSArm64 || CoreLibraryTarget.macOSX64 => 'dylib',
+      CoreLibraryTarget.androidArm64 => 'so',
     };
     final selected = await openFile(
       acceptedTypeGroups: [
@@ -180,11 +171,7 @@ class CoreLibraryManager {
     final target = _currentTarget();
     final backend = await _backendDir();
     final extension = switch (target) {
-      CoreLibraryTarget.androidArmv7 ||
-      CoreLibraryTarget.androidArm64 ||
-      CoreLibraryTarget.linuxX64 => 'so',
-      CoreLibraryTarget.windowsX64 => 'dll',
-      CoreLibraryTarget.macOSArm64 || CoreLibraryTarget.macOSX64 => 'dylib',
+      CoreLibraryTarget.androidArm64 => 'so',
     };
     final suffix = DateTime.now().microsecondsSinceEpoch;
     final temporary = File('${backend.path}/core-candidate-$suffix.$extension');
@@ -202,7 +189,7 @@ class CoreLibraryManager {
           CoreLibraryImportFailure.permission,
         );
       }
-      _verifyFrbContract(temporary.path);
+      (_contractVerifier ?? _verifyFrbContract)(temporary.path);
 
       final finalName = 'core-import-$suffix.$extension';
       final finalFile = File('${backend.path}/$finalName');
@@ -470,14 +457,10 @@ class CoreLibraryManager {
   }
 
   CoreLibraryTarget _currentTarget() {
-    if (Platform.isAndroid) {
-      return switch (ffi.Abi.current()) {
-        ffi.Abi.androidArm => CoreLibraryTarget.androidArmv7,
-        ffi.Abi.androidArm64 => CoreLibraryTarget.androidArm64,
-        _ => throw const CoreLibraryImportException(
-          CoreLibraryImportFailure.unsupportedPlatform,
-        ),
-      };
+    final override = _targetResolver;
+    if (override != null) return override();
+    if (Platform.isAndroid && ffi.Abi.current() == ffi.Abi.androidArm64) {
+      return CoreLibraryTarget.androidArm64;
     }
     throw const CoreLibraryImportException(
       CoreLibraryImportFailure.unsupportedPlatform,

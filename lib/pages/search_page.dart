@@ -107,11 +107,7 @@ class SearchRoute<T> extends PageRouteBuilder<T> {
   ) {
     final theme = Theme.of(context);
     return theme.pageTransitionsTheme.builders[theme.platform] ??
-        switch (theme.platform) {
-          TargetPlatform.iOS ||
-          TargetPlatform.macOS => const CupertinoPageTransitionsBuilder(),
-          _ => const ZoomPageTransitionsBuilder(),
-        };
+        const ZoomPageTransitionsBuilder();
   }
 
   @override

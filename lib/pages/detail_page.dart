@@ -600,7 +600,7 @@ class _DetailPageState extends State<DetailPage> {
     final style = AppUiScope.of(context);
     _anchors.noteLayoutStyle(style);
     final classic = style == AppThemeStyle.classic;
-    final desktop = false || TabletLayout.activeOf(context, minWidth: 840);
+    final desktop = TabletLayout.activeOf(context, minWidth: 840);
     final overlay =
         (palette.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
             .copyWith(

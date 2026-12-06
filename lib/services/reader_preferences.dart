@@ -152,7 +152,6 @@ class ReaderPreferences {
   static const _tapLeftTurnsNextKey = 'reader_tap_left_turns_next';
   static const _tapZonesKey = 'reader_tap_zones';
   static const _showParagraphBubblesKey = 'reader_show_paragraph_bubbles';
-  static const _desktopSidebarOpenKey = 'reader_desktop_sidebar_open';
 
   final double fontSize;
   final int fontWeight;
@@ -226,7 +225,6 @@ class ReaderPreferences {
   /// 段评气泡：段落末尾的评论数气泡，点按打开段评。默认开启。
   /// 关闭只关气泡渲染，段评本身仍从段落菜单和章节末尾打开。
   final bool showParagraphBubbles;
-  final bool desktopSidebarOpen;
 
   const ReaderPreferences({
     this.fontSize = defaultFontSize,
@@ -272,7 +270,6 @@ class ReaderPreferences {
     this.tapLeftTurnsNext = false,
     this.tapZones = defaultReaderTapZones,
     this.showParagraphBubbles = true,
-    this.desktopSidebarOpen = true,
   }) : readingInfoMode = showReadingInfo == false
            ? ReaderInfoMode.hidden
            : readingInfoMode;
@@ -323,7 +320,6 @@ class ReaderPreferences {
     bool? tapLeftTurnsNext,
     List<ReaderTapZoneAction>? tapZones,
     bool? showParagraphBubbles,
-    bool? desktopSidebarOpen,
   }) {
     return ReaderPreferences(
       fontSize: fontSize ?? this.fontSize,
@@ -383,7 +379,6 @@ class ReaderPreferences {
       tapLeftTurnsNext: tapLeftTurnsNext ?? this.tapLeftTurnsNext,
       tapZones: tapZones ?? this.tapZones,
       showParagraphBubbles: showParagraphBubbles ?? this.showParagraphBubbles,
-      desktopSidebarOpen: desktopSidebarOpen ?? this.desktopSidebarOpen,
     ).normalized();
   }
 
@@ -452,7 +447,6 @@ class ReaderPreferences {
       tapLeftTurnsNext: tapLeftTurnsNext,
       tapZones: ensureReaderTapZonesHaveMenu(tapZones),
       showParagraphBubbles: showParagraphBubbles,
-      desktopSidebarOpen: desktopSidebarOpen,
     );
   }
 
@@ -550,7 +544,6 @@ class ReaderPreferences {
       tapZones: _tapZones(preferences),
       showParagraphBubbles:
           _boolean(preferences, _showParagraphBubblesKey) ?? true,
-      desktopSidebarOpen: _boolean(preferences, _desktopSidebarOpenKey) ?? true,
     ).normalized();
   }
 
@@ -639,7 +632,6 @@ class ReaderPreferences {
         encodeReaderTapZones(value.tapZones),
       ),
       preferences.setBool(_showParagraphBubblesKey, value.showParagraphBubbles),
-      preferences.setBool(_desktopSidebarOpenKey, value.desktopSidebarOpen),
     ]);
   }
 }
