@@ -4,6 +4,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import '../models/category_front.dart';
 import '../services/api_client.dart';
 import '../services/user_facing_error.dart';
+import '../ui/core/eink/eink_loading.dart';
 import '../widgets/category/category_dim_rail.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/home/home_feed_states.dart';
@@ -261,9 +262,9 @@ class _CategoryPageState extends State<CategoryPage> {
               onSearch: _openSearch,
             ),
             if (_loading)
-              Padding(
-                padding: const EdgeInsets.only(top: 120),
-                child: CircularProgressIndicator(color: HomePalette.accent),
+              const Padding(
+                padding: EdgeInsets.only(top: 120),
+                child: EinkLoadingIndicator(),
               )
             else if (_error != null)
               Expanded(
@@ -368,11 +369,7 @@ class _TopBar extends StatelessWidget {
                               fontWeight: isSelected
                                   ? FontWeight.w700
                                   : FontWeight.w400,
-                              color: isSelected
-                                  ? palette.ink
-                                  : (palette.eink
-                                        ? palette.ink
-                                        : const Color(0xFF8C8C8C)),
+                              color: palette.ink,
                             ),
                           ),
                         ),
@@ -499,9 +496,7 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
-    final gray = palette.dark || palette.eink
-        ? palette.muted
-        : const Color(0xFF969696);
+    final gray = palette.muted;
     return Padding(
       padding: const EdgeInsets.only(top: 16),
       child: SizedBox(
@@ -595,11 +590,9 @@ class _CategoryChip extends StatelessWidget {
           key: ValueKey('category_tile_${tile.id}_${tile.name}'),
           height: 30,
           decoration: BoxDecoration(
-            color: palette.eink
-                ? Colors.white
-                : (palette.dark ? palette.soft : const Color(0xFFECECEC)),
+            color: Colors.white,
             borderRadius: BorderRadius.circular(6),
-            border: palette.eink ? Border.all(color: palette.line) : null,
+            border: Border.all(color: Colors.black),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,

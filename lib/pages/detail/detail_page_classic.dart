@@ -120,12 +120,12 @@ extension _DetailPageClassic on _DetailPageState {
         style: const TextStyle(letterSpacing: 0),
         child: RefreshIndicator(
           onRefresh: _load,
-          color: palette.eink ? palette.ink : HomePalette.accent,
+          color: Colors.black,
           backgroundColor: palette.surface,
           child: CustomScrollView(
             key: const Key('detail_scroll'),
             controller: _scroll,
-            physics: const BouncingScrollPhysics(
+            physics: const ClampingScrollPhysics(
               parent: AlwaysScrollableScrollPhysics(),
             ),
             slivers: [

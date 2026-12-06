@@ -160,6 +160,7 @@ extension _ReaderPageIdeas on _ReaderPageState {
           borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
         ),
         clipBehavior: Clip.antiAlias,
+        sheetAnimationStyle: AnimationStyle.noAnimation,
         builder: (context) => ReaderIdeasPanel(
           // Match the supplied official screenshot, keeping the paragraph visible
           // above the comments (`init_view_height_percent` / `enable_expand`).

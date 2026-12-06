@@ -165,9 +165,7 @@ extension _ReaderBookPanel on _ReaderPageState {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       constraints: const BoxConstraints(maxWidth: 720),
-      sheetAnimationStyle: _reduceReaderMotion
-          ? AnimationStyle.noAnimation
-          : null,
+      sheetAnimationStyle: AnimationStyle.noAnimation,
       builder: (sheetContext) => _readerOverlay(
         preset,
         Padding(

@@ -220,6 +220,8 @@ class _Cover extends StatelessWidget {
               fit: BoxFit.cover,
               memCacheWidth: 108,
               memCacheHeight: 144,
+              fadeInDuration: Duration.zero,
+              fadeOutDuration: Duration.zero,
               errorWidget: (_, _, _) => placeholder,
             ),
     );

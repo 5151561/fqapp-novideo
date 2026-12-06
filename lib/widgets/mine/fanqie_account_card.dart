@@ -5,6 +5,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../pages/fanqie_sync_page.dart';
 import '../../services/fanqie_sync_service.dart';
+import '../../ui/core/eink/eink_loading.dart';
 import '../home/home_design.dart';
 import '../home/home_shelf.dart';
 import '../wenku/wenku_ui.dart';
@@ -96,12 +97,8 @@ class _FanqieAccountCardState extends State<FanqieAccountCard> {
         if (view.loggedIn) {
           trailing = status.busy
               ? const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+                  padding: EdgeInsets.all(8),
+                  child: EinkLoadingIndicator(label: '同步中', compact: true),
                 )
               : IconButton(
                   key: const ValueKey('mine-fanqie-sync-now'),
@@ -116,7 +113,7 @@ class _FanqieAccountCardState extends State<FanqieAccountCard> {
                   key: const ValueKey('mine-fanqie-login'),
                   onPressed: checking ? null : () => fanqieLogin(context),
                   style: FilledButton.styleFrom(
-                    backgroundColor: HomePalette.accent,
+                    backgroundColor: Colors.black,
                     foregroundColor: Colors.white,
                     visualDensity: VisualDensity.compact,
                   ),
@@ -135,16 +132,14 @@ class _FanqieAccountCardState extends State<FanqieAccountCard> {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: palette.eink
-                    ? Colors.transparent
-                    : HomePalette.accent.withValues(alpha: 0.12),
+                color: Colors.white,
                 shape: BoxShape.circle,
-                border: palette.eink ? Border.all(color: ink) : null,
+                border: Border.all(color: Colors.black, width: 1.0),
               ),
               child: Icon(
                 view.loggedIn ? LucideIcons.user_check : LucideIcons.user,
                 size: 21,
-                color: palette.eink ? ink : HomePalette.accent,
+                color: Colors.black,
               ),
             ),
             const SizedBox(width: 14),

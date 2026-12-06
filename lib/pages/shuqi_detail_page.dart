@@ -9,6 +9,7 @@ import '../services/reading_resume.dart';
 import '../services/reader_history.dart';
 import '../services/shuqi_reader_source.dart';
 import '../services/user_facing_error.dart';
+import '../ui/core/eink/eink_loading.dart';
 import '../widgets/copyable_text.dart';
 import '../widgets/detail/detail_style.dart';
 import '../widgets/home/home_design.dart';

@@ -59,7 +59,7 @@ extension _ShuqiDetailClassic on _ShuqiDetailPageState {
 
   Widget _classicBody(BuildContext context, HomePalette palette) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: EinkLoadingIndicator());
     }
     final error = _error;
     if (error != null) {
@@ -101,7 +101,7 @@ extension _ShuqiDetailClassic on _ShuqiDetailPageState {
         child: CustomScrollView(
           key: const Key('shuqi-detail-scroll'),
           controller: _scroll,
-          physics: const BouncingScrollPhysics(
+          physics: const ClampingScrollPhysics(
             parent: AlwaysScrollableScrollPhysics(),
           ),
           slivers: [
@@ -285,7 +285,7 @@ extension _ShuqiDetailClassic on _ShuqiDetailPageState {
     if (_tocLoading) {
       return const Padding(
         padding: EdgeInsets.all(24),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: EinkLoadingIndicator(compact: true)),
       );
     }
     return const SizedBox.shrink();

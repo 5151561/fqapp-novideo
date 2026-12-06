@@ -155,6 +155,7 @@ Future<T?> showHomeSheet<T>({
     useSafeArea: true,
     backgroundColor: homeSheetColor(palette),
     clipBehavior: Clip.antiAlias,
+    sheetAnimationStyle: AnimationStyle.noAnimation,
     shape: homeSheetShape(palette, top: HomeSheetFrame.radius),
     builder: (sheetContext) => HomeSheetFrame(
       title: title,

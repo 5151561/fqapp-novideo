@@ -93,11 +93,6 @@ mixin _ReaderPageFields on State<ReaderPage> {
   /// 然后归零。仅在全局墨水屏模式开启时累加。
   int _einkPageCounter = 0;
 
-  /// 墨水屏软件白闪显隐：[EinkRefreshService] 在厂商接口不可用时发请求，
-  /// 这里盖一张全屏白帧再撤掉，迫使 EPD 控制器做一次全量刷新。
-  bool _einkFlashVisible = false;
-  Timer? _einkFlashTimer;
-
   /// 滚动模式下的墨水屏刷新累积：滚动没有“翻页”计数，改按滚动距离累积，
   /// 每滚够约 3 屏刷一次，避免滚动模式残影只增不减。
   double _einkScrollDistance = 0;

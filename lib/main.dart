@@ -44,6 +44,7 @@ import 'services/third_party_licenses.dart';
 import 'widgets/shell_dock.dart';
 import 'widgets/home/home_design.dart';
 import 'widgets/home/classic_home_skeleton.dart';
+import 'ui/core/eink/eink_flash_overlay.dart';
 
 Future<void> main() async {
   // 绑定初始化与 runApp 必须处在同一个 Zone：此前 `ensureInitialized` 在
@@ -206,9 +207,11 @@ class _FqAppState extends State<FqApp> {
       builder: (context, child) {
         final media = MediaQuery.of(context);
         final palette = HomePalette.of(context);
-        final content = TabletLayout(
-          preference: TabletPreferences.instance.enabled,
-          child: child ?? const SizedBox.shrink(),
+        final content = EinkFlashOverlay(
+          child: TabletLayout(
+            preference: TabletPreferences.instance.enabled,
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
         // Global disableAnimations: true guarantees zero transition /
         // ripple / shimmer ghosting across every route, sheet, dialog,
@@ -438,7 +441,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
           child: ExcludeSemantics(
             child: CustomScrollView(
               // 滚动物理跟真实首页一致，否则骨架 → 首页时手感会变一次。
-              physics: const BouncingScrollPhysics(
+              physics: const ClampingScrollPhysics(
                 parent: AlwaysScrollableScrollPhysics(),
               ),
               slivers: [

@@ -14,6 +14,7 @@ import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/reader_device.dart';
 import 'package:fqapp/services/reader_preferences.dart';
+import 'package:fqapp/ui/core/eink/eink_loading.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
 import 'package:fqapp/widgets/reader/reader_joined_scroll.dart';
 import 'package:fqapp/widgets/reader/reader_status_bar.dart';
@@ -445,7 +446,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(760, 390));
     await tester.pumpWidget(_app(store: store, cache: cache));
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(EinkLoadingIndicator), findsOneWidget);
     delayed.complete();
     store.delay = null;
     await tester.pumpAndSettle();

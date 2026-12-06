@@ -9,6 +9,7 @@ import '../models/media_item.dart';
 import '../services/api_client.dart';
 import '../services/poster_cache.dart';
 import '../services/user_facing_error.dart';
+import '../ui/core/eink/eink_loading.dart';
 import '../widgets/home/home_back_button.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/home/home_feed_states.dart';

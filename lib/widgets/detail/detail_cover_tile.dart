@@ -27,7 +27,6 @@ class DetailCoverTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
     final width = desktop
         ? (compact
               ? 112.0
@@ -47,17 +46,7 @@ class DetailCoverTile extends StatelessWidget {
         child: ExcludeSemantics(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(6),
-            child: palette.eink
-                ? ColorFiltered(
-                    colorFilter: const ColorFilter.matrix(<double>[
-                      0.2126, 0.7152, 0.0722, 0, 0, //
-                      0.2126, 0.7152, 0.0722, 0, 0, //
-                      0.2126, 0.7152, 0.0722, 0, 0, //
-                      0, 0, 0, 1, 0, //
-                    ]),
-                    child: StoryCover(item: item, cacheWidth: 320),
-                  )
-                : StoryCover(item: item, cacheWidth: 320),
+            child: StoryCover(item: item, cacheWidth: 320),
           ),
         ),
       ),
@@ -71,13 +60,11 @@ Future<void> showDetailCover(BuildContext context, MediaItem item) =>
       context: context,
       barrierDismissible: true,
       barrierLabel: '关闭封面',
-      barrierColor: Colors.black.withValues(alpha: 0.92),
-      transitionDuration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 260),
+      barrierColor: Colors.white,
+      transitionDuration: Duration.zero,
       pageBuilder: (context, animation, secondaryAnimation) => SafeArea(
         child: Material(
-          color: Colors.transparent,
+          color: Colors.white,
           child: Column(
             children: [
               Align(
@@ -87,7 +74,7 @@ Future<void> showDetailCover(BuildContext context, MediaItem item) =>
                   child: IconButton(
                     tooltip: '关闭封面',
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(LucideIcons.x, color: Colors.white),
+                    icon: const Icon(LucideIcons.x, color: Colors.black),
                   ),
                 ),
               ),
@@ -120,7 +107,7 @@ Future<void> showDetailCover(BuildContext context, MediaItem item) =>
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: Colors.black,
                     fontSize: 16,
                     height: 1.5,
                   ),

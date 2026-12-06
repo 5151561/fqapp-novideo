@@ -20,12 +20,7 @@ Future<Chapter?> showDetailDirectory(
   barrierColor: Colors.black.withValues(alpha: 0.42),
   clipBehavior: Clip.antiAlias,
   shape: homeSheetShape(HomePalette.of(context), top: 28),
-  sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
-      ? AnimationStyle.noAnimation
-      : const AnimationStyle(
-          duration: Duration(milliseconds: 320),
-          reverseDuration: Duration(milliseconds: 240),
-        ),
+  sheetAnimationStyle: AnimationStyle.noAnimation,
   builder: (context) => DetailDirectorySheet(
     chapters: chapters,
     chapterUnit: chapterUnit,

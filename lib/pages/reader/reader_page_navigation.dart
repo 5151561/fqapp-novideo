@@ -121,9 +121,7 @@ extension _ReaderPageNavigation on _ReaderPageState {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      sheetAnimationStyle: _reduceReaderMotion
-          ? AnimationStyle.noAnimation
-          : null,
+      sheetAnimationStyle: AnimationStyle.noAnimation,
       builder: (sheetContext) => _readerOverlay(
         preset,
         SafeArea(

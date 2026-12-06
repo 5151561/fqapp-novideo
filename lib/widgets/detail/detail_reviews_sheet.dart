@@ -28,12 +28,7 @@ Future<void> showDetailReviewsSheet(
   barrierColor: Colors.black.withValues(alpha: 0.45),
   clipBehavior: Clip.antiAlias,
   shape: homeSheetShape(HomePalette.of(context), top: 24),
-  sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
-      ? AnimationStyle.noAnimation
-      : const AnimationStyle(
-          duration: Duration(milliseconds: 300),
-          reverseDuration: Duration(milliseconds: 220),
-        ),
+  sheetAnimationStyle: AnimationStyle.noAnimation,
   builder: (context) => DetailReviewsSheet(
     bookId: bookId,
     title: title,

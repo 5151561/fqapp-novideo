@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fqapp/ui/core/eink/eink_loading.dart';
 import 'package:fqapp/widgets/search/classic_search_discovery.dart';
 import 'package:fqapp/widgets/search/search_media_tile.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
@@ -91,4 +92,4 @@ Finder get searchResultsScrollable => find
 Finder get searchDiscoveryScreen => find.byType(ClassicSearchDiscoveryView);
 
 /// The first-page loading indicator shown while a category loads.
-Finder get searchFirstPageSkeleton => find.byType(CircularProgressIndicator);
+Finder get searchFirstPageSkeleton => find.byType(EinkLoadingIndicator);

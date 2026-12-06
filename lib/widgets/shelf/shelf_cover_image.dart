@@ -205,9 +205,8 @@ class ShelfCoverImage extends StatelessWidget {
         imageUrl: value,
         fit: fit,
         memCacheWidth: decode,
-        fadeInDuration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 120),
+        fadeInDuration: Duration.zero,
+        fadeOutDuration: Duration.zero,
         placeholder: (_, _) => placeholder,
         errorWidget: (_, _, _) => placeholder,
       );

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../services/cached_library.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/library_store.dart';
+import '../ui/core/eink/eink_loading.dart';
 import '../widgets/settings/settings_widgets.dart';
 import '../widgets/shelf/shelf_cover_image.dart';
 import '../widgets/shelf/shelf_empty.dart';
@@ -212,7 +213,7 @@ class _LibraryCachedViewState extends State<LibraryCachedView>
               child: Center(
                 child: _failed
                     ? const Text('离线缓存暂不可用')
-                    : const CircularProgressIndicator(),
+                    : const EinkLoadingIndicator(),
               ),
             )
           else ...[

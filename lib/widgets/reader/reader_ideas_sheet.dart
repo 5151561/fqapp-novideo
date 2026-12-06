@@ -827,6 +827,7 @@ class _CommentRowState extends State<_CommentRow> {
   Future<void> _openMoreMenu() async {
     final action = await showModalBottomSheet<String>(
       context: context,
+      sheetAnimationStyle: AnimationStyle.noAnimation,
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,

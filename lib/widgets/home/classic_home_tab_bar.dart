@@ -280,9 +280,9 @@ class _ClassicHomeTabBarState extends State<ClassicHomeTabBar> {
                             ],
                           ],
                         ),
-                        // The selected background is one block that slides
-                        // with the underline, so the whole selection travels
-                        // as a single object.
+                        // Crisp high-contrast black-bordered selection frame
+                        // (replaces low-contrast 0.055 alpha gray highlight
+                        // that blurs on E-Ink panels).
                         AnimatedPositioned(
                           key: const ValueKey('home_tab_selection_block'),
                           left:
@@ -293,12 +293,16 @@ class _ClassicHomeTabBarState extends State<ClassicHomeTabBar> {
                           height: rowHeight,
                           duration: indicatorDuration,
                           curve: Curves.easeOutCubic,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: palette.ink.withValues(
-                                alpha: palette.dark ? 0.10 : 0.055,
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: Colors.transparent,
+                                border: Border.all(
+                                  color: Colors.black,
+                                  width: 1.5,
+                                ),
+                                borderRadius: BorderRadius.circular(10),
                               ),
-                              borderRadius: BorderRadius.circular(10),
                             ),
                           ),
                         ),
@@ -318,11 +322,13 @@ class _ClassicHomeTabBarState extends State<ClassicHomeTabBar> {
                           height: ClassicHomeTabBar.indicatorHeight,
                           duration: indicatorDuration,
                           curve: Curves.easeOutCubic,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: palette.ink,
-                              borderRadius: BorderRadius.circular(
-                                ClassicHomeTabBar.indicatorRadius,
+                          child: IgnorePointer(
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: Colors.black,
+                                borderRadius: BorderRadius.circular(
+                                  ClassicHomeTabBar.indicatorRadius,
+                                ),
                               ),
                             ),
                           ),
@@ -424,16 +430,8 @@ class _ClassicHomeTabBarState extends State<ClassicHomeTabBar> {
             curve: Curves.easeOutCubic,
             width: width,
             decoration: BoxDecoration(
-              // The selected background is a single block that slides with the
-              // underline (see [_slidingBackground]), so it is drawn by the
-              // bar and not by the tab itself.
               color: Colors.transparent,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: selected && palette.eink
-                    ? palette.ink
-                    : Colors.transparent,
-              ),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,

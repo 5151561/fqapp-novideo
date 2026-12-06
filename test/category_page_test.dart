@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/category_front.dart';
 import 'package:fqapp/pages/category_page.dart';
 import 'package:fqapp/services/app_theme.dart' show einkModeNotifier;
-import 'package:fqapp/widgets/home/home_design.dart';
 import 'package:fqapp/widgets/home/home_feed_states.dart';
 
 /// 官方 7.0.9.32 分类页形态：顶部频道 tab + 左侧维度栏 + 右侧分组堆叠的
@@ -140,15 +139,18 @@ void main() {
         matching: find.byType(Text),
       ),
     );
-    // 初始：首项选中橙、次项黑。
-    expect(railText('category_dim_0').style?.color, HomePalette.accent);
-    expect(railText('category_dim_1').style?.color, isNot(HomePalette.accent));
+    // 初始：首项纯黑加粗选中、次项常规字重。
+    expect(railText('category_dim_0').style?.color, Colors.black);
+    expect(railText('category_dim_0').style?.fontWeight, FontWeight.w700);
+    expect(railText('category_dim_1').style?.fontWeight, isNull);
 
     await tester.tap(find.byKey(const ValueKey('category_dim_1')));
     await tester.pumpAndSettle();
 
     // 点击后：高亮切换 + 滚动定位到第二组（内容超出视口才有偏移）。
-    expect(railText('category_dim_1').style?.color, HomePalette.accent);
+    expect(railText('category_dim_1').style?.color, Colors.black);
+    expect(railText('category_dim_1').style?.fontWeight, FontWeight.w700);
+    expect(railText('category_dim_0').style?.fontWeight, isNull);
     final list = tester.widget<ListView>(
       find.byKey(const ValueKey('category_tile_list')),
     );

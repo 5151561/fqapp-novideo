@@ -36,6 +36,7 @@ import '../services/reader_device.dart';
 import '../services/reader_background_store.dart';
 import '../widgets/reader/eink_reading.dart';
 import '../services/eink_refresh.dart';
+import '../ui/core/eink/eink_loading.dart';
 import '../services/fair_memory.dart';
 import '../services/volume_key.dart';
 import '../services/reader_bookmark_store.dart';
@@ -280,7 +281,6 @@ class _ReaderPageState extends State<ReaderPage>
     _lastEinkRefreshChapterId = widget.chapters.isEmpty
         ? null
         : widget.chapters[_index].itemId;
-    EinkRefreshService.instance.flashRequest.addListener(_onEinkFlashRequest);
     _scrollController.addListener(_onScroll);
     _bookmarkStore.changes.addListener(_refreshPageBookmarks);
     unawaited(_refreshPageBookmarks());
@@ -377,10 +377,6 @@ class _ReaderPageState extends State<ReaderPage>
     _sessionActive = false;
     unawaited(_persistProgress());
     FanqieSync.instance.flushSoon();
-    EinkRefreshService.instance.flashRequest.removeListener(
-      _onEinkFlashRequest,
-    );
-    _einkFlashTimer?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
@@ -418,18 +414,6 @@ class _ReaderPageState extends State<ReaderPage>
     // 前台/后台切换不影响原生层音量键拦截（在 Activity 层，与 Flutter 生命周期
     // 无关），故此处无需重挂监听；仅同步一次状态即可。
     _syncVolumeKeyEnabled();
-  }
-
-  /// 软件白闪：盖一张全屏白帧 150ms 再撤掉。白帧本身就是一次可见闪烁，
-  /// 墨水屏上这正是全刷的观感；连续请求进来时重计时，不叠加多闪。
-  void _onEinkFlashRequest() {
-    if (!mounted) return;
-    _einkFlashTimer?.cancel();
-    if (!_einkFlashVisible) setState(() => _einkFlashVisible = true);
-    _einkFlashTimer = Timer(const Duration(milliseconds: 150), () {
-      if (!mounted) return;
-      setState(() => _einkFlashVisible = false);
-    });
   }
 
   @override

@@ -73,7 +73,7 @@ extension _ComicReaderBuild on _ComicReaderPageState {
 
   Widget _buildBody(HomePalette palette, bool empty) {
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: palette.ink));
+      return const Center(child: EinkLoadingIndicator());
     }
     if (_error != null) {
       return _errorView(canRetry: !empty);

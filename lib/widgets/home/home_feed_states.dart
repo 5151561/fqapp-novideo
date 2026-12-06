@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
+import '../../ui/core/eink/eink_loading.dart';
 import 'home_archive.dart';
 import 'home_design.dart';
 
@@ -204,10 +205,10 @@ class HomeFeedError extends StatelessWidget {
               borderRadius: BorderRadius.circular(homePanelRadius),
               border: Border.all(color: palette.line),
             ),
-            child: const Icon(
+            child: Icon(
               LucideIcons.cloud_off,
               size: 30,
-              color: HomePalette.accent,
+              color: palette.ink,
             ),
           ),
           const SizedBox(height: 24),
@@ -252,7 +253,7 @@ class HomeFeedError extends StatelessWidget {
             label: const Text('重试'),
             style: FilledButton.styleFrom(
               foregroundColor: Colors.white,
-              backgroundColor: HomePalette.accentStrong,
+              backgroundColor: palette.ink,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 15),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(homePanelRadius),
@@ -278,23 +279,10 @@ class HomeFeedLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 56),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: palette.muted,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Text(message, style: TextStyle(fontSize: 13, color: palette.muted)),
-        ],
+      child: Center(
+        child: EinkLoadingIndicator(label: message, compact: true),
       ),
     );
   }

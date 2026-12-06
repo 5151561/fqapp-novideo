@@ -79,7 +79,7 @@ mixin _LibraryClassicChrome on _LibraryPageActions {
                       curve: Curves.easeOutCubic,
                       child: Container(
                         decoration: BoxDecoration(
-                          color: HomePalette.accent,
+                          color: Colors.black,
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -295,9 +295,9 @@ mixin _LibraryClassicChrome on _LibraryPageActions {
   Widget _classicTodayPill(HomePalette palette) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
     decoration: BoxDecoration(
-      color: palette.soft,
+      color: Colors.white,
       borderRadius: BorderRadius.circular(ShelfTokens.radiusChip),
-      border: palette.eink ? Border.all(color: palette.line) : null,
+      border: Border.all(color: Colors.black),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -415,7 +415,7 @@ mixin _LibraryClassicChrome on _LibraryPageActions {
         TextButton(
           key: const Key('shelf-edit-done'),
           onPressed: _exitEdit,
-          style: TextButton.styleFrom(foregroundColor: HomePalette.accent),
+          style: TextButton.styleFrom(foregroundColor: Colors.black),
           child: const Text(
             '完成',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
@@ -455,7 +455,7 @@ mixin _LibraryClassicChrome on _LibraryPageActions {
                 ),
                 icon: removing ? LucideIcons.bookmark_x : LucideIcons.trash,
                 label: removing ? '移出书架' : '删除',
-                color: removing ? palette.ink : ShelfTokens.deleteRed,
+                color: Colors.black,
                 onTap: !enabled
                     ? null
                     : removing

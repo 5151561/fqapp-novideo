@@ -134,16 +134,14 @@ class _ClassicLayoutSegments extends StatelessWidget {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: layout == current
-                            ? HomePalette.accent.withValues(alpha: .15)
+                            ? Colors.black
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(9),
                       ),
                       child: Icon(
                         layout.menuIcon,
                         size: 17,
-                        color: layout == current
-                            ? HomePalette.accent
-                            : palette.muted,
+                        color: layout == current ? Colors.white : Colors.black,
                       ),
                     ),
                   ),
@@ -291,7 +289,6 @@ class _ClassicGroupChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = active && !palette.eink;
     return Semantics(
       button: true,
       selected: active,
@@ -308,10 +305,10 @@ class _ClassicGroupChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
+              const Icon(
                 LucideIcons.folder,
                 size: ShelfTokens.iconInline,
-                color: accent ? HomePalette.accent : palette.muted,
+                color: Colors.black,
               ),
               const SizedBox(width: 5),
               Flexible(
@@ -321,17 +318,17 @@ class _ClassicGroupChip extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: ShelfTokens.subtitle,
-                    fontWeight: FontWeight.w500,
-                    color: accent ? HomePalette.accent : palette.ink,
+                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                    color: Colors.black,
                   ),
                 ),
               ),
               if (showChevron) ...[
                 const SizedBox(width: 2),
-                Icon(
+                const Icon(
                   LucideIcons.chevron_down,
                   size: 13,
-                  color: accent ? HomePalette.accent : palette.muted,
+                  color: Colors.black,
                 ),
               ],
             ],
@@ -359,21 +356,18 @@ class _ClassicToolbarPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = active && !palette.eink;
     return TextButton(
       onPressed: onTap,
       clipBehavior: Clip.antiAlias,
       style: TextButton.styleFrom(
-        backgroundColor: palette.soft,
-        foregroundColor: accent ? HomePalette.accent : palette.ink,
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black,
         minimumSize: const Size(_classicTouchTarget, 0),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         visualDensity: VisualDensity.standard,
         tapTargetSize: MaterialTapTargetSize.padded,
         shape: const StadiumBorder(),
-        side: palette.eink || active
-            ? BorderSide(color: accent ? HomePalette.accent : palette.line)
-            : BorderSide.none,
+        side: BorderSide(color: Colors.black, width: active ? 1.5 : 1.0),
       ),
       child: child,
     );
@@ -450,9 +444,7 @@ class _ClassicEmptyNotice extends StatelessWidget {
               child: Icon(
                 icon,
                 size: iconSize,
-                color: palette.eink
-                    ? Colors.black
-                    : palette.muted.withValues(alpha: .65),
+                color: Colors.black,
               ),
             ),
             SizedBox(height: titleGap),
@@ -479,10 +471,8 @@ class _ClassicEmptyNotice extends StatelessWidget {
                 key: actionKey,
                 onPressed: onAction,
                 style: FilledButton.styleFrom(
-                  backgroundColor: palette.eink
-                      ? palette.ink
-                      : HomePalette.accent,
-                  foregroundColor: palette.eink ? palette.canvas : Colors.white,
+                  backgroundColor: Colors.black,
+                  foregroundColor: Colors.white,
                   padding: EdgeInsets.symmetric(
                     horizontal: largeText ? 20 : 24,
                     vertical: largeText ? 8 : 12,

@@ -8,6 +8,7 @@ import '../../services/ai_reading/ai_controller.dart';
 import '../../services/chapter_text_formatter.dart';
 import '../../services/reader_underline_store.dart';
 import '../../services/text_replacement_engine.dart';
+import '../../ui/core/eink/eink_loading.dart';
 import 'reader_chapter_layout.dart';
 import 'reader_scroll_anchor.dart';
 import 'reader_joined_chapter_end.dart';
@@ -424,12 +425,7 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
       return Center(child: Text(index < 0 ? '全书开始' : '全书完'));
     }
     if (_pending.contains(index)) {
-      return const Center(
-        child: SizedBox.square(
-          dimension: 20,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
-      );
+      return const Center(child: EinkLoadingIndicator(compact: true));
     }
     return Center(
       child: TextButton(

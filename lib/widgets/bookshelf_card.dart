@@ -53,13 +53,13 @@ class _ShelfCover extends StatelessWidget {
               ),
             ),
           ),
-          // 选中态：accent 18% 蒙层 + 2dp accent 描边（沿用既有视觉）。
+          // 选中态：纯黑高对比描边 + 轻遮罩。
           if (selected)
             DecoratedBox(
               decoration: BoxDecoration(
-                color: HomePalette.accent.withValues(alpha: 0.18),
+                color: Colors.black.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(radius),
-                border: Border.all(color: HomePalette.accent, width: 2),
+                border: Border.all(color: Colors.black, width: 2),
               ),
             ),
           if (badgeText != null && !selected)
@@ -74,10 +74,7 @@ class _ShelfCover extends StatelessWidget {
   }
 }
 
-/// 右上角进度角标：accent 渐变小胶囊，贴边内嵌 4dp。
-///
-/// 角标显示调用方检测到的「更新」或阅读进度。
-/// 白字是品牌渐变上的固定前景，允许硬编码。
+/// 右上角进度角标：纯黑高对比小胶囊，贴边内嵌 4dp。
 class _ProgressBadge extends StatelessWidget {
   final String text;
 
@@ -89,10 +86,9 @@ class _ProgressBadge extends StatelessWidget {
       constraints: const BoxConstraints(minWidth: 26),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [HomePalette.accent, Color(0xFFE4432E)],
-          ),
+          color: Colors.black,
           borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: Colors.white, width: 0.8),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
@@ -114,7 +110,7 @@ class _ProgressBadge extends StatelessWidget {
   }
 }
 
-/// 编辑态多选框：22×22dp，选中态填充品牌色。
+/// 编辑态多选框：22×22dp，纯黑白高对比选中态。
 class _SelectionBox extends StatelessWidget {
   final bool selected;
   final Color border;
@@ -128,13 +124,8 @@ class _SelectionBox extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: selected
-              ? HomePalette.accent
-              : Colors.black.withValues(alpha: 0.18),
-          border: Border.all(
-            color: selected ? HomePalette.accent : border,
-            width: 1.5,
-          ),
+          color: selected ? Colors.black : Colors.white,
+          border: Border.all(color: Colors.black, width: 1.5),
         ),
         child: selected
             ? const Icon(Icons.check, size: 14, color: Colors.white)
@@ -922,15 +913,18 @@ class BookshelfListCard extends StatelessWidget {
                 key: const Key('shelf-list-progress'),
                 height: ShelfTokens.listProgressHeight,
                 width: double.infinity,
-                child: Stack(
-                  children: [
-                    ColoredBox(color: palette.line),
-                    FractionallySizedBox(
-                      widthFactor: progress!.clamp(0, 1),
-                      alignment: Alignment.centerLeft,
-                      child: const ColoredBox(color: HomePalette.accent),
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    border: Border(
+                      top: BorderSide(color: Colors.black, width: 0.5),
                     ),
-                  ],
+                  ),
+                  child: FractionallySizedBox(
+                    widthFactor: progress!.clamp(0, 1),
+                    alignment: Alignment.centerLeft,
+                    child: const ColoredBox(color: Colors.black),
+                  ),
                 ),
               ),
           ],

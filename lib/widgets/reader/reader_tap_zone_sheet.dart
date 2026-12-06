@@ -68,6 +68,7 @@ class _ReaderTapZoneEditorState extends State<_ReaderTapZoneEditor> {
     final selected = await showModalBottomSheet<ReaderTapZoneAction>(
       context: context,
       backgroundColor: preset.panelColor,
+      sheetAnimationStyle: AnimationStyle.noAnimation,
       builder: (context) => Theme(
         data: preset.theme(Theme.of(context)),
         child: SafeArea(

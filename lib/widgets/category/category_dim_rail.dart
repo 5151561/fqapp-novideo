@@ -35,7 +35,6 @@ class CategoryDimRail extends StatelessWidget {
           itemCount: titles.length,
           itemBuilder: (context, index) {
             final selected = index == selectedIndex;
-            final einkSelected = palette.eink && selected;
             return GestureDetector(
               key: ValueKey('category_dim_$index'),
               behavior: HitTestBehavior.opaque,
@@ -43,18 +42,15 @@ class CategoryDimRail extends StatelessWidget {
               child: Container(
                 height: 50,
                 alignment: Alignment.center,
-                decoration: einkSelected ? _einkSelectedBorder : null,
+                decoration: selected ? _einkSelectedBorder : null,
                 child: Text(
                   titles[index],
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 14,
-                    // 墨屏黑字两档同色，选中只靠字重 + 指示条区分。
-                    fontWeight: einkSelected ? FontWeight.w700 : null,
-                    color: selected
-                        ? (palette.eink ? palette.ink : HomePalette.accent)
-                        : palette.ink,
+                    fontWeight: selected ? FontWeight.w700 : null,
+                    color: palette.ink,
                   ),
                 ),
               ),

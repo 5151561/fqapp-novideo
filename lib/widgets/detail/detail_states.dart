@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
+import '../../ui/core/eink/eink_loading.dart';
 import '../home/home_design.dart';
 import '../home/home_shelf.dart';
 import 'detail_style.dart';
@@ -170,16 +171,12 @@ class DetailSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
     Widget bar(double widthFactor, double height) => FractionallySizedBox(
       alignment: Alignment.centerLeft,
       widthFactor: widthFactor,
-      child: Container(
+      child: EinkSkeletonBox(
         height: height,
-        decoration: BoxDecoration(
-          color: palette.soft,
-          borderRadius: BorderRadius.circular(6),
-        ),
+        borderRadius: BorderRadius.circular(6),
       ),
     );
     Widget section({required double title, required List<double> lines}) =>

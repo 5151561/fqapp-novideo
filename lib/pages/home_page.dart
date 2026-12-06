@@ -480,13 +480,13 @@ class _HomePageState extends ConsumerState<HomePage> {
     return ColoredBox(
       color: palette.canvas,
       child: RefreshIndicator(
-        color: HomePalette.accent,
+        color: palette.ink,
         backgroundColor: palette.surface,
         onRefresh: _refresh,
         child: CustomScrollView(
           key: const Key('home_feed'),
           controller: _scrollFor(target),
-          physics: const BouncingScrollPhysics(
+          physics: const ClampingScrollPhysics(
             parent: AlwaysScrollableScrollPhysics(),
           ),
           slivers: body,

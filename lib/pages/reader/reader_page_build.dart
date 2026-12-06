@@ -208,9 +208,6 @@ extension _ReaderPageBuild on _ReaderPageState {
                   immediateDismiss: _readerToastImmediateDismiss,
                   reduceMotion: preset.isEink || _reduceReaderMotion,
                 ),
-                // 墨水屏软件白闪：盖全屏白帧，迫使 EPD 控制器全量刷新。
-                if (_einkFlashVisible)
-                  const Positioned.fill(child: ColoredBox(color: Colors.white)),
               ],
             ),
           ),

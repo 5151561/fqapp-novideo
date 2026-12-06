@@ -15,6 +15,7 @@ import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_preferences.dart';
+import 'package:fqapp/ui/core/eink/eink_loading.dart';
 import 'package:fqapp/services/reader_background_store.dart';
 import 'package:fqapp/widgets/reader/reader_custom_background.dart';
 import 'package:fqapp/widgets/reader/reader_page_curl.dart';
@@ -85,7 +86,7 @@ void main() {
       } else if (loadState == 'not yet displayed') {
         pending.complete('A chapter that has not been displayed.');
         await tester.idle();
-        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(find.byType(EinkLoadingIndicator), findsOneWidget);
       }
 
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -297,7 +298,7 @@ void main() {
       _readerApp(readerStore: store, chapterLoader: _longChapterLoader),
     );
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(EinkLoadingIndicator), findsOneWidget);
     expect(find.byKey(const ValueKey('reader-page-surface')), findsNothing);
     exitWrite.complete();
     await tester.pumpAndSettle();

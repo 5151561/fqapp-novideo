@@ -951,7 +951,7 @@ class _DetailPageState extends State<DetailPage> {
         constraints: const BoxConstraints(maxWidth: 1240),
         child: RefreshIndicator(
           onRefresh: _load,
-          color: palette.eink ? palette.ink : HomePalette.accent,
+          color: Colors.black,
           backgroundColor: palette.surface,
           child: SingleChildScrollView(
             key: Key(
@@ -1196,6 +1196,7 @@ class _DetailPageState extends State<DetailPage> {
       context: context,
       backgroundColor: homeSheetColor(palette),
       shape: homeSheetShape(palette),
+      sheetAnimationStyle: AnimationStyle.noAnimation,
       builder: (sheetContext) => SafeArea(
         top: false,
         child: Padding(

@@ -40,9 +40,7 @@ extension _ReaderPageContent on _ReaderPageState {
         behavior: HitTestBehavior.translucent,
         onTap: _toggleControls,
         child: _loading
-            ? Center(
-                child: CircularProgressIndicator(color: preset.accentColor),
-              )
+            ? const Center(child: EinkLoadingIndicator())
             : _errorView(textColor: preset.textColor),
       );
     }

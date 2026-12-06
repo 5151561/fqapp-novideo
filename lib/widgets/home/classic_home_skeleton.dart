@@ -1,44 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'home_design.dart';
+import '../../ui/core/eink/eink_loading.dart';
 import 'home_shelf.dart';
 
 /// First-load skeleton, shaped like the shelf it is standing in for.
 ///
-/// 首页改成「继续阅读一行字 / 榜单 / 书籍网格」之后，旧版照 `cmc.xml` 画的
-/// 「白色区块 + 四行榜单」已经对不上真实版式：骨架屏价值在于让真卡片落位
-/// 时不跳，形状错了反而更跳。这里只留一行字条、一个分区头、两行三列的书封。
-class ClassicHomeSkeleton extends StatefulWidget {
+/// Static E-Ink skeleton: zero pulsing [AnimationController] or [Ticker],
+/// rendering crisp `1.0dp` black-bordered white placeholder boxes.
+class ClassicHomeSkeleton extends StatelessWidget {
   const ClassicHomeSkeleton({super.key});
 
   @override
-  State<ClassicHomeSkeleton> createState() => _ClassicHomeSkeletonState();
-}
-
-class _ClassicHomeSkeletonState extends State<ClassicHomeSkeleton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse;
-
-  @override
-  void initState() {
-    super.initState();
-    _pulse = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    // Respect the OS "remove animations" setting: no pulse, just the shapes.
-    final animate = !MediaQuery.disableAnimationsOf(context);
-    final body = const Padding(
+    return const Padding(
       padding: EdgeInsets.only(top: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -56,15 +30,6 @@ class _ClassicHomeSkeletonState extends State<ClassicHomeSkeleton>
           _GridSkeleton(),
         ],
       ),
-    );
-    if (!animate) return body;
-    return FadeTransition(
-      // 0.6 -> 1.0：官方 SkeletonLayout 的呼吸透明度。
-      opacity: Tween<double>(
-        begin: 0.6,
-        end: 1,
-      ).animate(CurvedAnimation(parent: _pulse, curve: Curves.easeInOut)),
-      child: body,
     );
   }
 }
@@ -144,8 +109,7 @@ class _CardSkeleton extends StatelessWidget {
   }
 }
 
-/// One placeholder bar. Colour comes from the palette so the skeleton sits on
-/// the canvas and on OLED the same way the real cards do.
+/// One static black-bordered placeholder bar for E-Ink.
 class _Bar extends StatelessWidget {
   const _Bar({this.height, this.width, this.radius = 3});
 
@@ -155,14 +119,10 @@ class _Bar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    return Container(
+    return EinkSkeletonBox(
       width: width,
       height: height,
-      decoration: BoxDecoration(
-        color: palette.soft,
-        borderRadius: BorderRadius.circular(radius),
-      ),
+      borderRadius: BorderRadius.circular(radius),
     );
   }
 }

@@ -16,33 +16,23 @@ class CoverTagChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final stops = <Color>[
-      for (final hex in colors)
-        if (hexColor(hex) case final Color color) color,
-    ];
-    final BoxDecoration decoration;
-    if (stops.isEmpty) {
-      decoration = BoxDecoration(
-        color: const Color(0xFF1C1B1A).withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(5),
-      );
-    } else {
-      decoration = BoxDecoration(
-        // A single stop is repeated so it still reads as a solid fill.
-        gradient: LinearGradient(
-          colors: stops.length == 1 ? [stops.first, stops.first] : stops,
-        ),
-        borderRadius: BorderRadius.circular(5),
-      );
-    }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      decoration: decoration,
+      decoration: BoxDecoration(
+        color: Colors.black,
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: Colors.white, width: 0.8),
+      ),
       child: Text(
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: Colors.white, fontSize: 9, height: 1.2),
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 9,
+          height: 1.2,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

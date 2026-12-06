@@ -17,6 +17,7 @@ import '../services/reader_history.dart';
 import '../services/shelf_store.dart';
 import '../services/shelf_toggle.dart';
 import '../services/user_facing_error.dart';
+import '../ui/core/eink/eink_loading.dart';
 import '../widgets/comic/comic_chapter_bar.dart';
 import '../widgets/comic/comic_chrome_button.dart';
 import '../widgets/comic/comic_directory_sheet.dart';

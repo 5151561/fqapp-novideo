@@ -37,12 +37,6 @@ Future<void> showReaderSettingsSheet({
   ValueChanged<bool>? onPreviewChanged,
   VoidCallback? onMarks,
 }) {
-  final noMotion =
-      einkOverride ||
-      initialValue.themePreset == ReaderThemePreset.eink ||
-      MediaQuery.disableAnimationsOf(context) ||
-      PerformanceScope.reduceMotionOf(context) ||
-      !PerformanceScope.of(context).motion;
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -50,7 +44,7 @@ Future<void> showReaderSettingsSheet({
     backgroundColor: Colors.transparent,
     // Dragging a value must not compete with the route's dismiss gesture.
     enableDrag: false,
-    sheetAnimationStyle: noMotion ? AnimationStyle.noAnimation : null,
+    sheetAnimationStyle: AnimationStyle.noAnimation,
     builder: (context) => ReaderAppearanceSheet(
       initialValue: initialValue,
       onChanged: onChanged,

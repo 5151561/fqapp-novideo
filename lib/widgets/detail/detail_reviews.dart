@@ -247,6 +247,8 @@ class _PreviewReview extends StatelessWidget {
                 imageUrl: avatar,
                 fit: BoxFit.cover,
                 memCacheWidth: 44,
+                fadeInDuration: Duration.zero,
+                fadeOutDuration: Duration.zero,
                 errorWidget: (context, _, _) => fallback,
               ),
       ),

@@ -9,6 +9,7 @@ import '../models/rank.dart';
 import '../services/api_client.dart';
 import '../services/rank_cache.dart';
 import '../services/user_facing_error.dart';
+import '../ui/core/eink/eink_loading.dart';
 import '../widgets/home/home_back_button.dart';
 import '../widgets/home/home_chip.dart';
 import '../widgets/home/home_design.dart';
@@ -321,9 +322,7 @@ class _RankPageState extends State<RankPage> {
 
   Widget _body() {
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: HomePalette.accent),
-      );
+      return const Center(child: EinkLoadingIndicator());
     }
     if (_error != null) {
       return RankStateView(

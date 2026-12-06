@@ -25,6 +25,7 @@ Future<ReaderFontSelection?> showReaderFontPicker({
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     clipBehavior: Clip.antiAlias,
+    sheetAnimationStyle: AnimationStyle.noAnimation,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),

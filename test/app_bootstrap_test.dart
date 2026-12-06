@@ -181,6 +181,7 @@ void main() {
     expect(find.text('ready'), findsNothing);
     retry.complete();
     await tester.pump();
+    await tester.pump();
     expect(find.text('ready'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
@@ -223,6 +224,7 @@ void main() {
     expect(backendStarted, isTrue);
     expect(find.text('ready'), findsNothing);
     localInit.complete();
+    await tester.pump();
     await tester.pump();
     expect(find.text('ready'), findsOneWidget);
   });

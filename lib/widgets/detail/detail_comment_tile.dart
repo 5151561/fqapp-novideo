@@ -213,6 +213,8 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
                 // Decode at 2×; CachedNetworkImage also adds the disk cache a
                 // bare Image.network lacks.
                 memCacheWidth: 56,
+                fadeInDuration: Duration.zero,
+                fadeOutDuration: Duration.zero,
                 errorWidget: (context, _, _) => fallback,
               ),
       ),
@@ -343,6 +345,8 @@ class _ReplyTile extends StatelessWidget {
                       fit: BoxFit.cover,
                       // 22dp avatar; decode at 2×.
                       memCacheWidth: 48,
+                      fadeInDuration: Duration.zero,
+                      fadeOutDuration: Duration.zero,
                       errorWidget: (context, _, _) => ColoredBox(
                         color: palette.surface,
                         child: Icon(

@@ -1,11 +1,13 @@
 // Classic reader chrome. Chapter scrubbing only previews locally; the reader
 // loads and persists the target once, on release.
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
+import '../../services/eink_refresh.dart';
 import '../../services/reader_preferences.dart';
 import 'reader_theme.dart';
 
@@ -22,6 +24,7 @@ class ReaderClassicToolbar extends StatelessWidget {
     required this.onShelf,
     required this.onShare,
     required this.onMore,
+    this.onFullRefresh,
   });
 
   final ReaderThemePreset preset;
@@ -34,81 +37,117 @@ class ReaderClassicToolbar extends StatelessWidget {
   final VoidCallback onShelf;
   final VoidCallback? onShare;
   final VoidCallback onMore;
+  final VoidCallback? onFullRefresh;
 
   @override
-  Widget build(BuildContext context) => Material(
-    key: const ValueKey('reader-classic-toolbar'),
-    color: preset.panelColor,
-    surfaceTintColor: Colors.transparent,
-    child: SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-        child: LayoutBuilder(
-          builder: (context, bounds) => SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: SizedBox(
-              width: math.max(bounds.maxWidth, 352),
-              child: Row(
-                children: [
-                  _action(
-                    'reader-back-entry',
-                    LucideIcons.arrow_left,
-                    '返回书籍',
-                    onBack,
-                  ),
-                  Expanded(
-                    child: TextButton(
-                      key: const ValueKey('reader-shelf-button'),
-                      onPressed: onShelf,
-                      style: TextButton.styleFrom(
-                        foregroundColor: preset.textColor,
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        minimumSize: const Size(48, 48),
+  Widget build(BuildContext context) {
+    final minRowWidth =
+        MediaQuery.textScalerOf(context).scale(1) > 1.3 ? 440.0 : 368.0;
+    return Material(
+      key: const ValueKey('reader-classic-toolbar'),
+      color: preset.panelColor,
+      surfaceTintColor: Colors.transparent,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          child: LayoutBuilder(
+            builder: (context, bounds) => SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SizedBox(
+                width: math.max(bounds.maxWidth, minRowWidth),
+                child: Row(
+                  children: [
+                    _action(
+                      'reader-back-entry',
+                      LucideIcons.arrow_left,
+                      '返回书籍',
+                      onBack,
+                    ),
+                    Expanded(
+                      child: TextButton(
+                        key: const ValueKey('reader-shelf-button'),
+                        onPressed: onShelf,
+                        style: TextButton.styleFrom(
+                          foregroundColor: preset.textColor,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          minimumSize: const Size(48, 48),
+                        ),
+                        child: Text(
+                          inShelf ? '已加书架' : '加入书架',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 16),
+                        ),
                       ),
-                      child: Text(
-                        inShelf ? '已加书架' : '加入书架',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 16),
+                    ),
+                    Tooltip(
+                      message: '全刷屏幕',
+                      child: TextButton(
+                        key: const ValueKey('reader-eink-refresh'),
+                        onPressed:
+                            onFullRefresh ??
+                            () => unawaited(
+                              EinkRefreshService.instance.requestRefresh(),
+                            ),
+                        style: TextButton.styleFrom(
+                          foregroundColor: preset.textColor,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          minimumSize: const Size(48, 48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6),
+                            side: BorderSide(
+                              color: preset.textColor,
+                              width: 1.0,
+                            ),
+                          ),
+                        ),
+                        child: const Text(
+                          '全刷',
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                  if (showCache)
+                    if (showCache)
+                      _action(
+                        'reader-cache',
+                        LucideIcons.download,
+                        '缓存',
+                        onCache,
+                      ),
+                    if (showComments)
+                      _action(
+                        'reader-toolbar-chapter-comments',
+                        LucideIcons.message_circle,
+                        '本章评论',
+                        onComments,
+                      ),
+                    if (onShare != null)
+                      _action(
+                        'reader-share',
+                        LucideIcons.share,
+                        '分享书籍链接',
+                        onShare,
+                      ),
                     _action(
-                      'reader-cache',
-                      LucideIcons.download,
-                      '缓存',
-                      onCache,
+                      'reader-classic-more',
+                      LucideIcons.ellipsis_vertical,
+                      '更多阅读操作',
+                      onMore,
                     ),
-                  if (showComments)
-                    _action(
-                      'reader-toolbar-chapter-comments',
-                      LucideIcons.message_circle,
-                      '本章评论',
-                      onComments,
-                    ),
-                  if (onShare != null)
-                    _action(
-                      'reader-share',
-                      LucideIcons.share,
-                      '分享书籍链接',
-                      onShare,
-                    ),
-                  _action(
-                    'reader-classic-more',
-                    LucideIcons.ellipsis_vertical,
-                    '更多阅读操作',
-                    onMore,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _action(
     String key,

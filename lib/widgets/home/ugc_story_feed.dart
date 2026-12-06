@@ -365,7 +365,7 @@ class _UgcStoryFeedState extends ConsumerState<UgcStoryFeed> {
     return ColoredBox(
       color: palette.canvas,
       child: RefreshIndicator(
-        color: palette.eink ? palette.ink : HomePalette.accent,
+        color: palette.ink,
         backgroundColor: palette.surface,
         onRefresh: _refresh,
         child: LayoutBuilder(
@@ -376,7 +376,7 @@ class _UgcStoryFeedState extends ConsumerState<UgcStoryFeed> {
             return CustomScrollView(
               key: const Key('ugc_story_feed'),
               controller: widget.scrollController,
-              physics: const BouncingScrollPhysics(
+              physics: const ClampingScrollPhysics(
                 parent: AlwaysScrollableScrollPhysics(),
               ),
               slivers: _slivers(state, side),
@@ -725,9 +725,8 @@ class _UgcStoryCover extends StatelessWidget {
         fit: BoxFit.cover,
         alignment: Alignment.topCenter,
         memCacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).ceil(),
-        fadeInDuration: palette.eink || MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 120),
+        fadeInDuration: Duration.zero,
+        fadeOutDuration: Duration.zero,
         placeholder: (_, _) => fallback,
         errorWidget: (_, _, _) => fallback,
       );

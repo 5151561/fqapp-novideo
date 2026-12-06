@@ -40,7 +40,7 @@ extension _AuthorPageClassic on _AuthorPageState {
           constraints: const BoxConstraints(maxWidth: 840),
           child: RefreshIndicator(
             onRefresh: _load,
-            color: palette.eink ? palette.ink : HomePalette.accent,
+            color: Colors.black,
             backgroundColor: palette.surface,
             child: _classicBody(palette),
           ),
@@ -52,13 +52,9 @@ extension _AuthorPageClassic on _AuthorPageState {
   Widget _classicBody(HomePalette palette) {
     if (_loading) {
       return ListView(
-        children: [
-          const SizedBox(height: 80),
-          Center(
-            child: CircularProgressIndicator(
-              color: palette.eink ? palette.ink : HomePalette.accent,
-            ),
-          ),
+        children: const [
+          SizedBox(height: 80),
+          Center(child: EinkLoadingIndicator()),
         ],
       );
     }
@@ -183,6 +179,8 @@ extension _AuthorPageClassic on _AuthorPageState {
                           fit: BoxFit.cover,
                           // 58dp avatar; decode at 2×.
                           memCacheWidth: 128,
+                          fadeInDuration: Duration.zero,
+                          fadeOutDuration: Duration.zero,
                           errorWidget: (context, url, error) => ColoredBox(
                             color: palette.soft,
                             child: Icon(

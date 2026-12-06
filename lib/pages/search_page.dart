@@ -16,6 +16,7 @@ import '../services/backend_transport.dart';
 import '../services/search_filters.dart';
 import '../services/search_history_store.dart';
 import '../services/user_facing_error.dart';
+import '../ui/core/eink/eink_loading.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/home/home_hero.dart';
 import '../widgets/home/home_media_card.dart';
@@ -24,7 +25,6 @@ import '../widgets/search/classic_search_content_toolbar.dart';
 import '../widgets/search/classic_search_discovery.dart';
 import '../widgets/search/classic_search_result_row.dart';
 import '../widgets/search/classic_search_scope_bar.dart';
-import '../widgets/wenku/wenku_ui.dart';
 import 'detail_page.dart';
 import 'search_shuqi.dart';
 
@@ -62,12 +62,8 @@ class SearchRoute<T> extends PageRouteBuilder<T> {
     Duration? classicTransitionDuration,
     Duration? classicReverseTransitionDuration,
   }) : super(
-         transitionDuration: classic
-             ? classicTransitionDuration ?? _fallbackTransitionDuration
-             : WenkuMotion.enter,
-         reverseTransitionDuration: classic
-             ? classicReverseTransitionDuration ?? _fallbackTransitionDuration
-             : WenkuMotion.exit,
+         transitionDuration: Duration.zero,
+         reverseTransitionDuration: Duration.zero,
          pageBuilder: (context, _, _) => builder(context),
        );
 
@@ -76,28 +72,15 @@ class SearchRoute<T> extends PageRouteBuilder<T> {
     required WidgetBuilder builder,
     RouteSettings? settings,
   }) {
-    final transition = _classicTransitionBuilder(context);
     return SearchRoute<T>(
       builder: builder,
       settings: settings,
       classic: true,
-      classicTransitionDuration: transition.transitionDuration,
-      classicReverseTransitionDuration: transition.reverseTransitionDuration,
     );
   }
 
-  static const _fallbackTransitionDuration = Duration(milliseconds: 300);
-
   /// Resolved at push time; an open route never switches geometry mid-flight.
   final bool classic;
-
-  static PageTransitionsBuilder _classicTransitionBuilder(
-    BuildContext context,
-  ) {
-    final theme = Theme.of(context);
-    return theme.pageTransitionsTheme.builders[theme.platform] ??
-        const ZoomPageTransitionsBuilder();
-  }
 
   @override
   Widget buildTransitions(
@@ -105,45 +88,10 @@ class SearchRoute<T> extends PageRouteBuilder<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) {
-    if (classic) {
-      return _classicTransitionBuilder(context).buildTransitions<T>(
-        this,
-        context,
-        animation,
-        secondaryAnimation,
-        child,
-      );
-    }
-    return MediaQuery.disableAnimationsOf(context)
-        ? child
-        : ArchivePlaneTransition(animation: animation, child: child);
-  }
+  ) => child;
 
-  /// Mirror `MaterialRouteTransitionMixin`: the page underneath animates out
-  /// with the same platform builder instead of snapping behind the new route.
   @override
-  DelegatedTransitionBuilder? get delegatedTransition =>
-      classic ? _classicDelegatedTransition : null;
-
-  static Widget? _classicDelegatedTransition(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    bool allowSnapshotting,
-    Widget? child,
-  ) {
-    final theme = Theme.of(context);
-    return theme.pageTransitionsTheme
-        .delegatedTransition(theme.platform)
-        ?.call(
-          context,
-          animation,
-          secondaryAnimation,
-          allowSnapshotting,
-          child,
-        );
-  }
+  DelegatedTransitionBuilder? get delegatedTransition => null;
 }
 
 class SearchPage extends StatefulWidget {
@@ -1109,6 +1057,7 @@ class _SearchPageState extends State<SearchPage> {
       final picked = await showModalBottomSheet<int>(
         context: context,
         showDragHandle: true,
+        sheetAnimationStyle: AnimationStyle.noAnimation,
         builder: (sheetContext) => SafeArea(
           child: SingleChildScrollView(
             child: Column(
@@ -1323,7 +1272,7 @@ class _SearchPageState extends State<SearchPage> {
     if (!feed.initialized && feed.loading) {
       return _classicResultsShell(
         context,
-        const Center(child: CircularProgressIndicator()),
+        const Center(child: EinkLoadingIndicator()),
       );
     }
     if (!feed.initialized && feed.error != null) {
@@ -1475,17 +1424,9 @@ class _SearchPageState extends State<SearchPage> {
     final style = TextStyle(fontSize: 12, height: 1.2, color: palette.muted);
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     if (feed.loading) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 18),
-        child: Center(
-          child: SizedBox.square(
-            dimension: 20,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: palette.muted,
-            ),
-          ),
-        ),
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 18),
+        child: Center(child: EinkLoadingIndicator(compact: true)),
       );
     }
     if (feed.error != null) {
