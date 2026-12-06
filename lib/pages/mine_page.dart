@@ -20,6 +20,7 @@ import '../widgets/mine/classic_mine_entries.dart';
 import '../widgets/mine/classic_mine_heatmap.dart';
 import '../widgets/mine/classic_mine_summary.dart';
 import '../widgets/mine/classic_mine_top_books.dart';
+import '../widgets/mine/fanqie_account_card.dart';
 import '../widgets/mine/mine_entries.dart';
 import '../widgets/wenku/wenku_ui.dart';
 import 'detail_page.dart';
@@ -226,6 +227,8 @@ class _MinePageState extends State<MinePage> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.stretch,
                                     children: [
+                                      if (FanqieAccountCard.supported)
+                                        const FanqieAccountCard(classic: true),
                                       ClassicMineSummary(
                                         stats: _stats,
                                         today: today,
@@ -271,6 +274,8 @@ class _MinePageState extends State<MinePage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           desktopTopBar,
+                          if (FanqieAccountCard.supported)
+                            const FanqieAccountCard(classic: true),
                           ClassicMineSummary(stats: _stats, today: today),
                           ClassicMineHeatmap(stats: _stats, today: today),
                           ClassicMineTopBooks(rank: rank, onOpen: _openEntry),
@@ -314,6 +319,8 @@ class _MinePageState extends State<MinePage> {
               key: const PageStorageKey('my-page-classic'),
               padding: EdgeInsets.only(bottom: homeBottomClearance(context)),
               children: [
+                if (FanqieAccountCard.supported)
+                  const FanqieAccountCard(classic: true),
                 ClassicMineSummary(stats: _stats, today: today),
                 if (phone) const ClassicMinePrimaryTools(),
                 ClassicMineHeatmap(stats: _stats, today: today),
@@ -375,7 +382,7 @@ class _MinePageState extends State<MinePage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  const _LocalIdentityPanel(),
+                                  const _ArchiveIdentity(),
                                   SizedBox(height: style.sectionGap),
                                   statsEntry,
                                 ],
@@ -407,7 +414,7 @@ class _MinePageState extends State<MinePage> {
                     ),
                     const SizedBox(height: 16),
                   ],
-                  const _LocalIdentityPanel(),
+                  const _ArchiveIdentity(),
                   SizedBox(height: style.sectionGap),
                   statsEntry,
                   SizedBox(height: style.entryGap),
@@ -450,7 +457,7 @@ class _MinePageState extends State<MinePage> {
               context,
             ).copyWith(bottom: DockLayout.scrollPaddingOf(context)),
             children: [
-              const _LocalIdentityPanel(),
+              const _ArchiveIdentity(),
               SizedBox(height: style.sectionGap),
               FeatureEntry(
                 key: const ValueKey('mine-statistics'),
@@ -472,6 +479,16 @@ class _MinePageState extends State<MinePage> {
       ),
     );
   }
+}
+
+/// 档案风格「我的」顶部：番茄账号卡片；Linux 没有番茄登录，保留本地档案卡。
+class _ArchiveIdentity extends StatelessWidget {
+  const _ArchiveIdentity();
+
+  @override
+  Widget build(BuildContext context) => FanqieAccountCard.supported
+      ? const FanqieAccountCard(classic: false)
+      : const _LocalIdentityPanel();
 }
 
 class _LocalIdentityPanel extends StatelessWidget {

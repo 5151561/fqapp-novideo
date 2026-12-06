@@ -53,6 +53,11 @@ class MainFlutterWindow: NSWindow {
       case "cancelLogin":
         self.loginWindow?.finish(nil)
         result(nil)
+      case "session":
+        // 「我的」页番茄账号与后台同步静默读取已保存的官方登录态,不弹窗口。
+        WKWebsiteDataStore.default().httpCookieStore.getAllCookies { cookies in
+          result(MacAccountWindow.sessionHeader(cookies))
+        }
       case "clearSession":
         self.loginWindow?.finish(nil)
         WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
@@ -74,7 +79,7 @@ class MainFlutterWindow: NSWindow {
 private final class MacAccountWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
   private let window: NSWindow
   private let webView: WKWebView
-  private let status = NSTextField(labelWithString: "请完成番茄官方登录，再点读取书架。")
+  private let status = NSTextField(labelWithString: "请完成番茄官方登录，再点「完成登录」。")
   private var completion: ((String?) -> Void)?
 
   init(completion: @escaping (String?) -> Void) {
@@ -85,11 +90,11 @@ private final class MacAccountWindow: NSObject, NSWindowDelegate, WKNavigationDe
     configuration.websiteDataStore = .default()
     webView = WKWebView(frame: .zero, configuration: configuration)
     super.init()
-    window.title = "番茄官方登录 · 只读导入"
+    window.title = "番茄官方登录"
     window.isReleasedWhenClosed = false
     window.delegate = self
     webView.navigationDelegate = self
-    let read = NSButton(title: "读取书架", target: self, action: #selector(readCookies))
+    let read = NSButton(title: "完成登录", target: self, action: #selector(readCookies))
     let footer = NSStackView(views: [status, read])
     footer.orientation = .horizontal
     footer.spacing = 12
@@ -120,18 +125,32 @@ private final class MacAccountWindow: NSObject, NSWindowDelegate, WKNavigationDe
 
   func windowWillClose(_ notification: Notification) { finish(nil) }
 
+  private static func scoped(_ cookies: [HTTPCookie]) -> [HTTPCookie] {
+    cookies.filter { cookie in
+      let domain = cookie.domain.trimmingCharacters(in: CharacterSet(charactersIn: "."))
+      return domain == "fanqienovel.com" || domain.hasSuffix(".fanqienovel.com")
+    }
+  }
+
+  private static func hasLogin(_ allowed: [HTTPCookie]) -> Bool {
+    allowed.contains(where: { ["sessionid", "sessionid_ss", "sid_tt"].contains($0.name) && !$0.value.isEmpty })
+  }
+
+  /// 已保存的登录态请求头；未登录或超过 12 KB 时为 nil。
+  static func sessionHeader(_ cookies: [HTTPCookie]) -> String? {
+    let allowed = scoped(cookies)
+    guard hasLogin(allowed) else { return nil }
+    let header = allowed.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
+    return header.utf8.count <= 12 * 1024 ? header : nil
+  }
+
   @objc private func readCookies() {
     webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { [weak self] cookies in
       guard let self = self else { return }
-      let allowed = cookies.filter { cookie in
-        let domain = cookie.domain.trimmingCharacters(in: CharacterSet(charactersIn: "."))
-        return domain == "fanqienovel.com" || domain.hasSuffix(".fanqienovel.com")
-      }
-      guard allowed.contains(where: { ["sessionid", "sessionid_ss", "sid_tt"].contains($0.name) && !$0.value.isEmpty }) else {
+      guard Self.hasLogin(Self.scoped(cookies)) else {
         self.status.stringValue = "尚未取得有效登录态，请先完成官方登录。"; return
       }
-      let header = allowed.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
-      guard header.utf8.count <= 12 * 1024 else {
+      guard let header = Self.sessionHeader(cookies) else {
         self.status.stringValue = "登录数据过大，请清除会话后重试。"; return
       }
       self.finish(header)

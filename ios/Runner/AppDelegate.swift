@@ -121,7 +121,7 @@ struct KeychainError: LocalizedError {
 /// 番茄书架采集的登录入口。
 ///
 /// Android 有原生登录页,Windows/Linux 用 `webview_windows`;iOS 上两者都没有,
-/// 这里用 `WKWebView` 打开官方登录页,用户完成登录后点「读取书架」,把
+/// 这里用 `WKWebView` 打开官方登录页,用户完成登录后点「完成登录」,把
 /// `fanqienovel.com` 的 cookie 交回 Dart(`FanqieLibraryCaptureService.collect`
 /// 拿到 cookie 后由 Rust/Dart 侧直接请求采集接口)。
 ///
@@ -160,6 +160,12 @@ final class FanqieLoginBridge: NSObject {
         case "cancelLogin":
           active?.finish(nil)
           result(nil)
+        case "session":
+          // 「我的」页番茄账号与后台同步静默读取已保存的官方登录态,不弹任何界面。
+          WKWebsiteDataStore.default().httpCookieStore.getAllCookies { cookies in
+            let header = sessionHeader(cookies)
+            DispatchQueue.main.async { result(header) }
+          }
         case "clearSession":
           clearSession { result(nil) }
         default:
@@ -189,7 +195,7 @@ final class FanqieLoginBridge: NSObject {
     controller.navigationItem.leftBarButtonItem = UIBarButtonItem(
       title: "取消", style: .plain, target: self, action: #selector(cancelTapped))
     controller.navigationItem.rightBarButtonItem = UIBarButtonItem(
-      title: "读取书架", style: .done, target: self, action: #selector(readTapped))
+      title: "完成登录", style: .done, target: self, action: #selector(readTapped))
 
     webView.translatesAutoresizingMaskIntoConstraints = false
     webView.navigationDelegate = self
@@ -225,26 +231,40 @@ final class FanqieLoginBridge: NSObject {
     }
   }
 
+  /// `fanqienovel.com` 的 cookie 拼成请求头;没有有效登录 cookie 时为 nil。
+  private static func scopedCookies(_ cookies: [HTTPCookie]) -> [HTTPCookie] {
+    cookies.filter { cookie in
+      let domain = cookie.domain.hasPrefix(".")
+        ? String(cookie.domain.dropFirst()) : cookie.domain
+      return domain == "fanqienovel.com" || domain.hasSuffix(".fanqienovel.com")
+    }
+  }
+
+  private static func hasLogin(_ scoped: [HTTPCookie]) -> Bool {
+    let names = ["sessionid", "sessionid_ss", "sid_tt"]
+    return scoped.contains { cookie in
+      names.contains(cookie.name) && !cookie.value.isEmpty
+    }
+  }
+
+  /// 已保存的登录态请求头;未登录或超过 12 KB 时为 nil。
+  static func sessionHeader(_ cookies: [HTTPCookie]) -> String? {
+    let scoped = scopedCookies(cookies)
+    guard hasLogin(scoped) else { return nil }
+    let value = scoped.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
+    return value.utf8.count <= 12 * 1024 ? value : nil
+  }
+
   private func readCookies() {
     WKWebsiteDataStore.default().httpCookieStore.getAllCookies { [weak self] cookies in
       guard let self else { return }
       // 用户在读取途中点了取消:不再弹提示,也不再交回结果。
       guard !self.finished else { return }
-      let scoped = cookies.filter { cookie in
-        let domain = cookie.domain.hasPrefix(".")
-          ? String(cookie.domain.dropFirst()) : cookie.domain
-        return domain == "fanqienovel.com" || domain.hasSuffix(".fanqienovel.com")
-      }
-      let names = ["sessionid", "sessionid_ss", "sid_tt"]
-      let hasLogin = scoped.contains { cookie in
-        names.contains(cookie.name) && !cookie.value.isEmpty
-      }
-      guard hasLogin else {
-        DispatchQueue.main.async { self.alert("尚未取得登录态", "请先在官方页面完成登录与验证,再点「读取书架」。") }
+      guard Self.hasLogin(Self.scopedCookies(cookies)) else {
+        DispatchQueue.main.async { self.alert("尚未取得登录态", "请先在官方页面完成登录与验证,再点「完成登录」。") }
         return
       }
-      let value = scoped.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
-      guard value.utf8.count <= 12 * 1024 else {
+      guard let value = Self.sessionHeader(cookies) else {
         DispatchQueue.main.async { self.alert("登录态过大", "读取失败,请重试。") }
         return
       }

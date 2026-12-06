@@ -151,9 +151,15 @@ class FanqiePullResult {
 ///   directory request; the reader resolves it on open.
 ///
 /// The credential is the web-login cookie kept by the native 番茄登录 WebView
-/// (Android). It is read on demand through the `session` channel method and
-/// never persisted by Dart. Hosts without that method fall back to the cookie
-/// returned by an explicit login for the current process only.
+/// (Android, iOS, macOS, Windows). It is read on demand through the `session`
+/// channel method and never persisted by Dart. Hosts without that method fall
+/// back to the cookie returned by an explicit login for the current process.
+///
+/// Both switches default to on, but nothing is queued or pulled until this
+/// device is linked to an account (a login, or a saved session seen by
+/// [refreshLoginState]). Local shelf edits made before linking therefore never
+/// replay onto the account, and logging out drops the queues and the remote
+/// shelf memory so another account starts clean.
 class FanqieSync with WidgetsBindingObserver {
   FanqieSync({
     FanqieSyncApi? api,
@@ -176,6 +182,7 @@ class FanqieSync with WidgetsBindingObserver {
   static const _account = AppMethodChannel('fqapp/fanqie_account');
   static const progressEnabledKey = 'fanqie_sync_progress';
   static const shelfEnabledKey = 'fanqie_sync_shelf';
+  static const linkedKey = 'fanqie_sync_linked';
   static const _pendingProgressKey = 'fanqie_sync_pending_progress';
   static const _pendingShelfKey = 'fanqie_sync_pending_shelf';
   static const _lastUploadedKey = 'fanqie_sync_last_uploaded';
@@ -198,8 +205,11 @@ class FanqieSync with WidgetsBindingObserver {
   SharedPreferences? _prefs;
   bool _initialized = false;
   bool _observing = false;
-  bool progressEnabled = false;
-  bool shelfEnabled = false;
+  bool progressEnabled = true;
+  bool shelfEnabled = true;
+
+  /// True once this device has seen a 番茄 session; cleared by [logout].
+  bool linked = false;
 
   final Map<String, FanqiePendingProgress> _pending = {};
   final Map<String, bool> _pendingShelf = {};
@@ -218,6 +228,9 @@ class FanqieSync with WidgetsBindingObserver {
 
   bool get enabled => progressEnabled || shelfEnabled;
 
+  /// Linked to an account and at least one switch on.
+  bool get active => linked && enabled;
+
   Map<String, FanqiePendingProgress> get pendingProgress =>
       Map.unmodifiable(_pending);
   Map<String, bool> get pendingShelf => Map.unmodifiable(_pendingShelf);
@@ -231,21 +244,24 @@ class FanqieSync with WidgetsBindingObserver {
     if (_initialized) return;
     _initialized = true;
     final prefs = _prefs = await SharedPreferences.getInstance();
-    progressEnabled = prefs.getBool(progressEnabledKey) ?? false;
-    shelfEnabled = prefs.getBool(shelfEnabledKey) ?? false;
+    progressEnabled = prefs.getBool(progressEnabledKey) ?? true;
+    shelfEnabled = prefs.getBool(shelfEnabledKey) ?? true;
+    linked = prefs.getBool(linkedKey) ?? false;
     _restoreQueues(prefs);
     _publish();
     if (observeLifecycle) {
       _observing = true;
       WidgetsBinding.instance.addObserver(this);
-      // Let the local backend come up before resolving directories.
-      if (enabled) {
+      // Let the local backend come up before resolving directories. An
+      // unlinked device does not touch the session store at startup (on
+      // Windows that would spin up WebView2); the 我的 card checks it.
+      if (active) {
         Timer(
           const Duration(seconds: 8),
           () => unawaited(pull().catchError((_) => null)),
         );
       }
-      if (_pending.isNotEmpty || _pendingShelf.isNotEmpty) {
+      if (linked && (_pending.isNotEmpty || _pendingShelf.isNotEmpty)) {
         Timer(const Duration(seconds: 10), () => unawaited(flush()));
       }
     }
@@ -350,7 +366,13 @@ class FanqieSync with WidgetsBindingObserver {
     return _memoryCookie;
   }
 
+  Future<void> _setLinked(bool value) async {
+    linked = value;
+    await _prefs?.setBool(linkedKey, value);
+  }
+
   /// Opens the official login page; returns true when a session came back.
+  /// A successful login links the device and starts the first sync.
   Future<bool> login({bool? dark, bool eink = false}) async {
     final cookie = await _account.invokeMethod<String>('login', {
       'dark': dark,
@@ -358,6 +380,7 @@ class FanqieSync with WidgetsBindingObserver {
     });
     if (cookie == null || cookie.isEmpty) return false;
     _memoryCookie = cookie;
+    await _setLinked(true);
     status.value = status.value.copyWith(
       loggedIn: true,
       needsLogin: false,
@@ -368,12 +391,25 @@ class FanqieSync with WidgetsBindingObserver {
     return true;
   }
 
+  /// Clears the saved web login and unlinks this device. Unsent changes and
+  /// the remote shelf memory belong to that account and are dropped.
   Future<void> logout() async {
     await _account.invokeMethod<void>('clearSession');
     _memoryCookie = null;
-    status.value = status.value.copyWith(loggedIn: false, needsLogin: false);
+    await _setLinked(false);
+    _pending.clear();
+    _pendingShelf.clear();
+    _remoteShelf.clear();
+    _lastUploaded.clear();
+    _recentShelf.clear();
+    _lastPullAttempt = null;
+    await _persistQueues();
+    status.value = FanqieSyncStatus(loggedIn: false);
+    _publish();
   }
 
+  /// Checks the saved session. A session found on an unlinked device (for
+  /// example a login made from 导入番茄书架 before this card existed) links it and starts a sync.
   Future<bool> refreshLoginState() async {
     final cookie = await _cookie();
     final loggedIn = cookie != null && cookie.isNotEmpty;
@@ -381,6 +417,10 @@ class FanqieSync with WidgetsBindingObserver {
       loggedIn: loggedIn,
       needsLogin: loggedIn ? status.value.needsLogin : false,
     );
+    if (loggedIn && !linked) {
+      await _setLinked(true);
+      unawaited(pull(force: true).catchError((_) => null));
+    }
     return loggedIn;
   }
 
@@ -392,7 +432,7 @@ class FanqieSync with WidgetsBindingObserver {
   /// Accepts only 番茄 novels: `kind == 'book'`, no other source, numeric book
   /// and chapter ids. Shuqi, imported TXT/EPUB, comics and audio are ignored.
   void recordProgress(Map<String, dynamic> entry) {
-    if (!progressEnabled) return;
+    if (!linked || !progressEnabled) return;
     final pending = progressFromHistory(entry);
     if (pending == null) return;
     _pending[pending.bookId] = pending;
@@ -433,7 +473,7 @@ class FanqieSync with WidgetsBindingObserver {
 
   /// Uploads after [delay], giving an in-flight reader save time to land.
   void flushSoon([Duration delay = const Duration(seconds: 1)]) {
-    if (!enabled) return;
+    if (!active) return;
     Timer(delay, () => unawaited(flush()));
   }
 
@@ -441,7 +481,7 @@ class FanqieSync with WidgetsBindingObserver {
 
   /// Mirrors an explicit user shelf action to the account.
   void shelfChanged(MediaItem item, {required bool onShelf}) {
-    if (!shelfEnabled) return;
+    if (!linked || !shelfEnabled) return;
     if (item.kind != 'book' || item.source != 'fanqie') return;
     if (!FanqieSyncApi.isValidId(item.id)) return;
     _pendingShelf[item.id] = onShelf;
@@ -535,7 +575,7 @@ class FanqieSync with WidgetsBindingObserver {
   /// Reads the account shelf and positions into this device. Null when
   /// skipped (disabled, throttled or not logged in).
   Future<FanqiePullResult?> pull({bool force = false}) {
-    if (!enabled) return Future.value(null);
+    if (!active) return Future.value(null);
     final now = _clock();
     final last = _lastPullAttempt;
     if (!force && last != null && now.difference(last) < _pullThrottle) {

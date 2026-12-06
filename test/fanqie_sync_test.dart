@@ -206,13 +206,15 @@ void main() {
     late FanqieSync sync;
 
     Future<FanqieSync> create({
-      bool progress = true,
-      bool shelf = true,
+      bool? progress = true,
+      bool? shelf = true,
+      bool linked = true,
       String? cookie = _cookie,
     }) async {
       SharedPreferences.setMockInitialValues({
-        FanqieSync.progressEnabledKey: progress,
-        FanqieSync.shelfEnabledKey: shelf,
+        FanqieSync.progressEnabledKey: ?progress,
+        FanqieSync.shelfEnabledKey: ?shelf,
+        FanqieSync.linkedKey: linked,
       });
       final s = FanqieSync(
         api: FanqieSyncApi(
@@ -502,9 +504,58 @@ void main() {
       expect(sync.pendingProgress.keys, [_book]);
     });
 
+    test('switches default to on once linked', () async {
+      sync = await create(progress: null, shelf: null);
+      expect(sync.progressEnabled, isTrue);
+      expect(sync.shelfEnabled, isTrue);
+      expect(sync.active, isTrue);
+    });
+
+    test('an unlinked device queues nothing and pulls nothing', () async {
+      sync = await create(progress: null, shelf: null, linked: false);
+      expect(sync.active, isFalse);
+      sync.recordProgress(readerEntry(_ch2, 1));
+      sync.shelfChanged(
+        MediaItem(
+          id: _book,
+          title: '书',
+          cover: '',
+          author: '',
+          badge: '',
+          ep: '',
+          kind: 'book',
+          source: 'fanqie',
+        ),
+        onShelf: true,
+      );
+      expect(sync.pendingProgress, isEmpty);
+      expect(sync.pendingShelf, isEmpty);
+      expect(await sync.pull(force: true), isNull);
+      expect(requests, isEmpty);
+    });
+
+    test(
+      'a saved session found by refreshLoginState links the device',
+      () async {
+        sync = await create(linked: false);
+        expect(await sync.refreshLoginState(), isTrue);
+        expect(sync.linked, isTrue);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getBool(FanqieSync.linkedKey), isTrue);
+      },
+    );
+
+    test('no saved session leaves the device unlinked', () async {
+      sync = await create(linked: false, cookie: null);
+      expect(await sync.refreshLoginState(), isFalse);
+      expect(sync.linked, isFalse);
+      expect(sync.status.value.loggedIn, isFalse);
+    });
+
     test('auth failure flags re-login and keeps the queue', () async {
       SharedPreferences.setMockInitialValues({
         FanqieSync.progressEnabledKey: true,
+        FanqieSync.linkedKey: true,
       });
       sync = FanqieSync(
         api: FanqieSyncApi(

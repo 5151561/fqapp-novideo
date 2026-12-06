@@ -34,6 +34,37 @@ class DesktopLogin extends StatefulWidget {
   }
 
   static void cancel() => _cancel?.call();
+
+  /// 已保存的官方登录态请求头，供「我的」页番茄账号与后台同步静默读取；
+  /// 未登录时为 null。读不到（WebView2 不可用等）时抛错，由调用方退化。
+  static Future<String?> session() async {
+    await _initialize();
+    return sessionHeader(await _controller.getFanqieCookies());
+  }
+
+  /// `fanqienovel.com` 的 cookie 拼成请求头；没有有效登录 cookie 时为 null。
+  static String? sessionHeader(Map<String, dynamic> result) {
+    final cookies = (result['cookies'] as List? ?? []).whereType<Map>().where((
+      cookie,
+    ) {
+      final domain = (cookie['domain'] as String? ?? '').replaceFirst(
+        RegExp(r'^\.'),
+        '',
+      );
+      return domain == 'fanqienovel.com' || domain.endsWith('.fanqienovel.com');
+    }).toList();
+    if (!cookies.any(
+      (cookie) =>
+          ['sessionid', 'sessionid_ss', 'sid_tt'].contains(cookie['name']) &&
+          (cookie['value'] as String? ?? '').isNotEmpty,
+    )) {
+      return null;
+    }
+    final value = cookies.map((c) => '${c['name']}=${c['value']}').join('; ');
+    if (value.length > 12 * 1024) throw StateError('cookie size');
+    return value;
+  }
+
   static Future<void> clearSession() async {
     await _initialize();
     await _controller.clearCookies();
@@ -45,7 +76,7 @@ class DesktopLogin extends StatefulWidget {
 }
 
 class _DesktopLoginState extends State<DesktopLogin> {
-  String _hint = '请在番茄官方网页完成登录和验证，再点击“读取书架”。账号只用于读取。';
+  String _hint = '请在番茄官方网页完成登录和验证，再点击“完成登录”。登录态只保存在本机。';
   bool _reading = false;
   StreamSubscription<String>? _navigation;
   @override
@@ -92,27 +123,13 @@ class _DesktopLoginState extends State<DesktopLogin> {
     if (_reading) return;
     setState(() => _reading = true);
     try {
-      final result = await DesktopLogin._controller.getFanqieCookies();
-      final cookies = (result['cookies'] as List? ?? []).whereType<Map>().where(
-        (cookie) {
-          final domain = (cookie['domain'] as String? ?? '').replaceFirst(
-            RegExp(r'^\.'),
-            '',
-          );
-          return domain == 'fanqienovel.com' ||
-              domain.endsWith('.fanqienovel.com');
-        },
-      ).toList();
-      if (!cookies.any(
-        (cookie) =>
-            ['sessionid', 'sessionid_ss', 'sid_tt'].contains(cookie['name']) &&
-            (cookie['value'] as String? ?? '').isNotEmpty,
-      )) {
+      final value = DesktopLogin.sessionHeader(
+        await DesktopLogin._controller.getFanqieCookies(),
+      );
+      if (value == null) {
         if (mounted) setState(() => _hint = '尚未取得有效登录态，请先完成官方登录。');
         return;
       }
-      final value = cookies.map((c) => '${c['name']}=${c['value']}').join('; ');
-      if (value.length > 12 * 1024) throw StateError('cookie size');
       if (mounted) Navigator.pop(context, value);
     } catch (_) {
       if (mounted) setState(() => _hint = '无法读取官方登录态，请重试。');
@@ -161,7 +178,7 @@ class _DesktopLoginState extends State<DesktopLogin> {
                 const SizedBox(width: 16),
                 FilledButton(
                   onPressed: _reading ? null : _read,
-                  child: Text(_reading ? '正在读取…' : '读取书架'),
+                  child: Text(_reading ? '正在读取…' : '完成登录'),
                 ),
               ],
             ),

@@ -4,8 +4,64 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/fanqie_sync_api.dart';
 import '../services/fanqie_sync_service.dart';
+import '../widgets/home/home_design.dart';
 
-/// 番茄账号同步：登录、开关、立即同步与状态。
+void _snackOf(BuildContext context, String message) {
+  if (!context.mounted) return;
+  ScaffoldMessenger.maybeOf(
+    context,
+  )?.showSnackBar(SnackBar(content: Text(message)));
+}
+
+/// 打开番茄官方登录；成功后同步服务自行关联账号并开始首次同步。
+/// 「我的」页卡片与本页共用。
+Future<void> fanqieLogin(BuildContext context) async {
+  try {
+    final ok = await FanqieSync.instance.login(
+      dark: Theme.of(context).brightness == Brightness.dark,
+      eink: HomePalette.of(context).eink,
+    );
+    if (context.mounted) {
+      _snackOf(context, ok ? '已登录番茄账号，正在同步书架和进度' : '未完成登录');
+    }
+  } catch (error) {
+    if (context.mounted) _snackOf(context, '登录失败：$error');
+  }
+}
+
+String describeFanqiePull(FanqiePullResult result) {
+  if (result.isEmpty) return '已同步，番茄上没有新变化';
+  return [
+    if (result.shelfAdded > 0) '书架新增 ${result.shelfAdded} 本',
+    if (result.shelfRemoved > 0) '移出 ${result.shelfRemoved} 本',
+    if (result.progressUpdated > 0) '更新 ${result.progressUpdated} 本进度',
+  ].join('，');
+}
+
+/// 先上传排队的改动，再强制拉取一次番茄书架与进度。
+Future<void> fanqieSyncNow(BuildContext context) async {
+  final sync = FanqieSync.instance;
+  String message;
+  try {
+    await sync.flush();
+    final result = await sync.pull(force: true);
+    final status = sync.status.value;
+    if (status.lastError != null) {
+      message = status.lastError!;
+    } else if (result == null) {
+      message = sync.linked ? '同步已关闭' : '未登录番茄账号';
+    } else {
+      message = describeFanqiePull(result);
+    }
+  } on FanqieAuthExpired catch (error) {
+    message = error.message;
+  } catch (error) {
+    message = '同步失败：$error';
+  }
+  if (context.mounted) _snackOf(context, message);
+}
+
+/// 番茄账号：登录状态、同步开关、立即同步与退出。从「我的」页账号卡片进入。
 class FanqieSyncPage extends StatefulWidget {
   const FanqieSyncPage({super.key});
 
@@ -29,23 +85,14 @@ class _FanqieSyncPageState extends State<FanqieSyncPage> {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _login() async {
-    try {
-      final ok = await _sync.login(
-        dark: Theme.of(context).brightness == Brightness.dark,
-      );
-      _snack(ok ? '已登录番茄账号' : '未完成登录');
-    } catch (error) {
-      _snack('登录失败：$error');
-    }
-  }
+  Future<void> _login() => fanqieLogin(context);
 
   Future<void> _logout() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('退出番茄登录？'),
-        content: const Text('会清除本应用内保存的番茄网页登录，「导入番茄书架」也需要重新登录。'),
+        content: const Text('会清除本机保存的番茄网页登录，书架和进度不再同步；本机书架和阅读记录保留。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -67,38 +114,12 @@ class _FanqieSyncPageState extends State<FanqieSyncPage> {
     }
   }
 
-  Future<void> _syncNow() async {
-    try {
-      await _sync.flush();
-      final result = await _sync.pull(force: true);
-      final status = _sync.status.value;
-      if (status.lastError != null) {
-        _snack(status.lastError!);
-      } else if (result == null) {
-        _snack('未登录或未开启同步');
-      } else {
-        _snack(_describe(result));
-      }
-    } on FanqieAuthExpired catch (error) {
-      _snack(error.message);
-    } catch (error) {
-      _snack('同步失败：$error');
-    }
-  }
-
-  static String _describe(FanqiePullResult result) {
-    if (result.isEmpty) return '已同步，番茄上没有新变化';
-    return [
-      if (result.shelfAdded > 0) '书架新增 ${result.shelfAdded} 本',
-      if (result.shelfRemoved > 0) '移出 ${result.shelfRemoved} 本',
-      if (result.progressUpdated > 0) '更新 ${result.progressUpdated} 本进度',
-    ].join('，');
-  }
+  Future<void> _syncNow() => fanqieSyncNow(context);
 
   Future<void> _pullAfterEnable() async {
     try {
       final result = await _sync.pull(force: true);
-      if (result != null) _snack(_describe(result));
+      if (result != null) _snack(describeFanqiePull(result));
     } on FanqieSyncException catch (error) {
       _snack(error.message);
     } catch (_) {
@@ -115,7 +136,7 @@ class _FanqieSyncPageState extends State<FanqieSyncPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('番茄账号同步')),
+      appBar: AppBar(title: const Text('番茄账号')),
       body: ValueListenableBuilder<FanqieSyncStatus>(
         valueListenable: _sync.status,
         builder: (context, status, _) {
@@ -181,7 +202,7 @@ class _FanqieSyncPageState extends State<FanqieSyncPage> {
                       )
                     : IconButton(
                         icon: const Icon(Icons.sync),
-                        onPressed: _sync.enabled ? _syncNow : null,
+                        onPressed: _sync.active ? _syncNow : null,
                       ),
               ),
               if (status.lastError != null)
@@ -194,7 +215,7 @@ class _FanqieSyncPageState extends State<FanqieSyncPage> {
                 child: Text(
                   '说明：只同步番茄来源的小说；书旗、本地导入、漫画、听书、短剧不参与。'
                   '番茄只按章节记录进度，从番茄拉回的进度会从该章开头续读。'
-                  '启动、回到前台（最多 10 分钟一次）和点「立即同步」时读取番茄书架，不需要再用「导入番茄书架」。'
+                  '登录后默认开启书架和进度同步；启动、回到前台（最多 10 分钟一次）和点「立即同步」时读取番茄书架。'
                   '本地「清空书架」、备份恢复、多设备同步不会改动番茄书架。',
                 ),
               ),

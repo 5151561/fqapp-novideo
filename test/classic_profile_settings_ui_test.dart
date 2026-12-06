@@ -323,7 +323,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.state(find.byType(MinePage)), same(state));
         expect(
-          find.byKey(const ValueKey('mine-local-identity')),
+          find.byKey(const ValueKey('mine-fanqie-account')),
           findsOneWidget,
         );
         style.value = AppThemeStyle.classic;

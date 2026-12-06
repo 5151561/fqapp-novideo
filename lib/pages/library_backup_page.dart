@@ -30,7 +30,6 @@ import '../widgets/settings/settings_scroll_anchor.dart';
 import '../widgets/wenku/wenku_ui.dart';
 import 'ai_reading/settings/ai_settings_widgets.dart';
 import 'fanqie_history_import_page.dart';
-import 'fanqie_sync_page.dart';
 import 'multi_device_sync_page.dart';
 import 'webdav_sync_page.dart';
 import '../services/sync/multi_device_sync_service.dart';
@@ -374,25 +373,15 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
         key: const ValueKey('backup-fanqie'),
         icon: LucideIcons.book_open,
         title: '导入番茄书架',
-        subtitle: isLinuxDesktop ? '仅支持已保存的番茄历史 JSON 文件' : '网页登录、最近采集和旧版历史文件',
+        subtitle: isLinuxDesktop
+            ? '仅支持已保存的番茄历史 JSON 文件'
+            : '最近采集和旧版历史文件；书架与进度请在「我的」登录番茄自动同步',
         enabled: enabled,
         onTap: () => Navigator.push(
           context,
           MaterialPageRoute<void>(
             builder: (_) => const FanqieHistoryImportPage(),
           ),
-        ),
-      ),
-      const SizedBox(height: 12),
-      SettingsEntryCard(
-        key: const ValueKey('backup-fanqie-sync'),
-        icon: LucideIcons.refresh_cw,
-        title: '番茄账号同步',
-        subtitle: '进度与书架和番茄账号双向同步',
-        enabled: enabled,
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute<void>(builder: (_) => const FanqieSyncPage()),
         ),
       ),
       if (preview != null) ...[

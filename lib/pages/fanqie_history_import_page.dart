@@ -22,6 +22,7 @@ import '../services/fanqie_history_import_service.dart';
 import '../services/fanqie_library_capture_service.dart';
 import '../services/app_theme_style.dart';
 import '../services/fanqie_library_import_service.dart';
+import '../services/fanqie_sync_service.dart';
 import '../services/linux_platform.dart';
 import '../widgets/app_ui/app_ui_scope.dart';
 import '../widgets/data_transfer_widgets.dart';
@@ -304,7 +305,8 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
   }
 
   Future<void> _logout() => _run(() async {
-    await _service.clearSession();
+    // 和「我的」页番茄账号是同一份登录：走同步服务退出，同时解除关联。
+    await FanqieSync.instance.logout();
     if (mounted) setState(() => _message = '已退出本应用中的番茄网页登录，已采集的数据仍保留');
   });
 

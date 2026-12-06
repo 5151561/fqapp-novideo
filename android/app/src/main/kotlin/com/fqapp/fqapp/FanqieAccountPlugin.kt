@@ -119,7 +119,7 @@ class FanqieAccountPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
         toolbar.addView(textButton("适应全页") { fitViewport(force = true) })
         layout.addView(toolbar)
         val hint = TextView(activity).apply {
-            text = if (sessionCookie() != null) "已保留上次登录，可直接读取书架。验证时会自动缩放。"
+            text = if (sessionCookie() != null) "已保留上次登录，可直接点下方完成登录。验证时会自动缩放。"
                 else "登录状态会在本机保留。验证时自动缩放，也可双指放大。"
             setTextColor(muted); textSize = 12f
             setPadding(dp(16), dp(4), dp(16), dp(12))
@@ -172,7 +172,7 @@ class FanqieAccountPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
             setPadding(dp(16), dp(8), dp(16), dp(12))
         }
         footer.addView(Button(activity).apply {
-            text = "完成登录，读取书架"; isAllCaps = false; textSize = 15f
+            text = "完成登录"; isAllCaps = false; textSize = 15f
             setTextColor(Color.WHITE); minimumHeight = dp(50)
             background = GradientDrawable().apply { setColor(accent); cornerRadius = dp(14).toFloat() }
             setOnClickListener {

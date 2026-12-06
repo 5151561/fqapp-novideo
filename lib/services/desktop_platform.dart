@@ -505,8 +505,18 @@ class DesktopPlatform with WindowListener {
         return _speech(method, args);
       case 'fqapp/fanqie_account':
         if (isMacOSDesktop &&
-            const {'login', 'cancelLogin', 'clearSession'}.contains(method)) {
+            const {
+              'login',
+              'cancelLogin',
+              'session',
+              'clearSession',
+            }.contains(method)) {
           return const MethodChannel('fqapp/macos').invokeMethod(method);
+        }
+        // Windows 的 WebView2 登录态落在自己的 profile 里，静默读取即可；
+        // Linux 没有登录能力，继续走 MissingPluginException。
+        if (method == 'session' && isWindowsDesktop) {
+          return DesktopLogin.session();
         }
         if (method == 'login') {
           final context = navigatorKey.currentContext;
