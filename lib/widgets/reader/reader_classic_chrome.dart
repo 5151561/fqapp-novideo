@@ -142,7 +142,6 @@ class ReaderClassicControls extends StatefulWidget {
     required this.onNext,
     required this.onSeekEnd,
     required this.onDirectory,
-    required this.onNight,
     required this.onAppearance,
     required this.onSearch,
     required this.onAutoTurn,
@@ -163,7 +162,6 @@ class ReaderClassicControls extends StatefulWidget {
   final VoidCallback? onNext;
   final ValueChanged<int> onSeekEnd;
   final VoidCallback onDirectory;
-  final VoidCallback onNight;
   final VoidCallback onAppearance;
   final VoidCallback? onSearch;
   final VoidCallback onAutoTurn;
@@ -426,10 +424,10 @@ class _ReaderClassicControlsState extends State<ReaderClassicControls> {
             widget.onReplace,
           ),
           _action(
-            'reader-night-entry',
-            widget.preset.isDark ? LucideIcons.sun : LucideIcons.moon,
-            widget.preset.isDark ? '日间' : '夜间',
-            widget.onNight,
+            'reader-ai',
+            LucideIcons.sparkles,
+            widget.aiLabel,
+            widget.onAi,
           ),
         ],
       ),
@@ -462,32 +460,6 @@ class _ReaderClassicControlsState extends State<ReaderClassicControls> {
             widget.onSettings,
           ),
         ],
-      ),
-      Divider(height: 1, thickness: .6, color: widget.preset.borderColor),
-      TextButton(
-        key: const ValueKey('reader-ai'),
-        onPressed: widget.onAi,
-        style: TextButton.styleFrom(
-          foregroundColor: widget.preset.textColor,
-          minimumSize: const Size.fromHeight(48),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          alignment: Alignment.centerLeft,
-          shape: const RoundedRectangleBorder(),
-        ),
-        child: Row(
-          children: [
-            const Icon(LucideIcons.sparkles, size: 24),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                widget.aiLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13),
-              ),
-            ),
-          ],
-        ),
       ),
     ],
   );

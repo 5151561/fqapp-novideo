@@ -114,7 +114,7 @@ void main() {
     }
   });
 
-  testWidgets('经典紧凑菜单使用图标选章、四列两行功能和独立 AI 横条，底部仅留安全区', (tester) async {
+  testWidgets('经典紧凑菜单使用图标选章、四列两行功能且 AI 在首行末格，底部仅留安全区', (tester) async {
     final semantics = tester.ensureSemantics();
     try {
       tester.view.padding = const FakeViewPadding(bottom: 24);
@@ -184,7 +184,7 @@ void main() {
         'reader-full-search-entry',
         'reader-auto-turn-entry',
         'reader-replace-entry',
-        'reader-night-entry',
+        'reader-ai',
         'reader-catalogue-entry',
         'reader-classic-listen-entry',
         'reader-settings',
@@ -232,7 +232,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('目录'), findsOneWidget);
-      expect(find.text('夜间'), findsOneWidget);
+      expect(find.text('AI 校对'), findsOneWidget);
+      expect(find.text('夜间'), findsNothing);
       expect(find.text('查找'), findsNothing);
 
       expect(find.byKey(const ValueKey('reader-listen-entry')), findsNothing);
@@ -1151,8 +1152,7 @@ void main() {
     ).pop();
     await tester.pumpAndSettle();
 
-    // 设置：经典一屏面板（不是档案分类网格）；操作入口已移除，操作项仍从
-    // 更多设置里的“操作”分类进入。
+    // 界面：夜间通过外观预设切换；操作项仍从更多设置里的“操作”分类进入。
     await openAction('reader-settings');
     expect(
       find.byKey(const ValueKey('reader-appearance-scroll')),
@@ -1164,6 +1164,8 @@ void main() {
       find.byKey(const ValueKey('reader-settings-category-grid')),
       findsNothing,
     );
+    await tester.tap(find.byKey(const ValueKey('reader-theme-dark')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('reader-more-appearance')));
     await tester.pumpAndSettle();
     expect(
@@ -1175,6 +1177,18 @@ void main() {
     Navigator.of(tester.element(find.text('点击区域'))).pop();
     await tester.pumpAndSettle();
     await closePanel('reader-appearance-scroll');
+    expect(
+      tester
+          .widget<ReaderClassicControls>(
+            find.byType(ReaderClassicControls, skipOffstage: false),
+          )
+          .preset,
+      ReaderThemePreset.dark,
+    );
+    expect(
+      (await SharedPreferences.getInstance()).getString('reader_theme_preset'),
+      'dark',
+    );
 
     // 更多 → 添加书签直接写入当前章，不打开管理面板。
     await openAction('reader-classic-more');
@@ -1568,7 +1582,6 @@ void main() {
         'reader-classic-next-chapter': 'next',
         'reader-catalogue-entry': 'directory',
         'reader-ai': 'ai',
-        'reader-night-entry': 'night',
         'reader-settings': 'appearance',
         'reader-full-search-entry': 'search',
         'reader-auto-turn-entry': 'auto',
@@ -1764,7 +1777,6 @@ Widget _chromeHarness(
             onNext: () => fired.add('next'),
             onSeekEnd: (_) => fired.add('seek'),
             onDirectory: () => fired.add('directory'),
-            onNight: () => fired.add('night'),
             onAppearance: () => fired.add('appearance'),
             onSearch: () => fired.add('search'),
             onAutoTurn: () => fired.add('auto'),
@@ -1788,7 +1800,7 @@ void _expectClassicActionGrid(WidgetTester tester) {
       'reader-full-search-entry',
       'reader-auto-turn-entry',
       'reader-replace-entry',
-      'reader-night-entry',
+      'reader-ai',
     ],
     [
       'reader-catalogue-entry',
@@ -1797,9 +1809,17 @@ void _expectClassicActionGrid(WidgetTester tester) {
       'reader-more-settings-entry',
     ],
   ];
-  final actions = tester.getRect(
-    find.byKey(const ValueKey('reader-classic-actions')),
+  final actionsFinder = find.byKey(const ValueKey('reader-classic-actions'));
+  final actions = tester.getRect(actionsFinder);
+  expect(
+    find.descendant(of: actionsFinder, matching: find.byType(TextButton)),
+    findsNWidgets(8),
   );
+  expect(
+    find.descendant(of: actionsFinder, matching: find.byType(Divider)),
+    findsNothing,
+  );
+  expect(find.byKey(const ValueKey('reader-night-entry')), findsNothing);
   double? previousBottom;
   for (final row in rows) {
     final cells = [
@@ -1821,21 +1841,16 @@ void _expectClassicActionGrid(WidgetTester tester) {
     }
     previousBottom = cells.first.bottom;
   }
+  expect(previousBottom, closeTo(actions.bottom, .01));
   final ai = find.byKey(const ValueKey('reader-ai'));
-  final aiRect = tester.getRect(ai);
-  expect(aiRect.top, closeTo(previousBottom! + 1, .01));
-  expect(aiRect.width, closeTo(actions.width, .01));
-  expect(aiRect.left, actions.left);
-  expect(aiRect.bottom, closeTo(actions.bottom, .01));
   final icon = tester.getRect(
     find.descendant(of: ai, matching: find.byIcon(LucideIcons.sparkles)),
   );
   final label = tester.getRect(
     find.descendant(of: ai, matching: find.byType(Text)),
   );
-  expect(icon.left, closeTo(aiRect.left + 12, .01));
-  expect(label.left, closeTo(icon.right + 8, .01));
-  expect(icon.center.dy, closeTo(label.center.dy, .01));
+  expect(icon.center.dx, closeTo(label.center.dx, .01));
+  expect(label.top, closeTo(icon.bottom + 3, .01));
 }
 
 void _expectClassicToast(WidgetTester tester, String message) {

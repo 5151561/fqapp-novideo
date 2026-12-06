@@ -893,7 +893,6 @@ extension _ReaderPageBuild on _ReaderPageState {
                           : null,
                       onSeekEnd: (index) => unawaited(_jumpToChapter(index)),
                       onDirectory: _showDirectory,
-                      onNight: _toggleNightTheme,
                       onAppearance: _showAppearanceSettings,
                       onSettings: () => _showAppearanceSettings(
                         section: ReaderSettingsSection.operations,

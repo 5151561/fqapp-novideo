@@ -189,6 +189,23 @@ void _expectEntry(
     find.byKey(const ValueKey('reader-ai'), skipOffstage: false),
     visible ? findsOneWidget : findsNothing,
   );
+  if (classic) {
+    final row = tester.widget<Row>(
+      find.byKey(
+        const ValueKey('reader-classic-action-row'),
+        skipOffstage: false,
+      ),
+    );
+    expect(row.children, hasLength(4));
+    expect(
+      find.descendant(
+        of: find.byWidget(row.children.last, skipOffstage: false),
+        matching: find.byKey(const ValueKey('reader-ai'), skipOffstage: false),
+        skipOffstage: false,
+      ),
+      findsOneWidget,
+    );
+  }
 }
 
 void _expectCurrentComposition(
