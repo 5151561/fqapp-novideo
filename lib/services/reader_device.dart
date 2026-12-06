@@ -38,6 +38,14 @@ class ReaderDeviceStatus {
           : null,
     );
   }
+
+  /// 是否与 [other] 在状态栏可见字段（电量、充电态、小时、分钟）上有差异。
+  /// 用于过滤同分钟内的冗余电量广播，避免墨水屏无意义整屏重绘。
+  bool hasVisibleChangeFrom(ReaderDeviceStatus other) =>
+      battery != other.battery ||
+      charging != other.charging ||
+      time.hour != other.time.hour ||
+      time.minute != other.time.minute;
 }
 
 class ReaderFont {

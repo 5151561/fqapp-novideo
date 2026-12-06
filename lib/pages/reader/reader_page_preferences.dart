@@ -165,7 +165,13 @@ extension _ReaderPagePreferences on _ReaderPageState {
     });
     if (status != null) {
       _deviceSubscription ??= _device.changes.listen((status) {
-        if (mounted && _appActive) _setState(() => _deviceStatus = status);
+        if (!mounted || !_appActive) return;
+        if (_deviceStatus.hasVisibleChangeFrom(status)) {
+          _setState(() => _deviceStatus = status);
+        } else {
+          // 静默同步最新快照（如 systemBrightness），避免冗余广播触发墨水屏整屏重绘。
+          _deviceStatus = status;
+        }
       }, onError: (Object _) {});
     }
     // 进入阅读器即按偏好应用常亮(否则只有动过设置才生效)。

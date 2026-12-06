@@ -42,7 +42,7 @@ class MainActivity : FlutterActivity() {
         flutterEngine.plugins.add(SharePlugin())
         // 整本 TXT 导出：MediaStore.Downloads 或应用外部目录，见 DownloadsPlugin。
         flutterEngine.plugins.add(DownloadsPlugin())
-        // 海信墨水屏整屏刷新（压残影）：反射调用厂商 EPD 接口。
+        // 墨水屏整屏刷新（压残影）：反射调用多厂商 EPD 接口（海信/文石/大我/博阅）。
         flutterEngine.plugins.add(EinkRefreshPlugin())
         // 小米澎湃 OS 公平运行内存：收 TRIM/KILL 广播，转发 Dart 处理后回系统。
         flutterEngine.plugins.add(FairMemoryPlugin())
@@ -108,6 +108,8 @@ class MainActivity : FlutterActivity() {
         hapticsChannel = null
         coreRestartChannel?.setMethodCallHandler(null)
         coreRestartChannel = null
+        volumeChannel?.setMethodCallHandler(null)
+        volumeChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -140,17 +142,29 @@ class MainActivity : FlutterActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent?): Boolean {
         if (volumeKeyEnabled && event != null) {
-            val key = event.keyCode
-            if (key == KeyEvent.KEYCODE_VOLUME_DOWN || key == KeyEvent.KEYCODE_VOLUME_UP) {
+            val direction = pageTurnDirectionForKeyCode(event.keyCode)
+            if (direction != 0) {
                 // 仅在首次按下（非长按重复）触发一次翻页，避免按住连翻。
                 if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                    val direction = if (key == KeyEvent.KEYCODE_VOLUME_DOWN) 1 else -1
                     volumeChannel?.invokeMethod("volumeKey", direction)
                 }
-                // 无论按下/抬起都吃掉音量键，系统音量面板不再弹出。
+                // 无论按下/抬起都吃掉按键，避免系统音量面板弹出或触发默认焦点移动。
                 return true
             }
         }
         return super.dispatchKeyEvent(event)
     }
 }
+
+internal fun pageTurnDirectionForKeyCode(keyCode: Int): Int =
+    when (keyCode) {
+        KeyEvent.KEYCODE_VOLUME_DOWN,
+        KeyEvent.KEYCODE_PAGE_DOWN,
+        KeyEvent.KEYCODE_DPAD_RIGHT -> 1
+
+        KeyEvent.KEYCODE_VOLUME_UP,
+        KeyEvent.KEYCODE_PAGE_UP,
+        KeyEvent.KEYCODE_DPAD_LEFT -> -1
+
+        else -> 0
+    }

@@ -41,6 +41,7 @@ class ReaderDevicePlugin : FlutterPlugin, ActivityAware,
     private var eventSink: EventChannel.EventSink? = null
     private var receiverRegistered = false
     private var session: String? = null
+    private val statusDeduplicator = ReaderStatusDeduplicator()
     private val brightness = ReaderBrightnessSession()
     private val systemBars = ReaderSystemBarsSession()
     private val windowFocusListener = ViewTreeObserver.OnWindowFocusChangeListener { focused ->
@@ -53,7 +54,9 @@ class ReaderDevicePlugin : FlutterPlugin, ActivityAware,
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            emitStatus()
+            val force = intent?.action == Intent.ACTION_TIME_CHANGED ||
+                intent?.action == Intent.ACTION_TIMEZONE_CHANGED
+            emitStatus(force = force)
         }
     }
 
@@ -156,6 +159,7 @@ class ReaderDevicePlugin : FlutterPlugin, ActivityAware,
         systemBars.clear()
         brightness.clear()
         session = null
+        statusDeduplicator.reset()
         cancelFontPicker()
         cancelImagePicker()
         onDetachedFromActivityForConfigChanges()
@@ -225,10 +229,14 @@ class ReaderDevicePlugin : FlutterPlugin, ActivityAware,
                     return
                 }
                 if (call.method == "start") {
+                    if (session != id) {
+                        statusDeduplicator.reset()
+                    }
                     session = id
                     brightness.open(id, raw)
-                    result.success(snapshot())
-                    emitStatus()
+                    val current = snapshot()
+                    result.success(current)
+                    emitStatus(force = true, prebuilt = current)
                 } else {
                     result.success(brightness.update(id, raw))
                 }
@@ -241,7 +249,10 @@ class ReaderDevicePlugin : FlutterPlugin, ActivityAware,
             "stop" -> {
                 systemBars.close(id)
                 brightness.close(id)
-                if (session == id) session = null
+                if (session == id) {
+                    session = null
+                    statusDeduplicator.reset()
+                }
                 result.success(null)
             }
             else -> result.notImplemented()
@@ -265,19 +276,29 @@ class ReaderDevicePlugin : FlutterPlugin, ActivityAware,
             }
             receiverRegistered = true
         }
-        emitStatus()
+        emitStatus(force = true)
     }
 
     override fun onCancel(arguments: Any?) {
         eventSink = null
+        statusDeduplicator.reset()
         if (receiverRegistered) {
             context.unregisterReceiver(receiver)
             receiverRegistered = false
         }
     }
 
-    private fun emitStatus() {
-        if (session != null) eventSink?.success(snapshot())
+    private fun emitStatus(force: Boolean = false, prebuilt: Map<String, Any?>? = null) {
+        val activeSession = session ?: return
+        val sink = eventSink ?: return
+        val payload = prebuilt ?: snapshot()
+        val battery = payload["battery"] as? Int
+        val charging = payload["charging"] == true
+        val timestamp = (payload["timestamp"] as? Long) ?: System.currentTimeMillis()
+        if (!statusDeduplicator.shouldEmit(activeSession, battery, charging, timestamp, force = force)) {
+            return
+        }
+        sink.success(payload)
     }
 
     private fun snapshot(): Map<String, Any?> {
@@ -478,5 +499,45 @@ class ReaderDevicePlugin : FlutterPlugin, ActivityAware,
         private const val FONT_REQUEST = 0x4651
         private const val IMAGE_REQUEST = 0x4652
         private const val MAX_RETAINED_FONTS = 4
+    }
+}
+
+/**
+ * Deduplicates status broadcasts (especially frequent ACTION_BATTERY_CHANGED updates
+ * for voltage/temperature) so Flutter only receives events when the visible status
+ * bar fields (battery percent, charging state, or clock minute) actually change.
+ */
+internal class ReaderStatusDeduplicator {
+    private data class Key(
+        val session: String,
+        val batteryPercent: Int?,
+        val charging: Boolean,
+        val epochMinute: Long,
+    )
+
+    private var lastKey: Key? = null
+
+    fun shouldEmit(
+        session: String,
+        batteryPercent: Int?,
+        charging: Boolean,
+        timestampMillis: Long,
+        force: Boolean = false,
+    ): Boolean {
+        val key = Key(
+            session = session,
+            batteryPercent = batteryPercent,
+            charging = charging,
+            epochMinute = Math.floorDiv(timestampMillis, 60_000L),
+        )
+        if (!force && key == lastKey) {
+            return false
+        }
+        lastKey = key
+        return true
+    }
+
+    fun reset() {
+        lastKey = null
     }
 }

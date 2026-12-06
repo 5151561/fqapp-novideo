@@ -143,4 +143,64 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (_) async => null);
     expect(await ReaderDevice().pickFont(), isNull);
   });
+
+  test(
+    'hasVisibleChangeFrom ignores same-minute sub-second and brightness updates',
+    () {
+      final base = ReaderDeviceStatus(
+        time: DateTime(2026, 12, 7, 14, 30, 5),
+        battery: 82,
+        charging: false,
+        systemBrightness: 0.4,
+      );
+      final sameVisible = ReaderDeviceStatus(
+        time: DateTime(2026, 12, 7, 14, 30, 55),
+        battery: 82,
+        charging: false,
+        systemBrightness: 0.75,
+      );
+      expect(base.hasVisibleChangeFrom(sameVisible), isFalse);
+
+      expect(
+        base.hasVisibleChangeFrom(
+          ReaderDeviceStatus(
+            time: DateTime(2026, 12, 7, 14, 30, 56),
+            battery: 81,
+            charging: false,
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        base.hasVisibleChangeFrom(
+          ReaderDeviceStatus(
+            time: DateTime(2026, 12, 7, 14, 30, 56),
+            battery: 82,
+            charging: true,
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        base.hasVisibleChangeFrom(
+          ReaderDeviceStatus(
+            time: DateTime(2026, 12, 7, 14, 31, 0),
+            battery: 82,
+            charging: false,
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        base.hasVisibleChangeFrom(
+          ReaderDeviceStatus(
+            time: DateTime(2026, 12, 7, 15, 30, 5),
+            battery: 82,
+            charging: false,
+          ),
+        ),
+        isTrue,
+      );
+    },
+  );
 }
