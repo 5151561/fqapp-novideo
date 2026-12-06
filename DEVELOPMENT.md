@@ -76,7 +76,7 @@ Android WebView 由用户本人完成官方手机号登录和人机验证。Cook
 
 ### 小说离线缓存
 
-`ChapterCacheStore` 把书籍目录与章节正文拆成两个加密 Hive 箱。书架和离线缓存列表只读较小的目录箱，正文箱只在阅读器实际读取章节时打开，避免冷启动扫描数百 MB 正文导致界面无响应。
+`ChapterCacheStore` 把书籍目录与章节正文拆成两个明文 Hive 箱。书架和离线缓存列表只读较小的目录箱，正文箱只在阅读器实际读取章节时打开，避免冷启动扫描数百 MB 正文导致界面无响应。
 
 - 正文保留在 `chapter_cache_v1_enc`；正常的书架/离线列表查询不打开正文箱。
 - `chapter_cache_catalog_v1_enc` 保存 `book:<bookId>` 目录、缓存章节 ID、章节数、字节数、访问时间和下载标记；列表与容量统计不再扫描正文箱。
@@ -709,7 +709,7 @@ loopback HTTP 适配器只绑定 `127.0.0.1`，`/health`、`/api/v1/*` 与 `/src
 
 ## 本机密钥库（SecureKeyStorage）
 
-Hive 主密钥与设备池密钥不再经过 `flutter_secure_storage`，改由应用自己的
+设备池密钥、旧 Hive 迁移密钥与 AI API 凭据由应用自己的
 `SecureKeyStorage`（`lib/services/secure_key_storage.dart`）按平台落到系统级密钥库。
 这样做的直接原因是 `flutter_secure_storage_windows 3.1.2` 把 `win32` 钉在 5.x，
 挡住了 `wakelock_plus` / `package_info_plus` 的 Built-in Kotlin 版本（#205）。
@@ -721,11 +721,14 @@ Hive 主密钥与设备池密钥不再经过 `flutter_secure_storage`，改由�
 | Windows | DPAPI（`CryptProtectData`，当前用户范围）保护的文件 `secure_keys.dpapi` | `lib/services/windows_dpapi_key_store.dart` |
 | Linux | libsecret（Secret Service）单个 JSON 条目，调用在独立 isolate 中执行 | `lib/services/linux_libsecret_key_store.dart` |
 
-失败语义与原来一致，且更严格：**“没有密钥”与“读不到密钥”必须分开**。
+密钥故障按用途处理：**“没有密钥”与“读不到密钥”必须分开**。
 
-- 只有平台回答“条目不存在”时才允许新建密钥；
-- Keystore/DPAPI/libsecret 报错一律抛给 `SecureKeyProvider`，由它失败关闭
-  （`EncryptedHive` 会拒绝明文回落或隔离箱文件，绝不静默覆盖）；
+- 设备池沿用既有密钥读取、创建和交给 Rust 核心的流程；
+- Hive 数据现用原名明文箱；启动先由 `LegacyEncryptedHiveMigration` 回迁根目录下旧 `<name>_enc` 箱，明文已有键优先；
+- 迁移只读旧 Hive 密钥，不新建、替换或删除；无旧箱时不访问该密钥；
+- 密文通过临时副本懒读，目标刷盘、关闭、重开核验后才删除原密文；中断保留原箱，重启补齐缺键；
+- 旧密钥不可得或箱不可读时，原文件原名原内容保留，App 继续明文启动，旧数据不恢复；已有 quarantine 文件不清理；
+- AI API 密钥仍仅存平台安全存储，Hive 设置仅保存 `credentialRef`；
 - Windows 先写 `.tmp`、把旧文件轮换成 `.bak` 再改名，崩溃后仍能读到上一份密钥；
 - Linux 会先 `secret_service_get_sync(OPEN_SESSION | LOAD_COLLECTIONS)` 预热，
   避免冷 keyring 首次查询误报“不存在”而另建密钥。
@@ -735,7 +738,7 @@ Hive 主密钥与设备池密钥不再经过 `flutter_secure_storage`，改由�
 `defaultSecureKeyStorage()` 返回 `MigratingSecureKeyStorage`：读时先查本机密钥库，
 缺失才读旧 `flutter_secure_storage` 并回写；写时两边都写。因此：
 
-- 升级到本方案后，旧密钥在首次读取时自动搬家，书库/历史/WebDAV/AI 凭据保持可用；
+- 设备池和 AI 等仍使用首次读取导入；旧 Hive 密钥使用 `readWithoutImport`，不会回写任一密钥库；
 - 回滚到旧 APK 仍能读到同一把密钥（旧存储里有双写副本）；
 - 迁移成功会写一条 `keys` 标签的运行日志（“已将 … 迁移到本机密钥库”），
   可在“设置 → 服务 → 运行日志”搜索 `keys` 核对。
