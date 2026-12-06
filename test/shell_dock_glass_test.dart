@@ -9,12 +9,10 @@ import 'package:fqapp/widgets/wenku/wenku_glass.dart';
 
 void main() {
   setUp(() {
-    einkModeNotifier.value = false;
-    oledModeNotifier.value = false;
+    einkModeNotifier.value = true;
   });
   tearDown(() {
-    einkModeNotifier.value = false;
-    oledModeNotifier.value = false;
+    einkModeNotifier.value = true;
   });
 
   Widget app(ValueNotifier<bool> animating) => MaterialApp(

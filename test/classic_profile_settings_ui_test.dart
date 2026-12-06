@@ -24,14 +24,10 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     BookOpenPreferences.instance.resetForTest();
-    einkModeNotifier.value = false;
-    oledModeNotifier.value = false;
-    themeModeNotifier.value = ThemeMode.light;
+    einkModeNotifier.value = true;
   });
   tearDown(() {
-    einkModeNotifier.value = false;
-    oledModeNotifier.value = false;
-    themeModeNotifier.value = ThemeMode.system;
+    einkModeNotifier.value = true;
   });
 
   testWidgets('classic settings use the original single card and icon tiles', (
@@ -86,46 +82,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'classic category controls are original radio dialogs and switches',
-    (tester) async {
-      await tester.pumpWidget(_app(const SettingsPage()));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('settings-entry-外观')));
-      await tester.pumpAndSettle();
-      expect(find.byType(SettingsGroupCard), findsOneWidget);
-      final modeRow = find.widgetWithText(SettingsRow, '主题模式');
-      expect(modeRow, findsOneWidget);
-      await tester.tap(modeRow);
-      await tester.pumpAndSettle();
-      expect(find.byType(SimpleDialog), findsOneWidget);
-      expect(find.byType(GlassMenuItem), findsNothing);
-      await tester.tap(find.text('跟随系统').last);
-      await tester.pumpAndSettle();
-      expect(themeModeNotifier.value, ThemeMode.system);
-      expect(
-        (await SharedPreferences.getInstance()).getString(themeModeKey),
-        'system',
-      );
-      Navigator.of(tester.element(find.byType(SettingsGroupCard))).pop();
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('settings-entry-阅读')));
-      await tester.pumpAndSettle();
-      final row = find.widgetWithText(SettingsRow, '书架点书直接进入阅读');
-      expect(row, findsOneWidget);
-      expect(
-        find.descendant(of: row, matching: find.byType(SettingsSwitch)),
-        findsOneWidget,
-      );
-      expect(find.byType(AppGlassSwitch), findsNothing);
-      final before = BookOpenPreferences.instance.shelfDirectReader.value;
-      await tester.tap(find.descendant(of: row, matching: find.byType(Switch)));
-      await tester.pumpAndSettle();
-      expect(BookOpenPreferences.instance.shelfDirectReader.value, !before);
-      expect(find.text('AI 阅读优化'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-  );
+  testWidgets('classic category controls use classic switches', (tester) async {
+    await tester.pumpWidget(_app(const SettingsPage()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-entry-外观')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsGroupCard), findsOneWidget);
+    expect(find.widgetWithText(SettingsRow, '平板模式'), findsOneWidget);
+    expect(find.text('主题模式'), findsNothing);
+    expect(find.text('主题切换动画'), findsNothing);
+    expect(find.text('OLED 纯黑'), findsNothing);
+    Navigator.of(tester.element(find.byType(SettingsGroupCard))).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-entry-阅读')));
+    await tester.pumpAndSettle();
+    final row = find.widgetWithText(SettingsRow, '书架点书直接进入阅读');
+    expect(row, findsOneWidget);
+    expect(
+      find.descendant(of: row, matching: find.byType(SettingsSwitch)),
+      findsOneWidget,
+    );
+    expect(find.byType(AppGlassSwitch), findsNothing);
+    final before = BookOpenPreferences.instance.shelfDirectReader.value;
+    await tester.tap(find.descendant(of: row, matching: find.byType(Switch)));
+    await tester.pumpAndSettle();
+    expect(BookOpenPreferences.instance.shelfDirectReader.value, !before);
+    expect(find.text('AI 阅读优化'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   group('classic personal page', () {
     late Directory directory;

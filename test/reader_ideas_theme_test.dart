@@ -77,28 +77,20 @@ Future<void> _openPanel(WidgetTester tester, ReaderThemePreset preset) async {
 }
 
 void main() {
-  testWidgets('the panel takes the reading theme surface, not a fixed white', (
+  testWidgets('e-ink forces pure white panel surface across saved presets', (
     tester,
   ) async {
-    await _openPanel(tester, ReaderThemePreset.parchment);
+    for (final preset in [
+      ReaderThemePreset.parchment,
+      ReaderThemePreset.eyeCare,
+    ]) {
+      await _openPanel(tester, preset);
 
-    final sheet = tester.widget<BottomSheet>(find.byType(BottomSheet));
-    expect(sheet.backgroundColor, ReaderThemePreset.parchment.sheetColor);
-    // The theme surface is the page colour, so 羊皮纸 must not turn white.
-    expect(sheet.backgroundColor, isNot(Colors.white));
-  });
-
-  testWidgets('a second non-default theme lands on its own surface', (
-    tester,
-  ) async {
-    await _openPanel(tester, ReaderThemePreset.eyeCare);
-
-    final sheet = tester.widget<BottomSheet>(find.byType(BottomSheet));
-    expect(sheet.backgroundColor, ReaderThemePreset.eyeCare.sheetColor);
-    expect(
-      sheet.backgroundColor,
-      isNot(ReaderThemePreset.parchment.sheetColor),
-    );
+      final sheet = tester.widget<BottomSheet>(find.byType(BottomSheet));
+      expect(sheet.backgroundColor, ReaderThemePreset.eink.sheetColor);
+      expect(sheet.backgroundColor, Colors.white);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   group('secondary text colour', () {

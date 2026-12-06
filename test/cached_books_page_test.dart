@@ -38,16 +38,8 @@ void main() {
     expect(find.byType(SettingsSectionHeader), findsNothing);
   });
 
-  testWidgets('深色 OLED 下缓存卡片使用页面主题的表面色', (tester) async {
+  testWidgets('墨水屏下缓存卡片使用纯白表面色', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    final savedMode = themeModeNotifier.value;
-    final savedOled = oledModeNotifier.value;
-    themeModeNotifier.value = ThemeMode.dark;
-    oledModeNotifier.value = true;
-    addTearDown(() {
-      themeModeNotifier.value = savedMode;
-      oledModeNotifier.value = savedOled;
-    });
     final cache = _ManagedMemoryCache();
     await cache.saveBook(
       CachedBook(
@@ -64,7 +56,7 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.createTheme(Brightness.dark),
+        theme: AppTheme.createTheme(Brightness.light),
         home: CachedBooksPage(
           cacheStore: cache,
           readerStore: MemoryReaderStore(),
@@ -76,7 +68,7 @@ void main() {
     final surface = tester.widget<Material>(
       find.descendant(of: panel, matching: find.byType(Material)).first,
     );
-    expect(surface.color, const HomePalette(true, oled: true).surface);
+    expect(surface.color, const HomePalette(false, eink: true).surface);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

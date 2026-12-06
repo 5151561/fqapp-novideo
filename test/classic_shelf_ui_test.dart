@@ -27,7 +27,6 @@ import 'package:fqapp/services/shelf_view_store.dart';
 import 'package:fqapp/widgets/bookshelf_card.dart';
 import 'package:fqapp/widgets/tab_swipe_area.dart';
 import 'package:fqapp/widgets/home/home_chip.dart';
-import 'package:fqapp/widgets/home/home_design.dart';
 import 'package:fqapp/widgets/shelf/shelf_collection_view.dart';
 import 'package:fqapp/widgets/shelf/shelf_design.dart';
 import 'package:fqapp/widgets/wenku/archive_shelf.dart';
@@ -953,7 +952,7 @@ void main() {
             .widget<Text>(find.descendant(of: chip, matching: find.text('想读')))
             .style!
             .color,
-        HomePalette.accent,
+        Colors.black,
       );
       expect(find.byType(BookshelfGridCard), findsOneWidget);
 
@@ -1161,7 +1160,7 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('下滑收起一级 tab 行，上滑与切 tab 露出', (tester) async {
+    testWidgets('墨水屏下滚动保持一级 tab 行常驻，不折叠重绘', (tester) async {
       await _size(tester);
       await tester.runAsync(() async {
         for (var index = 0; index < 12; index++) {
@@ -1174,28 +1173,11 @@ void main() {
       final slot = find.byKey(const Key('classic-tab-row-slot'));
       expect(tester.getSize(slot).height, greaterThan(30), reason: '初始应完整展开');
 
-      // 下滑（reverse）收起：收起是高度归零，不是只平移，宫格真的多出一行。
+      // 墨水屏整层短路滚动收起：下滑后 tab 行仍保持展开，避免局部刷新残影。
       await tester.drag(find.byType(GridView).first, const Offset(0, -240));
-      await tester.pumpAndSettle();
-      expect(tester.getSize(slot).height, 0);
-
-      // 上滑（forward）露出。
-      await tester.drag(find.byType(GridView).first, const Offset(0, 240));
       await tester.pumpAndSettle();
       expect(tester.getSize(slot).height, greaterThan(30));
 
-      // 收起状态下横滑切 tab：换页是“回到入口”的动作，必须把条子带回来。
-      await tester.drag(find.byType(GridView).first, const Offset(0, -240));
-      await tester.pumpAndSettle();
-      expect(tester.getSize(slot).height, 0);
-      final gesture = await tester.startGesture(const Offset(200, 500));
-      for (var frame = 0; frame < 24; frame++) {
-        await gesture.moveBy(const Offset(-10, 0));
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      await gesture.up();
-      await tester.pumpAndSettle();
-      expect(tester.getSize(slot).height, greaterThan(30));
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     });

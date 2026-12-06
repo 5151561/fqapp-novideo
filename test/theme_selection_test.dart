@@ -14,35 +14,26 @@ import 'package:fqapp/widgets/wenku/wenku_ui.dart';
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    einkModeNotifier.value = false;
-    oledModeNotifier.value = false;
-    themeModeNotifier.value = ThemeMode.light;
+    einkModeNotifier.value = true;
   });
   tearDown(() {
-    einkModeNotifier.value = false;
-    oledModeNotifier.value = false;
-    themeModeNotifier.value = ThemeMode.system;
+    einkModeNotifier.value = true;
   });
 
-  test('both styles carry tokens through normal, OLED and e-ink themes', () {
+  test('both styles carry tokens through e-ink themes', () {
     for (final style in AppThemeStyle.values) {
       for (final brightness in Brightness.values) {
         final theme = AppTheme.createTheme(brightness, style: style);
+        expect(theme.brightness, Brightness.light);
+        expect(theme.scaffoldBackgroundColor, Colors.white);
+        expect(theme.colorScheme.onSurface, Colors.black);
         expect(theme.extension<AppStyleTokens>()?.style, style);
         final ported = WenkuTheme.create(brightness, style: style);
         expect(ported.extension<AppStyleTokens>()?.style, style);
         expect(ported.extension<WenkuAppearance>(), isNotNull);
         expect(ported.extension<WenkuTonalColors>(), isNotNull);
       }
-      final oled = WenkuTheme.create(Brightness.dark, oled: true, style: style);
-      expect(oled.scaffoldBackgroundColor, Colors.black);
-      expect(oled.colorScheme.surface, isNot(Colors.black));
-      final eink = WenkuTheme.create(
-        Brightness.dark,
-        eink: true,
-        oled: true,
-        style: style,
-      );
+      final eink = WenkuTheme.create(Brightness.dark, eink: true, style: style);
       expect(eink.brightness, Brightness.light);
       expect(eink.scaffoldBackgroundColor, Colors.white);
       expect(eink.colorScheme.onSurface, Colors.black);

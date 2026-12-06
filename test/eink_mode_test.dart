@@ -36,23 +36,37 @@ void main() {
     expect(theme.scaffoldBackgroundColor, Colors.white);
   });
 
-  test('global e-ink theme is pure black on pure white without ripple', () {
-    final theme = AppTheme.createTheme(Brightness.dark, einkMode: true);
-    // Dark mode is intentionally not honoured for e-ink: inverted pages
-    // ghost badly on e-ink screens.
-    expect(theme.brightness, Brightness.light);
-    expect(theme.colorScheme.surface, Colors.white);
-    expect(theme.colorScheme.onSurface, Colors.black);
-    expect(theme.colorScheme.primary, Colors.black);
-    expect(theme.scaffoldBackgroundColor, Colors.white);
-    expect(theme.splashFactory, NoSplash.splashFactory);
-  });
+  test('global theme is always pure B&W e-ink with crisp 1dp borders', () {
+    for (final brightness in Brightness.values) {
+      final theme = AppTheme.createTheme(brightness);
+      expect(theme.brightness, Brightness.light);
+      expect(theme.colorScheme.surface, Colors.white);
+      expect(theme.colorScheme.onSurface, Colors.black);
+      expect(theme.colorScheme.primary, Colors.black);
+      expect(theme.scaffoldBackgroundColor, Colors.white);
+      expect(theme.splashFactory, NoSplash.splashFactory);
 
-  test('non-eink themes keep their existing palettes', () {
-    final light = AppTheme.createTheme(Brightness.light);
-    expect(light.colorScheme.primary, AppTheme.accent);
-    expect(ReaderThemePreset.light.backgroundColor, const Color(0xFFFAF9F6));
-    expect(ReaderThemePreset.light.textColor, const Color(0xFF292724));
+      final cardShape = theme.cardTheme.shape! as RoundedRectangleBorder;
+      expect(cardShape.side, const BorderSide(color: Colors.black, width: 1.0));
+      final dialogShape = theme.dialogTheme.shape! as RoundedRectangleBorder;
+      expect(
+        dialogShape.side,
+        const BorderSide(color: Colors.black, width: 1.0),
+      );
+      final popupShape = theme.popupMenuTheme.shape! as RoundedRectangleBorder;
+      expect(
+        popupShape.side,
+        const BorderSide(color: Colors.black, width: 1.0),
+      );
+      final sheetShape = theme.bottomSheetTheme.shape! as RoundedRectangleBorder;
+      expect(
+        sheetShape.side,
+        const BorderSide(color: Colors.black, width: 1.0),
+      );
+      expect(theme.dividerTheme.color, Colors.black);
+      expect(theme.dividerTheme.thickness, 1.0);
+    }
+    expect(einkModeNotifier.value, isTrue);
   });
 
   test('e-ink reader preset survives a save / load round-trip', () async {

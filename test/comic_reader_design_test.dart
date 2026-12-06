@@ -12,7 +12,6 @@ import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/comic_reader_page.dart';
 import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/widgets/comic/comic_image_tile.dart';
-import 'package:fqapp/widgets/home/home_design.dart';
 import 'package:fqapp/widgets/home/home_sheet.dart';
 import 'package:fqapp/widgets/reader/eink_image_provider.dart';
 
@@ -34,14 +33,13 @@ void main() {
     );
   });
   tearDown(() {
-    einkModeNotifier.value = false;
-    themeModeNotifier.value = ThemeMode.system;
-    oledModeNotifier.value = false;
+    einkModeNotifier.value = true;
     PaintingBinding.instance.imageCache.clear();
     PaintingBinding.instance.imageCache.clearLiveImages();
   });
 
   testWidgets('墨水屏开关会重新包裹漫画图片并转灰度', (tester) async {
+    einkModeNotifier.value = false;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -110,45 +108,6 @@ void main() {
     expect(placeholder.color, Colors.white);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('深色与 OLED 下 chrome 跟随 HomePalette', (tester) async {
-    Future<void> expects(ThemeData theme, HomePalette palette) async {
-      final pending = Completer<ui.Image>();
-      await tester.pumpWidget(
-        _app(
-          theme: theme,
-          chapterLoader: (_) async => _images(count: 1),
-          provider: (_) => _PendingImageProvider(pending.future),
-        ),
-      );
-      await tester.pump();
-      await tester.pump();
-      expect(
-        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-        palette.canvas,
-      );
-      expect(
-        tester
-            .widget<Material>(find.byKey(const Key('comic_chapter_bar')))
-            .color,
-        palette.canvas,
-      );
-      expect(
-        tester.widget<Icon>(find.byIcon(LucideIcons.list)).color,
-        palette.ink,
-      );
-      await tester.pumpWidget(const SizedBox.shrink());
-    }
-
-    const dark = HomePalette(true);
-    await expects(AppTheme.createTheme(Brightness.dark), dark);
-    themeModeNotifier.value = ThemeMode.dark;
-    oledModeNotifier.value = true;
-    await expects(
-      AppTheme.createTheme(Brightness.dark, oledMode: true),
-      const HomePalette(true, oled: true),
-    );
   });
 
   testWidgets('目录使用统一 HomeSheetFrame 并标出当前章', (tester) async {

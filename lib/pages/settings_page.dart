@@ -25,15 +25,12 @@ import 'dart:async';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import '../services/app_theme.dart';
 import '../services/app_theme_style.dart';
 import '../services/app_style_tokens.dart';
 import '../services/book_open_preferences.dart';
 import '../services/haptic_preferences.dart';
 import '../services/library_store.dart';
-import '../widgets/liquid_theme_reveal.dart';
 import '../widgets/settings/settings_archive_rows.dart';
 import '../widgets/settings/settings_widgets.dart';
 import '../widgets/settings/classic_settings_icons.dart';
@@ -83,18 +80,10 @@ class _SettingsPageState extends State<SettingsPage> {
       SettingsCategory(
         icon: SettingsCategoryIcons.appearance,
         title: '外观',
-        subtitle: '主题模式、平板模式',
-        // 用 builder 而不是固定 items：切到深色 / 切回浅色后，分类页重建
-        // 时会重新判定，OLED 行不必退出重进就能出现或消失。
-        itemsBuilder: (context) => [
-          _themeModeItem(),
-          _themeTransitionItem(),
+        subtitle: HapticPreferences.supported ? '平板模式、振动反馈' : '平板模式',
+        items: [
           _tabletModeItem(),
           if (HapticPreferences.supported) _hapticsItem(),
-          if (isDarkAppearance(
-            systemBrightness: MediaQuery.platformBrightnessOf(context),
-          ))
-            _oledModeItem(),
         ],
       ),
       SettingsCategory(
@@ -315,102 +304,6 @@ class _SettingsPageState extends State<SettingsPage> {
 
   // ── 外观 ──────────────────────────────────────────────────────────────
 
-  /// 主题模式（参考 legado 的 themeMode）：跟随系统 / 浅色 / 深色 / 墨水屏
-  /// 四选一，墨水屏既然也是一种外观就并进这个入口，不再单列一个开关。
-  SettingsItem _themeModeItem() => SettingsItem(
-    icon: CupertinoIcons.moon_stars,
-    title: '主题模式',
-    rowBuilder: (context) => ListenableBuilder(
-      listenable: Listenable.merge([themeModeNotifier, einkModeNotifier]),
-      builder: (context, _) => GlassSettingMenu<_AppearanceChoice>(
-        icon: CupertinoIcons.moon_stars,
-        label: '主题模式',
-        value: _appearance,
-        options: {
-          for (final choice in _AppearanceChoice.values) choice: choice.label,
-        },
-        reduceMotion: MediaQuery.disableAnimationsOf(context),
-        onChanged: (choice) => _setAppearance(context, choice),
-      ),
-    ),
-  );
-
-  /// 当前外观：墨水屏优先级最高（深色反白在墨水屏上残影最重），
-  /// 没有开墨水屏时再按深色模式取值。
-  _AppearanceChoice get _appearance {
-    if (einkModeNotifier.value) return _AppearanceChoice.eink;
-    switch (themeModeNotifier.value) {
-      case ThemeMode.light:
-        return _AppearanceChoice.light;
-      case ThemeMode.dark:
-        return _AppearanceChoice.dark;
-      case ThemeMode.system:
-        return _AppearanceChoice.system;
-    }
-  }
-
-  /// 主题模式落盘：浅色 / 深色 / 跟随系统写 theme_mode，墨水屏另存
-  /// eink_mode。选墨水屏时保留原先的浅色 / 深色值，退出墨水屏能回到它。
-  Future<void> _setAppearance(
-    BuildContext context,
-    _AppearanceChoice choice,
-  ) async {
-    LiquidThemeReveal.setOrigin(context);
-    final eink = choice == _AppearanceChoice.eink;
-    final mode = switch (choice) {
-      _AppearanceChoice.system => ThemeMode.system,
-      _AppearanceChoice.light => ThemeMode.light,
-      _AppearanceChoice.dark => ThemeMode.dark,
-      _AppearanceChoice.eink => themeModeNotifier.value,
-    };
-    try {
-      await setAppAppearance(mode: mode, eink: eink);
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('外观已更新，但未能保存')));
-      }
-    }
-  }
-
-  SettingsItem _themeTransitionItem() => SettingsItem(
-    icon: Icons.water_drop_outlined,
-    title: '主题切换动画',
-    rowBuilder: (context) => ListenableBuilder(
-      listenable: Listenable.merge([
-        themeTransitionEnabledNotifier,
-        einkModeNotifier,
-      ]),
-      builder: (context, _) {
-        final eink = einkModeNotifier.value;
-        return SettingsToggleRow(
-          icon: Icons.water_drop_outlined,
-          title: '主题切换动画',
-          description: eink ? '墨水屏模式下自动禁用' : '深浅色切换时以液体上涨揭示新主题',
-          value: !eink && themeTransitionEnabledNotifier.value,
-          onChanged: eink
-              ? null
-              : (value) async {
-                  themeTransitionEnabledNotifier.value = value;
-                  try {
-                    final sp = await SharedPreferences.getInstance();
-                    if (!await sp.setBool(themeTransitionEnabledKey, value)) {
-                      throw StateError('Theme animation preference not saved');
-                    }
-                  } catch (_) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('动画设置已更新，但未能保存')),
-                      );
-                    }
-                  }
-                },
-        );
-      },
-    ),
-  );
-
   SettingsItem _tabletModeItem() => SettingsItem(
     icon: Icons.tablet_mac_outlined,
     title: '平板模式',
@@ -459,39 +352,6 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     ),
   );
-
-  /// OLED 纯黑：画布纯黑省电，卡片 / 弹层保持近黑，靠描边撑住层次。
-  /// 只在深色外观下显示（浅色 / 墨水屏没有可省的黑）。
-  SettingsItem _oledModeItem() => SettingsItem(
-    icon: CupertinoIcons.device_phone_portrait,
-    title: 'OLED 纯黑',
-    rowBuilder: (context) => ValueListenableBuilder<bool>(
-      valueListenable: oledModeNotifier,
-      builder: (context, value, _) => SettingsToggleRow(
-        icon: CupertinoIcons.device_phone_portrait,
-        title: 'OLED 纯黑',
-        description: '大面积纯黑省电，仅在深色外观下生效',
-        value: value,
-        onChanged: (v) => _setOledMode(context, v),
-      ),
-    ),
-  );
-
-  Future<void> _setOledMode(BuildContext context, bool value) async {
-    oledModeNotifier.value = value;
-    try {
-      final sp = await SharedPreferences.getInstance();
-      if (!await sp.setBool(oledModeKey, value)) {
-        throw StateError('OLED preference was not saved');
-      }
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('OLED 纯黑已更新，但未能保存')));
-      }
-    }
-  }
 
   // ── 阅读 ──────────────────────────────────────────────────────────────
 
@@ -573,17 +433,4 @@ class _SettingsPageState extends State<SettingsPage> {
       }
     }
   }
-}
-
-/// 主题模式的可选项：三种深浅色模式 + 墨水屏。墨水屏本不是 ThemeMode，
-/// 但用户眼里它就是第四种外观，所以放进同一个选择器（同 legado）。
-enum _AppearanceChoice {
-  system('跟随系统'),
-  light('浅色'),
-  dark('深色'),
-  eink('墨水屏');
-
-  const _AppearanceChoice(this.label);
-
-  final String label;
 }

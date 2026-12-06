@@ -159,7 +159,6 @@ class _ThemeChoice extends StatelessWidget {
     final theme = WenkuTheme.create(
       outer.brightness,
       eink: einkModeNotifier.value,
-      oled: oledActive(systemBrightness: outer.brightness),
       highContrast: MediaQuery.highContrastOf(context),
       style: style,
     );
@@ -252,8 +251,8 @@ class _ThemeChoice extends StatelessWidget {
 }
 
 /// A 200×276 miniature of each home screen, scaled to the card. Drawn from
-/// blocks rather than screenshots so it follows the live palette (light, dark,
-/// OLED, e-ink) and never depends on network images or library data.
+/// blocks rather than screenshots so it follows the live E-Ink palette and
+/// never depends on network images or library data.
 class _MiniScreen extends StatelessWidget {
   const _MiniScreen({required this.style, required this.scheme});
 
@@ -620,8 +619,7 @@ class _Footnote extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              '经典主题恢复老版首页、封面书架、阅读统计和设置列表。'
-              '两套书架布局分别记忆；阅读配色、明暗、OLED 与墨水屏在「外观」中单独设置。',
+              '经典主题恢复老版首页、封面书架、阅读统计和设置列表。两套书架布局分别记忆。',
               style: TextStyle(
                 fontSize: 11.5,
                 height: 1.5,

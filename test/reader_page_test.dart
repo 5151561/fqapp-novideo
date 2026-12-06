@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
+import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
@@ -136,7 +137,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('chapter-turn transition keeps the outgoing page dimmed', (
+  testWidgets('chapter-turn transition bypasses negative brightness on e-ink', (
     tester,
   ) async {
     setSingleChapterPrefs({
@@ -173,7 +174,7 @@ void main() {
             find.byKey(const ValueKey('reader-negative-brightness-filter')),
           )
           .enabled,
-      isTrue,
+      isFalse,
     );
 
     nextChapter.complete('这是下一章的正文。');
@@ -541,7 +542,7 @@ void main() {
     final frame = tester.widget<ReaderSettingsSheetFrame>(
       find.byType(ReaderSettingsSheetFrame),
     );
-    expect(frame.preset, ReaderThemePreset.light);
+    expect(frame.preset, ReaderThemePreset.eink);
     // 上游目录默认收起搜索，点搜索钮才展开输入框。
     await tester.tap(
       find.byKey(const ValueKey('reader-catalogue-search-toggle')),
@@ -618,6 +619,8 @@ void main() {
   testWidgets('custom background persists after reopening the novel reader', (
     tester,
   ) async {
+    einkModeNotifier.value = false;
+    addTearDown(() => einkModeNotifier.value = true);
     // Real filesystem futures cannot complete in testWidgets' fake async zone.
     final root = (await tester.runAsync(
       () => Directory.systemTemp.createTemp('reader-bg-persist-'),
@@ -682,6 +685,8 @@ void main() {
   testWidgets('custom background remains visible through paged and scroll content', (
     tester,
   ) async {
+    einkModeNotifier.value = false;
+    addTearDown(() => einkModeNotifier.value = true);
     await tester.binding.setSurfaceSize(const Size(320, 560));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final root = (await tester.runAsync(
@@ -713,8 +718,11 @@ void main() {
           final data = (await image.toByteData(
             format: ui.ImageByteFormat.rawRgba,
           ))!;
+          // Sample inside the top vertical margin (verticalPadding = 16) so
+          // the measurement hits the page/bookmark/content wrapper stack
+          // without colliding with static or horizontally sliding text glyphs.
           final x = center.dx.round().clamp(0, image.width - 1);
-          final y = center.dy.round().clamp(0, image.height - 1);
+          final y = 8.clamp(0, image.height - 1);
           final offset = (y * image.width + x) * 4;
           return [
             data.getUint8(offset),
@@ -909,7 +917,7 @@ void main() {
       expect(restored.themePreset, ReaderThemePreset.parchment);
       expect(
         tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor,
-        ReaderThemePreset.parchment.backgroundColor,
+        ReaderThemePreset.eink.backgroundColor,
       );
       expect(tester.takeException(), isNull);
     },

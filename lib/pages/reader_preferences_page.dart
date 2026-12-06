@@ -732,10 +732,7 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
     return palette.dark ? ReaderThemePreset.dark : ReaderThemePreset.light;
   }
 
-  bool get _backgroundLocked {
-    final palette = HomePalette.of(context);
-    return palette.eink || (palette.dark && palette.oled);
-  }
+  bool get _backgroundLocked => HomePalette.of(context).eink;
 
   ReaderThemePreset get _selectedPreset =>
       _backgroundLocked ? _settingsPreset : _value.themePreset;
@@ -881,8 +878,7 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
     final backgroundName =
         _value.customBackgroundColor != null &&
             !_backgroundLocked &&
-            !preset.isEink &&
-            !preset.isOled
+            !preset.isEink
         ? '自定义背景'
         : '${preset.label}背景';
     final semantics = [

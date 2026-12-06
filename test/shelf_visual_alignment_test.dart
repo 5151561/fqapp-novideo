@@ -77,7 +77,7 @@ void main() {
     expect(find.byKey(const Key('shelf-clear-filters')), findsOneWidget);
   });
 
-  testWidgets('今日已读胶囊常规无描边、墨水屏有黑描边', (tester) async {
+  testWidgets('今日已读胶囊在墨水屏下使用纯黑描边', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: WenkuTheme.create(Brightness.light),
@@ -85,21 +85,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    var pill = tester.widget<Container>(
-      find
-          .ancestor(of: find.text('今日已读0分钟'), matching: find.byType(Container))
-          .first,
-    );
-    expect((pill.decoration! as BoxDecoration).border, isNull);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: WenkuTheme.create(Brightness.light, eink: true),
-        home: const Scaffold(body: ShelfTodayReadingPill(minutes: 0)),
-      ),
-    );
-    await tester.pumpAndSettle();
-    pill = tester.widget<Container>(
+    final pill = tester.widget<Container>(
       find
           .ancestor(of: find.text('今日已读0分钟'), matching: find.byType(Container))
           .first,

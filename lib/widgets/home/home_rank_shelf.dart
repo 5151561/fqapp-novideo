@@ -1103,7 +1103,7 @@ class _ShelfPainter extends CustomPainter {
         : (palette.dark ? const Color(0x1AFFFFFF) : const Color(0x29000000));
     final strokeWidth = palette.eink ? 1.0 : 0.8;
 
-    if (pose.weight > 0.05 && !palette.eink && !palette.oled) {
+    if (pose.weight > 0.05 && !palette.eink) {
       canvas.drawOval(
         Rect.fromCenter(
           center: Offset(

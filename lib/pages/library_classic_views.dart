@@ -25,15 +25,14 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
   /// 被滤掉，左右滑切 tab 不会把条子收起来。
   final ValueNotifier<bool> _tabRowCollapsed = ValueNotifier<bool>(false);
 
-  /// 只跟随拖动方向（与底栏 `DockAutoHide` 同一状态机）：下滚收起、
-  /// 上滚露出，回到列表顶部自然会走 forward 分支。
+  /// 只跟随拖动方向：下滚收起、上滚露出，回到列表顶部自然会走 forward 分支。
   ///
   /// 不用 `extentBefore` 做门槛：从顶部开始上推时，第一条
   /// [UserScrollNotification] 带回的 metrics 还是 offset 0（方向通知只在
   /// 方向变化时发），按位移判会永远收不起来。
   ///
-  /// 墨水屏整层短路（同 `DockAutoHide.disabledProbe` 口径）：高度变动
-  /// 意味着全屏重绘，局部刷新的残影代价比多露一行书封更大。
+  /// 墨水屏整层短路：高度变动意味着全屏重绘，局部刷新的残影代价比多露一行
+  /// 书封更大。
   bool _handleClassicUserScroll(UserScrollNotification notification) {
     if (einkModeNotifier.value) return false;
     if (notification.metrics.axis == Axis.horizontal) return false;

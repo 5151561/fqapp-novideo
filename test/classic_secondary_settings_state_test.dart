@@ -39,9 +39,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    einkModeNotifier.value = false;
-    oledModeNotifier.value = false;
-    themeModeNotifier.value = ThemeMode.light;
+    einkModeNotifier.value = true;
     AppLog.instance.resetForTest();
     directory = await Directory.systemTemp.createTemp('fqapp-secondary-state-');
     Hive.init(directory.path);
@@ -51,9 +49,7 @@ void main() {
 
   tearDown(() async {
     AppLog.instance.resetForTest();
-    einkModeNotifier.value = false;
-    oledModeNotifier.value = false;
-    themeModeNotifier.value = ThemeMode.system;
+    einkModeNotifier.value = true;
     SharedPreferences.resetStatic();
     SharedPreferencesStorePlatform.instance =
         InMemorySharedPreferencesStore.empty();
@@ -455,7 +451,7 @@ void main() {
     });
   });
 
-  testWidgets('archive 披露块有高度/箭头动画，减少动态时立即展开', (tester) async {
+  testWidgets('archive 披露块在专用墨水屏模式下立即展开与收起', (tester) async {
     mockBackupChannel(tester);
     await pumpStyled(
       tester,
@@ -469,38 +465,12 @@ void main() {
     final closed = height();
     await tester.tap(find.text('备份包含哪些内容？'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 90));
-    final mid = height();
-    await tester.pumpAndSettle();
     final open = height();
     expect(open, greaterThan(closed + 40));
-    expect(mid, greaterThan(closed));
-    expect(mid, lessThan(open), reason: '中间帧必须是动画高度，不能瞬间跳变');
 
-    // Reduced motion: the block is fully open on the next frame.
-    await tester.tap(find.text('备份包含哪些内容？'));
-    await tester.pumpAndSettle();
-    expect(height(), closed);
-    final store = AppThemeStyleStore()..value = AppThemeStyle.archive;
-    addTearDown(store.dispose);
-    await tester.pumpWidget(
-      AppUiHost(
-        store: store,
-        home: MediaQuery(
-          data: const MediaQueryData(
-            disableAnimations: true,
-            size: Size(400, 700),
-          ),
-          child: const LibraryBackupPage(),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await scrollTo(tester, find.byKey(const ValueKey('backup-help')));
-    final reducedClosed = height();
     await tester.tap(find.text('备份包含哪些内容？'));
     await tester.pump();
-    expect(height(), greaterThan(reducedClosed + 40));
+    expect(height(), closed);
   });
 
   testWidgets('archive 披露块支持 Enter/Space 与 expanded 语义', (tester) async {

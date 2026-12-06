@@ -15,10 +15,6 @@ class HomePalette {
   /// 仍为品牌橙（93 处直接引用），本轮不全量替换，见收尾未验项。
   final bool eink;
 
-  /// OLED 纯黑：画布用纯黑省电，卡片 / 弹层保持近黑，靠描边维持层次。
-  /// 只在深色外观下生效（见 [oledActive]），这里的 `&& dark` 是二重保险。
-  final bool oled;
-
   /// Direct callers retain the archive palette unless they opt into classic.
   final AppThemeStyle style;
   bool get isClassic => style == AppThemeStyle.classic;
@@ -26,24 +22,18 @@ class HomePalette {
   const HomePalette(
     this.dark, {
     this.eink = false,
-    this.oled = false,
     this.style = AppThemeStyle.archive,
   });
 
   factory HomePalette.of(BuildContext context) => HomePalette(
     Theme.of(context).brightness == Brightness.dark,
     eink: einkModeNotifier.value,
-    oled: oledActive(),
     style: AppStyleTokens.of(context).style,
   );
 
   /// 档案纸：2026-11 首页重构后画布取奶白 #F4F3EF，卡面 #FDFCFA。
-  ///
-  /// OLED 纯黑只在深色下多出一档：画布给纯黑省电，卡片 / 弹层退回近黑。
-  /// 写成逐层判断而非嵌套三元，三个候选一眼能数清。
   Color get canvas {
     if (eink) return Colors.white;
-    if (oled && dark) return Colors.black;
     if (isClassic) {
       return dark ? const Color(0xFF151517) : const Color(0xFFF6F6F6);
     }
@@ -52,7 +42,6 @@ class HomePalette {
 
   Color get surface {
     if (eink) return Colors.white;
-    if (oled && dark) return const Color(0xFF0C0C0E);
     if (isClassic) return dark ? const Color(0xFF242427) : Colors.white;
     return dark ? const Color(0xFF242424) : const Color(0xFFFDFCFA);
   }
@@ -71,7 +60,6 @@ class HomePalette {
 
   Color get soft {
     if (eink) return Colors.white;
-    if (oled && dark) return const Color(0xFF141417);
     if (isClassic) {
       return dark ? const Color(0xFF202023) : const Color(0xFFF1EEE9);
     }
@@ -80,7 +68,6 @@ class HomePalette {
 
   Color get line {
     if (eink) return Colors.black;
-    if (oled && dark) return const Color(0xFF2E2E34);
     if (isClassic) {
       return dark ? const Color(0xFF333336) : const Color(0xFFE8E4DE);
     }

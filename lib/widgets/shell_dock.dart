@@ -1,6 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
-import '../services/app_theme.dart';
 import '../services/app_style_tokens.dart';
 import '../services/frame_stats.dart';
 import 'classic_shell_dock.dart';
@@ -15,14 +14,14 @@ class ShellDock extends StatelessWidget {
     super.key,
     required this.selectedIndex,
     required this.onSelected,
-    required this.staticMaterial,
+    this.staticMaterial = false,
     this.animating = false,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
-  /// OLED 纯黑画布时不跑实时折射/模糊，改用上游轻量模式的同色底板。
+  /// 使用上游轻量模式的静态底板。
   final bool staticMaterial;
 
   final bool animating;
@@ -99,6 +98,3 @@ class ShellDock extends StatelessWidget {
     );
   }
 }
-
-/// OLED 纯黑只在深色外观下生效；壳层据此决定是否改用静态底板。
-bool shellDockStaticMaterial() => oledActive();

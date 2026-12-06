@@ -23,14 +23,9 @@ extension _ReaderPagePreferences on _ReaderPageState {
       );
 
   /// 全局墨水屏模式覆盖阅读器显示预设（#15/#9）：开启时阅读器强制纯黑白，
-  /// 不改用户保存的预设，关闭后恢复原预设。夜间切换等仍写保存的预设。
-  ///
-  /// 全局 OLED 纯黑同理：只在深色外观下生效，所以阅读背景强制到夜间预设
-  ///（颜色再由 [ReaderThemeColors.isOled] 降到 #000000），退出深色后回到
-  /// 原预设。
+  /// 不改用户保存的预设。
   ReaderThemePreset get _effectivePreset {
     if (einkModeNotifier.value) return ReaderThemePreset.eink;
-    if (oledActive()) return ReaderThemePreset.dark;
     return _preferences.themePreset;
   }
 
@@ -55,14 +50,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
           eink: true,
           fontWeight: _preferences.fontWeight,
         ),
-      );
-    }
-    // OLED：正文 / 标题颜色同样要走夜间，否则排版层会继续用保存预设的浅色
-    // 纸面正文色，在纯黑底上既刺眼又和背景对不上。
-    if (oledActive()) {
-      return _preferences.copyWith(
-        themePreset: ReaderThemePreset.dark,
-        useCustomImage: false,
       );
     }
     return _preferences;
@@ -439,7 +426,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
         autoTurnActive: _autoTurnTimer != null,
         onAutoTurn: _toggleAutoTurn,
         einkOverride: einkModeNotifier.value,
-        oledOverride: oledActive(),
         onTextReplacement: _showTextReplacement,
         initialSection: section,
         onPreviewChanged: _setSettingsPreview,
@@ -500,12 +486,7 @@ extension _ReaderPagePreferences on _ReaderPageState {
   void _toggleNightTheme() {
     // 全局墨水屏覆盖显示，点夜间不会有任何可见变化，先提示而非静默无响应。
     if (einkModeNotifier.value) {
-      _showMessage('全局墨水屏已开启，先在 设置 → 外观 换成其它主题');
-      return;
-    }
-    // OLED 同理：阅读背景被全局纯黑接管，点夜间看不出变化。
-    if (oledActive()) {
-      _showMessage('全局 OLED 纯黑已开启，先在 设置 → 外观 关闭它再切换背景');
+      _showMessage('全局墨水屏已开启，背景固定为纯黑白');
       return;
     }
     final nextPreset = _preferences.themePreset == ReaderThemePreset.dark

@@ -17,16 +17,12 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    einkModeNotifier.value = false;
-    oledModeNotifier.value = false;
-    themeModeNotifier.value = ThemeMode.light;
+    einkModeNotifier.value = true;
     AppThemeStyleStore.instance.value = AppThemeStyle.archive;
   });
 
   tearDown(() {
-    einkModeNotifier.value = false;
-    oledModeNotifier.value = false;
-    themeModeNotifier.value = ThemeMode.system;
+    einkModeNotifier.value = true;
     AppThemeStyleStore.instance.value = AppThemeStyle.archive;
   });
 

@@ -922,7 +922,7 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('冷启动读取书架直读偏好：关闭时宽屏信息栏显示「查看详情」', (tester) async {
+    testWidgets('冷启动读取书架直读偏好：关闭时进入详情页且墨水屏关闭 3D 书架', (tester) async {
       addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
       // 新进程：内存里还是默认 true，磁盘上用户已关掉书架直读。
       setSingleChapterPrefs({BookOpenPreferences.shelfKey: false});
@@ -936,10 +936,27 @@ void main() {
       await tester.pumpWidget(_app(cache: MemoryChapterCache()));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('archive-shelf-wide')), findsOneWidget);
-      expect(find.text('查看详情'), findsOneWidget);
-      expect(find.text('继续阅读'), findsNothing);
-      expect(find.text('开始阅读'), findsNothing);
+      // 墨水屏下 3D 书架降级为平面网格，且冷启动偏好生效。
+      expect(find.byKey(const ValueKey('archive-shelf-wide')), findsNothing);
+      expect(BookOpenPreferences.instance.shelfDirectReader.value, isFalse);
+      await tester.tap(find.byKey(const ValueKey('shelf-book-book:wide')));
+      for (
+        var attempt = 0;
+        attempt < 20 &&
+            find.byType(DetailPage, skipOffstage: false).evaluate().isEmpty;
+        attempt++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      expect(
+        tester
+            .widget<DetailPage>(find.byType(DetailPage, skipOffstage: false))
+            .autoOpenReader,
+        isFalse,
+      );
       expect(tester.takeException(), isNull);
     });
 

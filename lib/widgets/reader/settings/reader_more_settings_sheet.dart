@@ -22,7 +22,6 @@ Future<ReaderMoreSettingsResult?> showReaderMoreSettings({
   required ReaderPreferences initialValue,
   required ValueChanged<ReaderPreferences> onChanged,
   required bool einkOverride,
-  required bool oledOverride,
   required bool backgroundLocked,
 }) {
   return showModalBottomSheet<ReaderMoreSettingsResult>(
@@ -39,7 +38,6 @@ Future<ReaderMoreSettingsResult?> showReaderMoreSettings({
       initialValue: initialValue,
       onChanged: onChanged,
       einkOverride: einkOverride,
-      oledOverride: oledOverride,
       backgroundLocked: backgroundLocked,
     ),
   );
@@ -51,7 +49,6 @@ class ReaderMoreSettingsSheet extends StatefulWidget {
     required this.initialValue,
     required this.onChanged,
     this.einkOverride = false,
-    this.oledOverride = false,
     this.backgroundLocked = false,
     this.category = ReaderBehaviorCategory.all,
     this.embedded = false,
@@ -61,9 +58,8 @@ class ReaderMoreSettingsSheet extends StatefulWidget {
   final ReaderPreferences initialValue;
   final ValueChanged<ReaderPreferences> onChanged;
 
-  /// 全局墨水屏 / OLED 接管背景时，恢复默认不能悄悄改掉保存的预设。
+  /// 全局墨水屏接管背景时，恢复默认不能悄悄改掉保存的预设。
   final bool einkOverride;
-  final bool oledOverride;
   final bool backgroundLocked;
   final ReaderBehaviorCategory category;
   final bool embedded;
@@ -84,7 +80,6 @@ class _ReaderMoreSettingsSheetState
 
   ReaderThemePreset get _displayPreset {
     if (widget.einkOverride) return ReaderThemePreset.eink;
-    if (widget.oledOverride) return ReaderThemePreset.dark;
     return value.themePreset;
   }
 

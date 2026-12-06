@@ -37,7 +37,6 @@ Future<void> showReaderSettingsSheet({
   required bool autoTurnActive,
   required VoidCallback? onAutoTurn,
   bool einkOverride = false,
-  bool oledOverride = false,
   VoidCallback? onTextReplacement,
   ReaderSettingsSection initialSection = ReaderSettingsSection.all,
   ValueChanged<bool>? onPreviewChanged,
@@ -74,7 +73,6 @@ Future<void> showReaderSettingsSheet({
       autoTurnActive: autoTurnActive,
       onAutoTurn: onAutoTurn,
       einkOverride: einkOverride,
-      oledOverride: oledOverride,
       onTextReplacement: onTextReplacement,
       initialSection: initialSection,
       onPreviewChanged: onPreviewChanged,
@@ -99,7 +97,6 @@ class ReaderAppearanceSheet extends StatefulWidget {
     required this.autoTurnActive,
     required this.onAutoTurn,
     this.einkOverride = false,
-    this.oledOverride = false,
     this.onTextReplacement,
     this.initialSection = ReaderSettingsSection.all,
     this.onPreviewChanged,
@@ -119,7 +116,6 @@ class ReaderAppearanceSheet extends StatefulWidget {
   final bool autoTurnActive;
   final VoidCallback? onAutoTurn;
   final bool einkOverride;
-  final bool oledOverride;
   final VoidCallback? onTextReplacement;
   final ReaderSettingsSection initialSection;
   final ValueChanged<bool>? onPreviewChanged;
@@ -161,12 +157,9 @@ class _ReaderAppearanceSheetState
     };
   }
 
-  ReaderThemePreset get _displayPreset => widget.einkOverride
-      ? ReaderThemePreset.eink
-      : widget.oledOverride
-      ? ReaderThemePreset.dark
-      : value.themePreset;
-  bool get _backgroundLocked => widget.einkOverride || widget.oledOverride;
+  ReaderThemePreset get _displayPreset =>
+      widget.einkOverride ? ReaderThemePreset.eink : value.themePreset;
+  bool get _backgroundLocked => widget.einkOverride;
   bool get _reduceMotion =>
       _displayPreset.isEink ||
       MediaQuery.disableAnimationsOf(context) ||
@@ -517,13 +510,13 @@ class _ReaderAppearanceSheetState
   Widget _classicBackgroundLockNotice(ReaderThemePreset preset) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
     child: Text(
-      widget.einkOverride ? '全局墨水屏模式已开启，背景跟随全局设置' : '全局 OLED 纯黑已开启，背景跟随全局设置',
+      '全局墨水屏模式已开启，背景跟随全局设置',
       style: TextStyle(color: preset.mutedTextColor, fontSize: 12),
     ),
   );
 
   /// Background swatch: a ring on the selected choice, tap disabled while a
-  /// global ink/OLED override owns the preset.
+  /// global e-ink override owns the preset.
   Widget _classicSwatch(
     ReaderThemePreset preset,
     ReaderThemePreset choice,
@@ -791,7 +784,6 @@ class _ReaderAppearanceSheetState
       context: context,
       initialValue: value,
       einkOverride: widget.einkOverride,
-      oledOverride: widget.oledOverride,
       backgroundLocked: _backgroundLocked,
       onChanged: (next) {
         if (!_alive) return;
@@ -914,7 +906,6 @@ class _ReaderAppearanceSheetState
       initialValue: value,
       onChanged: _apply,
       einkOverride: widget.einkOverride,
-      oledOverride: widget.oledOverride,
       backgroundLocked: _backgroundLocked,
       category: category,
       embedded: true,
@@ -965,9 +956,7 @@ class _ReaderAppearanceSheetState
       if (_backgroundLocked)
         _adjustment(
           Text(
-            widget.einkOverride
-                ? '全局墨水屏模式已开启，背景跟随全局设置'
-                : '全局 OLED 纯黑已开启，背景跟随全局设置',
+            '全局墨水屏模式已开启，背景跟随全局设置',
             style: TextStyle(
               color: _displayPreset.mutedTextColor,
               fontSize: 12,

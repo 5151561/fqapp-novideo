@@ -35,8 +35,7 @@ class SettingsCategory {
   final String subtitle;
   final List<SettingsItem> items;
 
-  /// 行会随全局偏好增删的分类（如外观的 OLED）用 builder：分类页每次重建
-  /// 都重新生成行，否则主题切到深色后 OLED 行要退出重进才能看到。
+  /// 行会随全局偏好增删的分类用 builder：分类页每次重建都重新生成行。
   final List<SettingsItem> Function(BuildContext context)? itemsBuilder;
 
   /// When set, tapping the category opens [pageBuilder] directly instead of
@@ -102,8 +101,7 @@ class SettingsCategoryPage extends StatefulWidget {
   final String title;
   final List<SettingsItem> items;
 
-  /// 固定行 items 之外的可选来源：每次 build 重新生成，响应主题 / 墨水屏等
-  /// 全局偏好变化（OLED 行会随深色外观出现或消失）。
+  /// 固定行 items 之外的可选来源：每次 build 重新生成，响应全局偏好变化。
   final List<SettingsItem> Function(BuildContext context)? itemsBuilder;
 
   final String? code;

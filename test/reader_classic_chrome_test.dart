@@ -1012,36 +1012,18 @@ void main() {
     final viewport = find.byKey(const ValueKey('reader-page-surface'));
     final viewportSize = tester.getSize(viewport);
     final panelTop = tester.getTopLeft(panel).dy;
-    final panelHeight = tester.getSize(panel).height;
-    final toolbarTop = tester.getTopLeft(toolbar).dy;
 
-    // 顶栏已不再放独立的“收起”按钮：点正文中央仍走同一条 _toggleControls。
+    // 墨水屏下直接收起到终态，不产生滑出残影帧，正文 viewport 尺寸不变。
     await tester.tapAt(
       tester.getRect(find.byKey(const ValueKey('reader-page-surface'))).center,
     );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 80));
 
-    // 中间帧：底栏向下位移、顶栏向上位移，底板自身尺寸不变。
-    expect(
-      tester.getTopLeft(panel).dy,
-      greaterThan(panelTop),
-      reason: '经典底板必须跟着 _chrome 下滑，不能停在原位',
-    );
-    expect(tester.getSize(panel).height, panelHeight);
-    expect(
-      tester.getTopLeft(toolbar).dy,
-      lessThan(toolbarTop),
-      reason: '顶栏与底板应共用同一条收起动画',
-    );
-    expect(tester.getSize(viewport), viewportSize);
-
-    await tester.pumpAndSettle();
     expect(panel, findsNothing);
     expect(toolbar, findsNothing);
     expect(tester.getSize(viewport), viewportSize);
 
-    // 再次展开也走同一条动画，最后回到展开时的位置。
+    // 再次展开回到展开时的位置。
     await _openControls(tester);
     expect(tester.getTopLeft(panel).dy, panelTop);
 
@@ -1172,11 +1154,7 @@ void main() {
             find.byType(ReaderClassicControls, skipOffstage: false),
           )
           .preset,
-      ReaderThemePreset.dark,
-    );
-    expect(
-      (await SharedPreferences.getInstance()).getString('reader_theme_preset'),
-      'dark',
+      ReaderThemePreset.eink,
     );
 
     // 更多 → 添加书签直接写入当前章，不打开管理面板。
@@ -1583,7 +1561,7 @@ bool _isSolidTopBar(WidgetTester tester) =>
     tester
         .widget<Material>(find.byKey(const ValueKey('reader-classic-toolbar')))
         .color ==
-    ReaderThemePreset.light.panelColor;
+    ReaderThemePreset.eink.panelColor;
 
 class _CountingStore extends MemoryReaderStore {
   int writes = 0;

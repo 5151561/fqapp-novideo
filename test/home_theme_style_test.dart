@@ -55,51 +55,39 @@ void main() {
   });
   tearDown(() => HomeFeedCache.hiveReady = false);
 
-  test('archive defaults and OLED/e-ink priority remain unchanged', () {
-    expect(const HomePalette(false).canvas, const Color(0xFFF4F3EF));
-    expect(const HomePalette(false).surface, const Color(0xFFFDFCFA));
-    expect(const HomePalette(true).canvas, const Color(0xFF191919));
-    expect(const HomePalette(true).surface, const Color(0xFF242424));
+  test('e-ink priority stays pure black and white across styles', () {
     for (final style in AppThemeStyle.values) {
-      final oled = HomePalette(true, oled: true, style: style);
-      expect(oled.canvas, Colors.black);
-      expect(oled.surface, const Color(0xFF0C0C0E));
-      final eink = HomePalette(true, oled: true, eink: true, style: style);
+      final eink = HomePalette(true, eink: true, style: style);
       expect(eink.canvas, Colors.white);
       expect(eink.surface, Colors.white);
       expect(eink.ink, Colors.black);
       expect(eink.line, Colors.black);
-      expect(
-        HomePalette(false, oled: true, style: style).canvas,
-        HomePalette(false, style: style).canvas,
-      );
     }
   });
 
-  testWidgets('classic palette matches f329399 light and dark colours', (
+  testWidgets('classic palette resolves pure B&W e-ink colours', (
     tester,
   ) async {
-    for (final dark in [false, true]) {
-      late HomePalette palette;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: _theme(AppThemeStyle.classic, dark: dark),
-          themeAnimationDuration: Duration.zero,
-          home: Builder(
-            builder: (context) {
-              palette = HomePalette.of(context);
-              return const SizedBox.shrink();
-            },
-          ),
+    late HomePalette palette;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: _theme(AppThemeStyle.classic),
+        themeAnimationDuration: Duration.zero,
+        home: Builder(
+          builder: (context) {
+            palette = HomePalette.of(context);
+            return const SizedBox.shrink();
+          },
         ),
-      );
-      expect(palette.style, AppThemeStyle.classic);
-      expect(palette.canvas, Color(dark ? 0xFF151517 : 0xFFF6F6F6));
-      expect(palette.surface, Color(dark ? 0xFF242427 : 0xFFFFFFFF));
-      expect(palette.ink, Color(dark ? 0xFFF5F1EB : 0xFF262522));
-      expect(palette.muted, Color(dark ? 0xFFA7A39E : 0xFF706C66));
-      expect(palette.grid, Colors.transparent);
-    }
+      ),
+    );
+    expect(palette.style, AppThemeStyle.classic);
+    expect(palette.eink, isTrue);
+    expect(palette.canvas, Colors.white);
+    expect(palette.surface, Colors.white);
+    expect(palette.ink, Colors.black);
+    expect(palette.muted, Colors.black);
+    expect(palette.grid, Colors.transparent);
   });
 
   for (final scale in [1.0, 1.8]) {

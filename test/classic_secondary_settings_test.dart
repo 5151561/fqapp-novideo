@@ -49,9 +49,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    einkModeNotifier.value = false;
-    oledModeNotifier.value = false;
-    themeModeNotifier.value = ThemeMode.light;
+    einkModeNotifier.value = true;
     // Local stores back the statistics and backup pages. Initialise them
     // outside the fake-async test body: real file IO never completes there.
     directory = await Directory.systemTemp.createTemp('fqapp-secondary-');
@@ -61,9 +59,7 @@ void main() {
   });
 
   tearDown(() async {
-    einkModeNotifier.value = false;
-    oledModeNotifier.value = false;
-    themeModeNotifier.value = ThemeMode.system;
+    einkModeNotifier.value = true;
     await Hive.close().timeout(
       const Duration(seconds: 10),
       onTimeout: () => const <void>[],

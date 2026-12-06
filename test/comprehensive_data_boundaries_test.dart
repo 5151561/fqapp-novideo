@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:hive_ce/hive.dart';
@@ -23,7 +22,7 @@ void main() {
       // Hive rejects the oversized key after an earlier valid entry has been
       // persisted. This is an actual partial migration, with no fake store.
       SharedPreferences.setMockInitialValues({
-        themeModeKey: 'dark',
+        'unrelated_pref_key': 'keep',
         'hist': jsonEncode([
           {'id': oversizedId, 'title': 'invalid key'},
           {'id': 'kept-book', 'kind': 'book', 'position': 73.5},
@@ -83,7 +82,7 @@ void main() {
           final preferences = await SharedPreferences.getInstance();
           expect(preferences.containsKey('hist'), isFalse);
           expect(preferences.containsKey('read_time_map'), !clearAll);
-          expect(preferences.getString(themeModeKey), 'dark');
+          expect(preferences.getString('unrelated_pref_key'), 'keep');
         },
       );
     }
@@ -151,8 +150,10 @@ void main() {
                     }),
             );
             expect(
-              (await SharedPreferences.getInstance()).getString(themeModeKey),
-              'dark',
+              (await SharedPreferences.getInstance()).getString(
+                'unrelated_pref_key',
+              ),
+              'keep',
             );
           },
         );

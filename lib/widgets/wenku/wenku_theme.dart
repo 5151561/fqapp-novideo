@@ -26,21 +26,15 @@ abstract final class WenkuMotion {
 /// ported Wenku8 surfaces below [WenkuScope].
 @immutable
 class WenkuAppearance extends ThemeExtension<WenkuAppearance> {
-  const WenkuAppearance({
-    required this.eink,
-    required this.oled,
-    required this.highContrast,
-  });
+  const WenkuAppearance({required this.eink, required this.highContrast});
 
   final bool eink;
-  final bool oled;
   final bool highContrast;
 
   @override
-  WenkuAppearance copyWith({bool? eink, bool? oled, bool? highContrast}) =>
+  WenkuAppearance copyWith({bool? eink, bool? highContrast}) =>
       WenkuAppearance(
         eink: eink ?? this.eink,
-        oled: oled ?? this.oled,
         highContrast: highContrast ?? this.highContrast,
       );
 
@@ -49,7 +43,6 @@ class WenkuAppearance extends ThemeExtension<WenkuAppearance> {
       ? this
       : WenkuAppearance(
           eink: t < .5 ? eink : other.eink,
-          oled: t < .5 ? oled : other.oled,
           highContrast: t < .5 ? highContrast : other.highContrast,
         );
 }
@@ -83,7 +76,6 @@ class WenkuTonalColors extends ThemeExtension<WenkuTonalColors> {
   factory WenkuTonalColors.forScheme(
     ColorScheme scheme, {
     required bool eink,
-    required bool oled,
     required bool highContrast,
     AppThemeStyle style = AppThemeStyle.archive,
   }) {
@@ -99,19 +91,6 @@ class WenkuTonalColors extends ThemeExtension<WenkuTonalColors> {
         track: Colors.black,
         thumb: Colors.white,
         action: Colors.black,
-      );
-    }
-    if (oled) {
-      return WenkuTonalColors(
-        pageStart: Colors.black,
-        pageEnd: scheme.surfaceContainerLowest,
-        milk: scheme.surfaceContainerLowest,
-        darkMilk: scheme.onSurface,
-        glassSurface: scheme.surface,
-        active: scheme.onSurface,
-        track: scheme.surfaceContainerHighest,
-        thumb: scheme.onSurface,
-        action: scheme.onSurface,
       );
     }
     if (style == AppThemeStyle.classic) {
@@ -197,14 +176,13 @@ abstract final class WenkuTheme {
 
   static WenkuAppearance appearanceOf(BuildContext context) =>
       Theme.of(context).extension<WenkuAppearance>() ??
-      const WenkuAppearance(eink: false, oled: false, highContrast: false);
+      const WenkuAppearance(eink: true, highContrast: false);
 
   static bool isEinkOf(BuildContext context) => appearanceOf(context).eink;
 
   static ThemeData create(
     Brightness requestedBrightness, {
-    bool eink = false,
-    bool oled = false,
+    bool eink = true,
     bool highContrast = false,
     AppThemeStyle style = AppThemeStyle.archive,
   }) {
@@ -212,50 +190,16 @@ abstract final class WenkuTheme {
       return _withWenkuExtensions(
         AppTheme.createTheme(Brightness.light, einkMode: true, style: style),
         eink: true,
-        oled: false,
         highContrast: highContrast,
         style: style,
       );
     }
     if (style == AppThemeStyle.classic) {
       return _withWenkuExtensions(
-        AppTheme.createTheme(requestedBrightness, oledMode: oled, style: style),
+        AppTheme.createTheme(requestedBrightness, style: style),
         eink: false,
-        oled: oled && requestedBrightness == Brightness.dark,
         highContrast: highContrast,
         style: style,
-      );
-    }
-    if (oled && requestedBrightness == Brightness.dark) {
-      // Keep the archive's monochrome accents; only fqapp's OLED surfaces
-      // (pure-black canvas, near-black plates, brighter outlines) replace
-      // the upstream dark greys. fqapp's own OLED theme carries its orange
-      // product accent, which upstream never shows.
-      final archive = create(Brightness.dark, highContrast: highContrast);
-      final pure = AppTheme.createTheme(
-        Brightness.dark,
-        oledMode: true,
-      ).colorScheme;
-      final scheme = archive.colorScheme.copyWith(
-        surface: pure.surface,
-        surfaceDim: Colors.black,
-        surfaceContainerLowest: pure.surfaceContainerLowest,
-        surfaceContainerLow: pure.surfaceContainerLow,
-        surfaceContainer: pure.surfaceContainer,
-        surfaceContainerHigh: pure.surfaceContainerHigh,
-        surfaceContainerHighest: pure.surfaceContainerHighest,
-        outline: pure.outline,
-        outlineVariant: pure.outlineVariant,
-      );
-      return _withWenkuExtensions(
-        archive.copyWith(
-          colorScheme: scheme,
-          scaffoldBackgroundColor: Colors.black,
-          dividerColor: pure.outlineVariant,
-        ),
-        eink: false,
-        oled: true,
-        highContrast: highContrast,
       );
     }
 
@@ -332,7 +276,6 @@ abstract final class WenkuTheme {
     return _withWenkuExtensions(
       theme,
       eink: false,
-      oled: false,
       highContrast: highContrast,
     );
   }
@@ -340,18 +283,16 @@ abstract final class WenkuTheme {
   static ThemeData _withWenkuExtensions(
     ThemeData theme, {
     required bool eink,
-    required bool oled,
     required bool highContrast,
     AppThemeStyle style = AppThemeStyle.archive,
   }) => theme.copyWith(
     extensions: [
       ...theme.extensions.values,
       AppStyleTokens.forStyle(style),
-      WenkuAppearance(eink: eink, oled: oled, highContrast: highContrast),
+      WenkuAppearance(eink: eink, highContrast: highContrast),
       WenkuTonalColors.forScheme(
         theme.colorScheme,
         eink: eink,
-        oled: oled,
         highContrast: highContrast,
         style: style,
       ),
@@ -450,7 +391,6 @@ class _WenkuScopeState extends State<WenkuScope>
         const MediaQueryData(size: Size(800, 600));
     final outer = Theme.of(context);
     final eink = einkModeNotifier.value;
-    final oled = !eink && oledActive(systemBrightness: outer.brightness);
     final highContrast = widget.highContrast ?? media.highContrast;
     final reduceMotion = widget.reduceMotion ?? media.disableAnimations;
     final disableAnimations =
@@ -464,7 +404,6 @@ class _WenkuScopeState extends State<WenkuScope>
     final theme = WenkuTheme.create(
       outer.brightness,
       eink: eink,
-      oled: oled,
       highContrast: highContrast,
       style: AppStyleTokens.of(context).style,
     );
@@ -480,7 +419,6 @@ class _WenkuScopeState extends State<WenkuScope>
             enabled: !disableAnimations,
             child: _WenkuScopeMarker(
               eink: eink,
-              oled: oled,
               highContrast: highContrast,
               child: widget.child,
             ),
@@ -494,18 +432,14 @@ class _WenkuScopeState extends State<WenkuScope>
 class _WenkuScopeMarker extends InheritedWidget {
   const _WenkuScopeMarker({
     required this.eink,
-    required this.oled,
     required this.highContrast,
     required super.child,
   });
 
   final bool eink;
-  final bool oled;
   final bool highContrast;
 
   @override
   bool updateShouldNotify(_WenkuScopeMarker oldWidget) =>
-      eink != oldWidget.eink ||
-      oled != oldWidget.oled ||
-      highContrast != oldWidget.highContrast;
+      eink != oldWidget.eink || highContrast != oldWidget.highContrast;
 }

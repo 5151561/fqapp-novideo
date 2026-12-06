@@ -402,26 +402,28 @@ class _DetailArchiveSynopsisState extends State<DetailArchiveSynopsis> {
         )..layout(maxWidth: constraints.maxWidth);
         final expandable = painter.didExceedMaxLines;
         painter.dispose();
+        final description = CopyableText(
+          widget.text,
+          textKey: const Key('detail_description_text'),
+          maxLines: _isExpanded ? null : 3,
+          overflow: _isExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
+          style: style,
+        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             sectionHeader(context, '简介', ''),
             const SizedBox(height: 14),
-            AnimatedSize(
-              duration: reduceMotion ? Duration.zero : WenkuMotion.enter,
-              reverseDuration: reduceMotion ? Duration.zero : WenkuMotion.exit,
-              alignment: Alignment.topLeft,
-              curve: WenkuMotion.ease,
-              child: CopyableText(
-                widget.text,
-                textKey: const Key('detail_description_text'),
-                maxLines: _isExpanded ? null : 3,
-                overflow: _isExpanded
-                    ? TextOverflow.visible
-                    : TextOverflow.ellipsis,
-                style: style,
+            if (reduceMotion)
+              description
+            else
+              AnimatedSize(
+                duration: WenkuMotion.enter,
+                reverseDuration: WenkuMotion.exit,
+                alignment: Alignment.topLeft,
+                curve: WenkuMotion.ease,
+                child: description,
               ),
-            ),
             if (expandable)
               Padding(
                 padding: const EdgeInsets.only(top: 8),

@@ -244,6 +244,9 @@ void main() {
         reason: label,
       );
       expect(chapterLoads, loadsBeforeSwitch, reason: label);
+      final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+      expect(app.themeMode, ThemeMode.light, reason: label);
+      expect(app.themeAnimationDuration, Duration.zero, reason: label);
       expect(find.byType(AppUiScope), findsOneWidget, reason: label);
 
       // Real contexts: the shell, both visited tabs, the home tab and the
@@ -317,6 +320,11 @@ void _expectLiveScope(
     AppUiScope.presentationOf(context).isClassic,
     expected == AppThemeStyle.classic,
     reason: '$label: presentation',
+  );
+  expect(
+    MediaQuery.disableAnimationsOf(context),
+    isTrue,
+    reason: '$label: global E-Ink disableAnimations',
   );
 }
 

@@ -10,7 +10,6 @@ import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/widgets/settings/settings_archive_page.dart';
 import 'package:fqapp/widgets/settings/settings_widgets.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
-import 'package:fqapp/widgets/shelf/shelf_design.dart';
 
 /// 设置与「我的」的 Wenku8 档案化收敛：首页是 ArchiveMasthead + 分类
 /// FeatureEntry，分类页是 ArchiveFeaturePage + ContentPanel，控制件走
@@ -20,23 +19,17 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    einkModeNotifier.value = false;
-    oledModeNotifier.value = false;
-    themeModeNotifier.value = ThemeMode.light;
-    themeTransitionEnabledNotifier.value = true;
+    einkModeNotifier.value = true;
   });
 
   tearDown(() {
-    einkModeNotifier.value = false;
-    oledModeNotifier.value = false;
-    themeModeNotifier.value = ThemeMode.system;
-    themeTransitionEnabledNotifier.value = true;
+    einkModeNotifier.value = true;
   });
 
-  Future<void> pumpSettings(WidgetTester tester, {bool eink = false}) async {
+  Future<void> pumpSettings(WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.createTheme(Brightness.light, einkMode: eink),
+        theme: AppTheme.createTheme(Brightness.light),
         home: const SettingsPage(),
       ),
     );
@@ -70,21 +63,10 @@ void main() {
     await tester.tap(find.text('外观'));
     await tester.pumpAndSettle();
     expect(find.byType(SettingsArchivePage), findsOneWidget);
-    expect(find.text('主题模式'), findsOneWidget);
-    expect(find.text('浅色'), findsOneWidget);
-    expect(find.text('主题切换动画'), findsOneWidget);
-    await tester.tap(find.text('主题切换动画'));
-    await tester.pumpAndSettle();
-    expect(themeTransitionEnabledNotifier.value, isFalse);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool(themeTransitionEnabledKey), isFalse);
-    einkModeNotifier.value = true;
-    await tester.pumpAndSettle();
-    expect(find.text('墨水屏模式下自动禁用'), findsOneWidget);
-    await tester.tap(find.text('主题切换动画'));
-    await tester.pumpAndSettle();
-    expect(themeTransitionEnabledNotifier.value, isFalse);
-    expect(prefs.getBool(themeTransitionEnabledKey), isFalse);
+    expect(find.text('平板模式'), findsOneWidget);
+    expect(find.text('主题模式'), findsNothing);
+    expect(find.text('主题切换动画'), findsNothing);
+    expect(find.text('OLED 纯黑'), findsNothing);
   });
 
   testWidgets('设置首页可滚动到「关于」并打开关于页', (tester) async {
@@ -102,7 +84,7 @@ void main() {
 
   testWidgets('墨水屏下设置首页与分类页保持纯黑白可读', (tester) async {
     einkModeNotifier.value = true;
-    await pumpSettings(tester, eink: true);
+    await pumpSettings(tester);
 
     expect(find.byType(ArchiveMasthead), findsOneWidget);
     // 分类卡片白底；图标没有调色板着色，落到纯黑。
@@ -124,12 +106,10 @@ void main() {
     await tester.tap(find.text('外观'));
     await tester.pumpAndSettle();
 
-    expect(find.text('主题模式'), findsOneWidget);
-    // 墨水屏优先级最高，主题模式的当前值显示「墨水屏」；尾部值渲染为纯黑。
-    final value = find.text('墨水屏');
-    expect(value, findsOneWidget);
+    expect(find.text('平板模式'), findsOneWidget);
+    final label = find.text('平板模式');
     final rendered = tester.widget<RichText>(
-      find.descendant(of: value, matching: find.byType(RichText)).first,
+      find.descendant(of: label, matching: find.byType(RichText)).first,
     );
     expect((rendered.text as TextSpan).style?.color, Colors.black);
     expect(tester.takeException(), isNull);
@@ -150,7 +130,11 @@ void main() {
     );
     expect(
       confirm.style?.foregroundColor?.resolve(<WidgetState>{}),
-      ShelfTokens.deleteRed,
+      Colors.black,
+    );
+    expect(
+      confirm.style?.side?.resolve(<WidgetState>{}),
+      const BorderSide(color: Colors.black, width: 1),
     );
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
@@ -176,8 +160,8 @@ void main() {
     ).colorScheme;
     final dotColor = (dot.decoration! as BoxDecoration).color;
     expect(dotColor, scheme.onSurfaceVariant);
+    expect(dotColor, Colors.black);
     expect(dotColor, isNot(Colors.green), reason: '停止状态不再使用 Material 绿');
-    expect(dotColor, isNot(scheme.error), reason: '停止状态不再使用 error 红');
     expect(
       find.byWidgetPredicate(
         (widget) => widget is AppGlassSwitch && widget.semanticLabel == '局域网共享',

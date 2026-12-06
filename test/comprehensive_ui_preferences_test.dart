@@ -14,7 +14,6 @@ import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
-import 'package:fqapp/services/app_theme.dart';
 
 void main() {
   late Directory directory;
@@ -122,29 +121,6 @@ void main() {
     expect(find.byKey(const Key('shelf-view-list')), findsOneWidget);
     expect(find.text('书架保留的书'), findsWidgets);
     expect(find.text('布局已更新，但未能保存'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('U02 rejected theme write applies the choice with feedback', (
-    tester,
-  ) async {
-    _failPreferenceWrites();
-    final originalMode = themeModeNotifier.value;
-    themeModeNotifier.value = ThemeMode.system;
-    addTearDown(() async {
-      await tester.pumpWidget(const SizedBox.shrink());
-      themeModeNotifier.value = originalMode;
-    });
-    await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
-    await tester.tap(find.text('外观'));
-    await tester.pumpAndSettle();
-    // 深色是「主题模式」里的一个选项，不再是独立的「深色模式」开关。
-    await tester.tap(find.text('主题模式'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('深色'));
-    await tester.pumpAndSettle();
-    expect(themeModeNotifier.value, ThemeMode.dark);
-    expect(find.text('外观已更新，但未能保存'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

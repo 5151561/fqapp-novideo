@@ -10,7 +10,6 @@ import 'package:fqapp/pages/home_page.dart';
 import 'package:fqapp/pages/home_provider.dart';
 import 'package:fqapp/services/api_client.dart';
 import 'package:fqapp/widgets/home/home_archive.dart';
-import 'package:fqapp/widgets/home/home_design.dart';
 import 'package:fqapp/widgets/home/home_masthead.dart';
 import 'package:fqapp/widgets/home/home_rank_shelf.dart';
 import 'package:fqapp/widgets/home/home_skeleton.dart';
@@ -712,10 +711,10 @@ void main() {
       return (box.decoration as BoxDecoration).color!;
     }
 
-    expect(canvasOf(), const HomePalette(false).canvas);
+    expect(canvasOf(), Colors.white);
     mode.value = ThemeMode.dark;
     await tester.pumpAndSettle();
-    expect(canvasOf(), const HomePalette(true).canvas);
+    expect(canvasOf(), Colors.white);
     expect(tester.takeException(), isNull);
   });
 

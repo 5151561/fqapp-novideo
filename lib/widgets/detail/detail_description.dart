@@ -139,27 +139,30 @@ class _DetailDescriptionState extends State<DetailDescription> {
                     )..layout(maxWidth: constraints.maxWidth);
                     final canExpand = measure.didExceedMaxLines;
                     measure.dispose();
+                    final description = CopyableText(
+                      widget.text,
+                      textKey: const Key('detail_description_text'),
+                      maxLines: _isExpanded ? null : 3,
+                      overflow: _isExpanded
+                          ? TextOverflow.visible
+                          : TextOverflow.ellipsis,
+                      style: style,
+                    );
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // #477：长按简介复制全文（折叠态复制的是完整简介，不是截断的三行；
-                        // 取舍见 CopyableText）。AnimatedSize 与省略号都不受影响。
-                        AnimatedSize(
-                          duration: MediaQuery.disableAnimationsOf(context)
-                              ? Duration.zero
-                              : WenkuMotion.enter,
-                          curve: WenkuMotion.ease,
-                          alignment: Alignment.topCenter,
-                          child: CopyableText(
-                            widget.text,
-                            textKey: const Key('detail_description_text'),
-                            maxLines: _isExpanded ? null : 3,
-                            overflow: _isExpanded
-                                ? TextOverflow.visible
-                                : TextOverflow.ellipsis,
-                            style: style,
+                        // 取舍见 CopyableText）。零时长不进 AnimatedSize，避免
+                        // RenderAnimatedSize 在 performLayout 内同步触发 markNeedsLayout。
+                        if (MediaQuery.disableAnimationsOf(context))
+                          description
+                        else
+                          AnimatedSize(
+                            duration: WenkuMotion.enter,
+                            curve: WenkuMotion.ease,
+                            alignment: Alignment.topCenter,
+                            child: description,
                           ),
-                        ),
                         if (canExpand)
                           classicPhone
                               ? ConstrainedBox(

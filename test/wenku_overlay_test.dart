@@ -545,9 +545,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final einkTheme = ThemeData(
-      extensions: const [
-        WenkuAppearance(eink: true, oled: false, highContrast: false),
-      ],
+      extensions: const [WenkuAppearance(eink: true, highContrast: false)],
     );
     await tester.pumpWidget(_host(const SizedBox.shrink(), theme: einkTheme));
     await _openSheet<void>(

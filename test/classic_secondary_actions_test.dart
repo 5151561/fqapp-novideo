@@ -42,8 +42,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     AppLog.instance.resetForTest();
-    einkModeNotifier.value = false;
-    themeModeNotifier.value = ThemeMode.system;
+    einkModeNotifier.value = true;
     directory = await Directory.systemTemp.createTemp(
       'fqapp-secondary-actions-',
     );
@@ -55,8 +54,7 @@ void main() {
 
   tearDown(() async {
     AppLog.instance.resetForTest();
-    einkModeNotifier.value = false;
-    themeModeNotifier.value = ThemeMode.system;
+    einkModeNotifier.value = true;
     await ShelfGroupStore.instance.whenIdle();
     await Hive.close().timeout(
       const Duration(seconds: 10),

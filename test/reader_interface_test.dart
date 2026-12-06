@@ -149,13 +149,14 @@ void main() {
     expect(device.calls, contains('brightness:false:0.3'));
     expect((await ReaderPreferences.load()).followSystemBrightness, isFalse);
     await setReaderSliderValue(tester, 'reader-negative-brightness', 0.45);
+    // 墨水屏下白点压暗滤镜被短路，白页不变灰。
     expect(
       tester
           .widget<ImageFiltered>(
             find.byKey(const ValueKey('reader-negative-brightness-filter')),
           )
           .enabled,
-      isTrue,
+      isFalse,
     );
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     await tester.pump();
@@ -214,7 +215,7 @@ void main() {
   );
 
   testWidgets(
-    'night directory uses the reader palette instead of the app day theme',
+    'directory stays pure e-ink light theme even with saved dark preset',
     (tester) async {
       setSingleChapterPrefs({
         'reader_theme_preset': 'dark',
@@ -228,7 +229,11 @@ void main() {
       final directory = find.text('目录');
       expect(
         Theme.of(tester.element(directory)).colorScheme.brightness,
-        Brightness.dark,
+        Brightness.light,
+      );
+      expect(
+        Theme.of(tester.element(directory)).colorScheme.surface,
+        Colors.white,
       );
       await tester.tap(
         find.descendant(

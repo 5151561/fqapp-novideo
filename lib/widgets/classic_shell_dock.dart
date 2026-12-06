@@ -289,11 +289,8 @@ class _ClassicShellDockState extends State<ClassicShellDock> {
     final palette = HomePalette.of(context);
     final glassDark = palette.dark;
     final eink = einkModeNotifier.value;
-    final oled = oledActive();
     final surfaceColor = eink
         ? Colors.white
-        : oled
-        ? const Color(0xFF0C0C0E)
         : glassDark
         ? const Color(0xFF161619)
         : Colors.white;

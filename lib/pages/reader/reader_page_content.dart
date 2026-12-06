@@ -13,7 +13,8 @@ extension _ReaderPageContent on _ReaderPageState {
         child: ImageFiltered(
           key: const ValueKey('reader-negative-brightness-filter'),
           imageFilter: _readerWhitePointFilter(_preferences.negativeBrightness),
-          enabled: _preferences.negativeBrightness > 0,
+          enabled:
+              !einkModeNotifier.value && _preferences.negativeBrightness > 0,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -108,7 +109,9 @@ extension _ReaderPageContent on _ReaderPageState {
                   imageFilter: _readerWhitePointFilter(
                     _preferences.negativeBrightness,
                   ),
-                  enabled: _preferences.negativeBrightness > 0,
+                  enabled:
+                      !einkModeNotifier.value &&
+                      _preferences.negativeBrightness > 0,
                   child: ColoredBox(
                     color: _effectiveBackgroundColor,
                     child: _paged
