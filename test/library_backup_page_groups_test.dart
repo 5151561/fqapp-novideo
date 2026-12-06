@@ -138,7 +138,14 @@ void main() {
   testWidgets('per-book export explains unavailable AI storage', (
     tester,
   ) async {
-    await tester.runAsync(AiStore.instance.init);
+    await tester.runAsync(() async {
+      // Missing secure keys no longer disable plaintext AI storage. Block the
+      // actual box file to retain coverage of the unavailable-storage state.
+      await Directory(
+        '${directory.path}/${AiStore.formalBoxName}.hive',
+      ).create();
+      await AiStore.instance.init();
+    });
     expect(AiStore.instance.isAvailable, isFalse);
     await pumpPage(tester);
     await tester.ensureVisible(find.text('按书导出 AI 资产'));

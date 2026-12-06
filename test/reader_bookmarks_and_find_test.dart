@@ -560,6 +560,9 @@ class _FaultyHive implements HiveInterface {
   @override
   dynamic noSuchMethod(Invocation invocation) {
     if (failOpen) throw StateError('open failed');
+    if (invocation.memberName == #openBox) {
+      return Future<Box<dynamic>>.value(wrapped);
+    }
     if (invocation.memberName == #isBoxOpen) return true;
     if (invocation.memberName == #box) return wrapped;
     return super.noSuchMethod(invocation);
