@@ -38,7 +38,6 @@ class ReadingNow {
   });
 
   factory ReadingNow.fromHistory(Map<String, dynamic> entry) {
-    final audio = entry['kind']?.toString() == 'audio';
     final value = ((entry['progress'] as num?)?.toDouble() ?? 0.0).clamp(
       0.0,
       1.0,
@@ -47,11 +46,11 @@ class ReadingNow {
         (entry['lastChapterTitle'] ?? entry['chapterTitle'])?.toString() ?? '';
     final String detail;
     if (chapter.isNotEmpty) {
-      detail = '${audio ? '听到' : '读到'} $chapter';
+      detail = '读到 $chapter';
     } else if (value > 0) {
-      detail = '${audio ? '已听' : '已读'} ${(value * 100).toInt()}%';
+      detail = '已读 ${(value * 100).toInt()}%';
     } else {
-      detail = audio ? '上次收听' : '上次阅读';
+      detail = '上次阅读';
     }
     return ReadingNow(
       item: MediaItem(
@@ -66,7 +65,7 @@ class ReadingNow {
         seriesId: entry['seriesId']?.toString(),
         episodeId: entry['episodeId']?.toString(),
       ),
-      verb: audio ? '继续收听' : '继续阅读',
+      verb: '继续阅读',
       detail: detail,
       progress: value,
       detailIsProgress: chapter.isEmpty && value > 0,
@@ -74,14 +73,14 @@ class ReadingNow {
   }
 }
 
-/// The most recent book (or audiobook) in history. 推荐页以书为主，最近看过
-/// 的短剧不会顶掉这一条——直接跳过，取下一本书。
+/// The most recent book in history. 推荐页以书为主，其它类型的记录直接
+/// 跳过，取下一本书。
 Map<String, dynamic>? latestHistoryBook() {
   final store = LibraryStore.instance;
   if (!store.isInitialized) return null;
   for (final entry in store.historySnapshot()) {
     final kind = entry['kind']?.toString() ?? 'book';
-    if (kind == 'book' || kind == 'audio') return entry;
+    if (kind == 'book') return entry;
   }
   return null;
 }

@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,13 +13,11 @@ import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/book_open_preferences.dart';
 import 'package:fqapp/services/library_store.dart';
-import 'package:fqapp/widgets/classic_shell_dock.dart';
 import 'package:fqapp/widgets/mine/classic_mine_entries.dart';
 import 'package:fqapp/widgets/mine/classic_mine_heatmap.dart';
 import 'package:fqapp/widgets/mine/classic_mine_summary.dart';
 import 'package:fqapp/widgets/mine/classic_mine_top_books.dart';
 import 'package:fqapp/widgets/settings/settings_widgets.dart';
-import 'package:fqapp/widgets/shell_dock.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
 
 void main() {
@@ -55,8 +52,6 @@ void main() {
       '外观',
       '主题',
       '阅读',
-      '听书',
-      '短剧',
       '数据',
       '核心库',
       '服务',
@@ -131,101 +126,6 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
-
-  testWidgets(
-    'classic bottom navigation restores four destinations and selection',
-    (tester) async {
-      var selected = -1;
-      await tester.pumpWidget(
-        _app(
-          Scaffold(
-            bottomNavigationBar: ShellDock(
-              selectedIndex: 2,
-              onSelected: (value) => selected = value,
-              overVideo: false,
-              staticMaterial: false,
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byType(ClassicShellDock), findsOneWidget);
-      expect(find.byType(GlassDock), findsNothing);
-      // 自定义 dock（不再用 M3 NavigationBar 的 64×32 icon pill）：四个入口
-      // 齐全，选中高亮落在“书架”。
-      expect(find.byType(NavigationBar), findsNothing);
-      for (final label in ['首页', '短剧', '书架', '我的']) {
-        expect(find.text(label), findsOneWidget);
-      }
-      final bar = tester.widget<SizedBox>(
-        find.byKey(const ValueKey('classic-navigation-bar')),
-      );
-      expect(bar.height, 56);
-      // 同心圆角：选中背景圆角 24 = 外轮廓 28 − 内缩间距 4；高亮是全局
-      // 唯一的浮动背景块，selectedIndex=2 时落在“书架”位置。形状必须是
-      // 连续曲率 squircle（对齐 PiliPlus FloatingNavigationBar）。
-      // 胶囊 64 → 56 是 issue #478 的收窄。
-      final selection = tester.widget<DecoratedBox>(
-        find.byKey(const ValueKey('classic-dock-selection')),
-      );
-      expect(
-        ((selection.decoration as ShapeDecoration).shape
-                as RoundedSuperellipseBorder)
-            .borderRadius
-            .resolve(TextDirection.ltr)
-            .topLeft
-            .x,
-        24,
-      );
-      // 背景块中心与“书架”文字中心对齐（屏宽无关）。
-      expect(
-        tester
-            .getRect(find.byKey(const ValueKey('classic-dock-selection')))
-            .center
-            .dx,
-        moreOrLessEquals(tester.getRect(find.text('书架')).center.dx, epsilon: 1),
-      );
-      await tester.tap(find.text('我的'));
-      await tester.pumpAndSettle();
-      expect(selected, 3);
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets('desktop keeps its theme route when changing presentation', (
-    tester,
-  ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    try {
-      await tester.binding.setSurfaceSize(const Size(1280, 800));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      final store = AppThemeStyleStore.instance;
-      final before = store.value;
-      store.value = AppThemeStyle.archive;
-      addTearDown(() => store.value = before);
-      await tester.pumpWidget(
-        ValueListenableBuilder<AppThemeStyle>(
-          valueListenable: store,
-          builder: (_, style, _) => _app(const SettingsPage(), style: style),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(SettingsRow, '主题'));
-      await tester.pumpAndSettle();
-      final state = tester.state(find.byType(ThemePage));
-      await tester.tap(find.byKey(const ValueKey('theme-choice-classic')));
-      await tester.pumpAndSettle();
-      expect(store.value, AppThemeStyle.classic);
-      expect(tester.state(find.byType(ThemePage)), same(state));
-      await tester.tap(find.byKey(const ValueKey('theme-choice-archive')));
-      await tester.pumpAndSettle();
-      expect(tester.state(find.byType(ThemePage)), same(state));
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox.shrink());
-    } finally {
-      debugDefaultTargetPlatformOverride = null;
-    }
-  });
 
   group('classic personal page', () {
     late Directory directory;

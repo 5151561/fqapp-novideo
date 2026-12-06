@@ -1,4 +1,4 @@
-import '../services/drama_feature_preferences.dart';
+import '../services/supported_media.dart';
 import '../widgets/tablet_layout.dart';
 import 'dart:async';
 
@@ -26,7 +26,6 @@ import '../services/cached_library.dart';
 import '../services/shell_visibility.dart';
 import '../services/classic_shelf_layout.dart';
 import '../services/connectivity_status.dart';
-import '../services/desktop_platform.dart';
 import '../services/imported_book_store.dart';
 import '../services/haptic_preferences.dart';
 import '../services/library_store.dart';
@@ -38,8 +37,6 @@ import '../services/shelf_store.dart';
 import '../services/shelf_view_store.dart';
 import '../services/update_check_gate.dart';
 import '../widgets/bookshelf_card.dart';
-import '../widgets/desktop_shell_scope.dart';
-import '../widgets/home/home_chip.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/shelf/book_collection_tiles.dart';
 import '../widgets/shelf/shelf_collection_view.dart';
@@ -80,16 +77,9 @@ part 'library_shelf_entry.dart';
 part 'library_shelf_views.dart';
 part 'library_shelf_widgets.dart';
 
-/// 顶栏一级 tab 的官方文案（amg.xml 的 SlidingTabLayout；顺序同官方
-/// 书架页：书架 / 历史 / 收藏）。官方还有「圈子」，本地无此功能不设。
-
 /// 经典主题 tab 下划线在两个标签之间滑动所需的时间。它比文字动画长，因为
 /// 下划线要走过一段看得见的距离。
 const _classicUnderlineDuration = Duration(milliseconds: 300);
-
-/// 官方分工：书架 tab 只放书籍类，追剧 / 追漫的视频类只进「收藏」tab
-/// （与短剧页收藏频道同一批 [ShelfStore] 数据）。
-bool _isVideoKind(String kind) => kind == 'video' || kind == 'manju';
 
 /// 「更多」菜单只保留 fqapp 有数据源的入口。版式已移进视图弹层
 /// （design §1.3 #10），菜单不再承载 switchGrid/switchDouble/switchList。
@@ -119,10 +109,6 @@ class LibraryPage extends StatefulWidget {
   /// 空，此时按钮不响应。
   final VoidCallback? onBrowse;
 
-  /// 收藏 tab 空态上的「找短剧」要切到短剧 tab；由 RootShell 注入，测试里
-  /// 可以为空，此时按钮不响应。
-  final VoidCallback? onFindDrama;
-
   /// 离线直读要用的三件外部依赖；都缺省走真实实现，注入后测试可完全离线
   /// （与缓存页、详情页的注入同一套路）。
   final ChapterCache? cacheStore;
@@ -144,7 +130,6 @@ class LibraryPage extends StatefulWidget {
   const LibraryPage({
     super.key,
     this.onBrowse,
-    this.onFindDrama,
     this.cacheStore,
     this.cachedLibrary,
     this.readerStore,
@@ -163,9 +148,7 @@ class LibraryPage extends StatefulWidget {
 /// （library_page_actions.dart、library_shelf_chrome.dart、
 /// library_shelf_views.dart）都 `on` 这个 mixin，从而共用同一份状态。
 mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
-  List<String> get _tabTitles => DramaFeaturePreferences.visible
-      ? const ['书架', '浏览历史', '收藏', '已缓存']
-      : const ['书架', '浏览历史', '已缓存'];
+  List<String> get _tabTitles => const ['书架', '浏览历史', '已缓存'];
 
   int get _cachedTabIndex => _tabTitles.length - 1;
   late final CachedLibrary _cachedLibrary =
@@ -186,7 +169,7 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
         ? (_) => _ClassicEmptyNotice(
             icon: LucideIcons.book_open,
             title: '暂无已缓存内容',
-            message: '去书城发现故事，缓存后可离线阅读或收听',
+            message: '去书城发现故事，缓存后可离线阅读',
             actionLabel: '去书城找书',
             actionKey: const Key('cached-browse-button'),
             onAction: widget.onBrowse,
@@ -337,15 +320,8 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
   int _todayMinutes = 0;
   List<_ShelfEntry> _shelf = const [];
   List<_ShelfEntry> _browseHistory = const [];
-  List<_ShelfEntry> _collection = const [];
 
-  /// 收藏 tab 的类型筛选：null 全部 / video 短剧 / manju 漫剧（官方还有
-  /// 「其他视频」，本地没有这种 kind，不放空壳胶囊）。
-  String? _collectionFilter;
-
-  /// 书架 tab 的媒介类型筛选:null 全部 / book 小说 / manga 漫画 /
-  /// video 短剧 / manju 漫剧 / audio 听书。书架 tab 收全部条目,
-  /// 「收藏」tab 仍是视频源的独立视图。
+  /// 书架 tab 的媒介类型筛选:null 全部 / book 小说 / manga 漫画。
   String? _shelfKindFilter;
   bool _visible = false;
   final Map<String, int> _latestChapterCounts = {};
@@ -379,7 +355,6 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    DramaFeaturePreferences.instance.enabled.addListener(_onDramaChanged);
     WidgetsBinding.instance.addObserver(this);
     shellVisibleTab.addListener(_onShellVisibility);
     _syncClassicTabKeys();
@@ -429,26 +404,6 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
       unawaited(_refreshUpdates());
       if (!_cacheScanComplete) unawaited(_scanCache());
     }
-  }
-
-  /// Retained pages stay off the rebuild path while hidden: a write only marks
-  /// them dirty and the snapshot is reloaded on the next visit.
-  void _onDramaChanged() {
-    final wasCached = _tab == _classicTabKeys.length - 1;
-    if (!DramaFeaturePreferences.visible) {
-      if (_tab == 2) _tab = 0;
-      if (!DramaFeaturePreferences.allowsKind(_shelfKindFilter)) {
-        _shelfKindFilter = null;
-      }
-      _collectionFilter = null;
-      _editing = false;
-      _selected.clear();
-      _tabProgress.value = 0;
-    }
-    if (wasCached) _tab = _cachedTabIndex;
-    _syncClassicTabKeys();
-    _scheduleClassicMeasure();
-    if (mounted) setState(() {});
   }
 
   void _storeChanged() {
@@ -591,22 +546,22 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
     };
     setState(() {
       final records = ShelfStore.instance.records();
-      // 书架 tab 收全部条目(小说 / 漫画 / 短剧 / 漫剧 / 听书),媒介区分
-      // 交给 `_shelfKindFilter`;收藏 tab 保留视频源的独立视图。
-      _shelf = _shelfEntries(records, byIdentity);
-      _collection = _shelfEntries([
+      // 书架 tab 收全部支持的条目(小说 / 漫画),媒介区分交给
+      // `_shelfKindFilter`。旧版本存下的短剧 / 漫剧 / 听书在这里滤掉。
+      _shelf = _shelfEntries([
         for (final record in records)
-          if (_isVideoKind(record.item.kind)) record,
+          if (SupportedMedia.allowsKind(record.item.kind)) record,
       ], byIdentity);
       _browseHistory = [
-        for (final entry in history) _ShelfEntry.fromHistory(entry),
+        for (final entry in history)
+          if (SupportedMedia.allowsKind(entry['kind']?.toString() ?? 'book'))
+            _ShelfEntry.fromHistory(entry),
       ];
       // 选中集合随数据回真：条目在别处被移出 / 删除后，它的键不该继续占着
       // 「已选择 N 本」，也不该把全选判定带偏。
       final available = {
         for (final entry in switch (_tab) {
           1 => _browseHistory,
-          2 => _collection,
           _ => _shelf,
         })
           entry.selectionKey,
@@ -650,7 +605,6 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
 
   @override
   void dispose() {
-    DramaFeaturePreferences.instance.enabled.removeListener(_onDramaChanged);
     WidgetsBinding.instance.removeObserver(this);
     shellVisibleTab.removeListener(_onShellVisibility);
     _historyChanges.removeListener(_storeChanged);
@@ -678,16 +632,12 @@ class _LibraryPageState extends State<LibraryPage>
   @override
   Widget build(BuildContext context) {
     final classic = AppStyleTokens.of(context).isClassic;
-    final inDesktopFrame =
-        isWindowsDesktop && DesktopShellScope.hasFrameOf(context);
     final topInset = featurePadding(context).top;
     final archiveContent = ShelfPerformanceScope(
       shelf3d: ShelfViewStore.instance.state.shelf3d,
       child: Column(
         children: [
-          if (inDesktopFrame)
-            _desktopArchiveHeader(context)
-          else ...[
+          ...[
             Padding(
               padding: EdgeInsets.fromLTRB(24, topInset, 24, 0),
               child: _editing ? _editBar(context) : _tabSegments(context),
@@ -733,12 +683,6 @@ class _LibraryPageState extends State<LibraryPage>
       },
       child: classic
           ? _classicPage(context)
-          : inDesktopFrame
-          ? Scaffold(
-              backgroundColor: HomePalette.of(context).canvas,
-              bottomNavigationBar: _editing ? _editBottomBar(context) : null,
-              body: archiveContent,
-            )
           : WenkuPage(
               header: _header(context),
               bottomNavigationBar: _editing ? _editBottomBar(context) : null,

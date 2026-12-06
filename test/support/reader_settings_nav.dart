@@ -16,7 +16,6 @@ const readerSettingsCategories = <String>[
   'page',
   'theme',
   'turn',
-  'listening',
   'operations',
 ];
 
@@ -27,7 +26,6 @@ const readerSettingsCategoryTitles = <String, String>{
   'page': '屏幕',
   'theme': '主题',
   'turn': '翻页',
-  'listening': '听书',
   'operations': '操作',
   'bookmarks': '书签',
 };

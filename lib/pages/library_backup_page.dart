@@ -18,7 +18,6 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import '../models/library_backup.dart';
 import '../services/app_theme_style.dart';
 import '../services/library_backup_service.dart';
-import '../services/linux_platform.dart';
 import '../services/shelf_group_store.dart';
 import '../services/shelf_store.dart';
 import '../widgets/app_ui/app_ui_scope.dart';
@@ -297,7 +296,7 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
             icon: CupertinoIcons.tray_arrow_down,
             classicIcon: LucideIcons.download,
             title: '导出备份',
-            subtitle: '保存收藏、阅读进度与已看剧集',
+            subtitle: '保存收藏与阅读进度',
             enabled: enabled,
             onPressed: _export,
           ),
@@ -373,9 +372,7 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
         key: const ValueKey('backup-fanqie'),
         icon: LucideIcons.book_open,
         title: '导入番茄书架',
-        subtitle: isLinuxDesktop
-            ? '仅支持已保存的番茄历史 JSON 文件'
-            : '最近采集和旧版历史文件；书架与进度请在「我的」登录番茄自动同步',
+        subtitle: '最近采集和旧版历史文件；书架与进度请在「我的」登录番茄自动同步',
         enabled: enabled,
         onTap: () => Navigator.push(
           context,
@@ -415,7 +412,6 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
                     values: {
                       '收藏': preview.shelf.length,
                       '进度': preview.history.length,
-                      '已看剧集': preview.episodeCount,
                       if (preview.groupsIncluded) ...{
                         '分组': preview.groupCount,
                         '归属': preview.assignmentCount,
@@ -426,9 +422,9 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
                   Text(
                     preview.groupsIncluded
                         ? '只补充缺失的收藏、进度与分组，保留本机已有分组与记录。'
-                              '已看剧集会合并，可重复导入。'
+                              '可重复导入。'
                         : '只补充缺失的收藏与进度，保留本机已有记录。'
-                              '已看剧集会合并，可重复导入。',
+                              '可重复导入。',
                     style: muted.copyWith(fontSize: 12),
                   ),
                   if (preview.excludedLocalRecords > 0) ...[
@@ -486,10 +482,9 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
                   setState(() => _helpExpanded = value),
               children: [
                 Text(
-                  '包含在线小说、听书、漫画、短剧和漫剧的收藏、已保存进度、'
-                  '已看剧集与书架分组。\n\n'
+                  '包含在线小说和漫画的收藏、已保存进度与书架分组。\n\n'
                   '本地 TXT / EPUB 原文件、下载缓存、阅读时长、划线和应用设置需另行保留。\n\n'
-                  '导出前请退出阅读或暂停播放，让当前进度保存；更换设备时传输备份文件，再在这里恢复。',
+                  '导出前请退出阅读，让当前进度保存；更换设备时传输备份文件，再在这里恢复。',
                   style: muted.copyWith(fontSize: 13),
                 ),
               ],

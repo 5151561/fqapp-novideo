@@ -8,7 +8,6 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
 
   ShelfTabScope _scopeForTab(int tab) => switch (tab) {
     1 => ShelfTabScope.history,
-    2 => ShelfTabScope.collection,
     _ => ShelfTabScope.shelf,
   };
 
@@ -155,7 +154,6 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     await _persist(() => view.setFilter(ShelfReadingFilter.all));
     await _persist(() => view.setSource(ShelfSourceFilter.all));
     await _persist(() => view.setCategoryOf(_scope, ShelfCategory.all));
-    if (mounted && _tab == 2) setState(() => _collectionFilter = null);
     if (mounted && _tab == 0 && _shelfKindFilter != null) {
       setState(() => _shelfKindFilter = null);
     }
@@ -340,7 +338,6 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
 
   List<_ShelfEntry> _entriesForScope(ShelfTabScope scope) => switch (scope) {
     ShelfTabScope.history => _browseHistory,
-    ShelfTabScope.collection => _collection,
     ShelfTabScope.shelf => _shelf,
   };
 
@@ -362,36 +359,17 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
       case 1:
         return [
           for (final entry in _browseHistory)
-            if (DramaFeaturePreferences.allowsKind(entry.item.kind) &&
-                store.matchesKey(entry.contentKey, entry.author, category))
+            if (store.matchesKey(entry.contentKey, entry.author, category))
               entry,
         ];
-      case 2:
-        final rows = [
-          for (final entry in _collection)
-            if (_collectionFilter == null || entry.kind == _collectionFilter)
-              entry,
-        ];
-        return ShelfProjection.apply(
-          rows,
-          sort: view.sort,
-          reading: view.filter,
-          source: view.source,
-          category: category,
-          facts: facts,
-          categories: store,
-        );
       default:
         return ShelfProjection.apply(
-          _shelfKindFilter == null && DramaFeaturePreferences.visible
-              ? _shelf
-              : [
-                  for (final entry in _shelf)
-                    if (DramaFeaturePreferences.allowsKind(entry.item.kind) &&
-                        (_shelfKindFilter == null ||
-                            entry.item.kind == _shelfKindFilter))
-                      entry,
-                ],
+          [
+            for (final entry in _shelf)
+              if (_shelfKindFilter == null ||
+                  entry.item.kind == _shelfKindFilter)
+                entry,
+          ],
           sort: view.sort,
           reading: view.filter,
           source: view.source,
@@ -461,7 +439,7 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
   }
 
   void _tap(_ShelfEntry entry) {
-    if (!DramaFeaturePreferences.allowsKind(entry.item.kind)) return;
+    if (!SupportedMedia.allowsKind(entry.item.kind)) return;
     if (_editing) {
       _toggleSelected(entry);
     } else {
@@ -517,15 +495,14 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     }
   }
 
-  /// 书架 / 收藏 tab 的「移出书架」：只把条目移出本地收藏库，阅读
+  /// 书架 tab 的「移出书架」：只把条目移出本地收藏库，阅读
   /// 历史保留。
   ///
   /// 决策：可逆操作勿扰——移出书架有 4s 撤销窗口，直接执行，不再弹确认
   /// 对话框（原对话框的「阅读记录会保留」说明挪进 SnackBar 语义里）。
   Future<void> _removeFromShelf() async {
-    final fromCollection = _tab == 2;
     final selected = [
-      for (final entry in fromCollection ? _collection : _shelf)
+      for (final entry in _shelf)
         if (_selected.contains(entry.selectionKey)) entry,
     ];
     if (selected.isEmpty) return;
@@ -547,17 +524,10 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     // screen until the disk round trip finishes reads as a dead button.
     _exitEdit();
     setState(() {
-      if (fromCollection) {
-        _collection = [
-          for (final entry in _collection)
-            if (!removed.contains(entry.selectionKey)) entry,
-        ];
-      } else {
-        _shelf = [
-          for (final entry in _shelf)
-            if (!removed.contains(entry.selectionKey)) entry,
-        ];
-      }
+      _shelf = [
+        for (final entry in _shelf)
+          if (!removed.contains(entry.selectionKey)) entry,
+      ];
     });
     try {
       await ShelfStore.instance.removeKeys(keys);
@@ -592,9 +562,7 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          '已移出 ${selected.length} ${fromCollection ? '部' : '本'}，阅读记录会保留',
-        ),
+        content: Text('已移出 ${selected.length} 本，阅读记录会保留'),
         duration: const Duration(seconds: 4),
         // 带 action 的 SnackBar 默认 persist，duration 不生效，撤销条会挂在根
         // messenger 上跨页常驻（#211）；读屏时仍保留，好让用户够得到撤销。

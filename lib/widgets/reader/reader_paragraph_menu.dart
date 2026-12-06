@@ -1,8 +1,7 @@
 // Ported from Wenku8_Flutter (revision ebcd7f1):
 //   lib/reader_selection.dart -> _selectionAction / the glass selection bar
 //
-// fqapp keeps its paragraph/range geometry and existing listening/underline
-// actions. The source glass surface exposes local bookmarks and AI feedback;
+// fqapp keeps its paragraph/range geometry and existing underline actions. The source glass surface exposes local bookmarks and AI feedback;
 // narrow viewports scroll the actions without changing the selection anchor.
 // Mechanical substitutions: shared Wenku8 controls replace upstream app_ui;
 // GlassOverlaySurface is the shared port and uses the reader's Theme.
@@ -19,7 +18,6 @@ import '../wenku/wenku_ui.dart';
 /// What the reader can do with a long-pressed paragraph.
 enum ReaderParagraphAction {
   copy,
-  listen,
   underline,
   removeUnderline,
   bookmark,
@@ -37,8 +35,8 @@ enum ReaderParagraphAction {
 ///
 /// Upstream Wenku8 shows its selection actions in a single glass bar with a
 /// leading icon and a label. The fqapp reader keeps the same action set it can
-/// actually perform: a whole-paragraph selection (long press) gets 从本段听
-/// when enabled, plus 复制 / 划线; a dragged character range gets 复制 / 划线.
+/// actually perform: 复制 / 划线, plus whole-paragraph extras (段评) for a long
+/// press.
 class ReaderParagraphMenu extends StatelessWidget {
   /// Width reserved for one action in the anchor maths. The item itself is
   /// centred inside this slot so the bar width matches [resolvePosition].
@@ -75,11 +73,9 @@ class ReaderParagraphMenu extends StatelessWidget {
   final bool underlined;
   final bool isDark;
 
-  /// True for a whole-paragraph selection (long press): the bar keeps
-  /// 从本段听. A dragged character range drops it — the official selection
-  /// toolbar has no listen item either.
+  /// True for a whole-paragraph selection (long press) rather than a dragged
+  /// character range.
   final bool paragraphScoped;
-  final bool showListening;
   final bool showBookmark;
   final bool showAi;
 
@@ -104,7 +100,6 @@ class ReaderParagraphMenu extends StatelessWidget {
     this.underlined = false,
     this.isDark = false,
     this.paragraphScoped = true,
-    this.showListening = true,
     this.showBookmark = false,
     this.showAi = false,
     this.showIdeas = false,
@@ -116,16 +111,11 @@ class ReaderParagraphMenu extends StatelessWidget {
   static int itemCount({
     required bool underlined,
     required bool paragraphScoped,
-    bool showListening = true,
     bool showBookmark = false,
     bool showAi = false,
     bool showIdeas = false,
   }) {
-    final base = paragraphScoped ? (showListening ? 3 : 2) : 2;
-    return base +
-        (showBookmark ? 1 : 0) +
-        (showAi ? 1 : 0) +
-        (showIdeas ? 1 : 0);
+    return 2 + (showBookmark ? 1 : 0) + (showAi ? 1 : 0) + (showIdeas ? 1 : 0);
   }
 
   /// Clamped top-left for the bar anchored at [anchor] (window coordinates),
@@ -146,7 +136,6 @@ class ReaderParagraphMenu extends StatelessWidget {
     required Size view,
     required EdgeInsets safeArea,
     required bool underlined,
-    bool showListening = true,
     bool showBookmark = false,
     bool showAi = false,
     bool showIdeas = false,
@@ -157,7 +146,6 @@ class ReaderParagraphMenu extends StatelessWidget {
     final count = itemCount(
       underlined: underlined,
       paragraphScoped: paragraphScoped,
-      showListening: showListening,
       showBookmark: showBookmark,
       showAi: showAi,
       showIdeas: showIdeas,
@@ -216,13 +204,6 @@ class ReaderParagraphMenu extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (paragraphScoped && showListening)
-                  _Item(
-                    key: const ValueKey('reader-action-listen'),
-                    icon: CupertinoIcons.headphones,
-                    label: '从本段听',
-                    onTap: () => onAction(ReaderParagraphAction.listen),
-                  ),
                 if (showIdeas)
                   _Item(
                     key: const ValueKey('reader-action-ideas'),
@@ -280,7 +261,6 @@ class ReaderParagraphMenu extends StatelessWidget {
     final count = itemCount(
       underlined: underlined,
       paragraphScoped: paragraphScoped,
-      showListening: showListening,
       showBookmark: showBookmark,
       showAi: showAi,
       showIdeas: showIdeas,
@@ -327,13 +307,6 @@ class ReaderParagraphMenu extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (paragraphScoped && showListening)
-                    _ClassicItem(
-                      key: const ValueKey('reader-action-listen'),
-                      icon: LucideIcons.headphones,
-                      label: '从本段听',
-                      onTap: () => onAction(ReaderParagraphAction.listen),
-                    ),
                   if (showIdeas)
                     _ClassicItem(
                       key: const ValueKey('reader-action-ideas'),

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fqapp/models/reading_stats.dart';
 import 'package:fqapp/pages/detail_page.dart';
+import 'package:fqapp/pages/cached_books_page.dart';
 import 'package:fqapp/pages/mine_page.dart';
 import 'package:fqapp/pages/reading_statistics_page.dart';
 import 'package:fqapp/pages/settings_page.dart';
@@ -113,17 +114,25 @@ void main() {
     expect(route.builder(context), isA<SettingsPage>());
   });
 
-  testWidgets('offline cache offers the novel and drama caches', (
+  testWidgets('offline cache opens the novel cache without a chooser', (
     tester,
   ) async {
+    final observer = _RouteObserver();
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(const MaterialApp(home: MinePage()));
+    await tester.pumpWidget(
+      MaterialApp(navigatorObservers: [observer], home: const MinePage()),
+    );
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('离线缓存'), 200);
+    final context = tester.element(find.byType(MinePage));
     await tester.tap(find.text('离线缓存'));
-    await tester.pumpAndSettle();
-    expect(find.text('小说离线缓存'), findsOneWidget);
-    expect(find.text('短剧离线缓存'), findsOneWidget);
+    await tester.pump();
+    // 短剧缓存已移除：入口不再弹二选一，直接进小说缓存页。
+    expect(find.text('短剧离线缓存'), findsNothing);
+    expect(
+      (observer.lastRoute! as MaterialPageRoute).builder(context),
+      isA<CachedBooksPage>(),
+    );
   });
 
   testWidgets('mine list leaves room for the floating navigation bar', (
@@ -224,7 +233,7 @@ void main() {
     expect(neverDecoration.border, isNotNull);
   });
 
-  for (final media in const {'audio': '听书', 'manga': '漫画'}.entries) {
+  for (final media in const {'manga': '漫画'}.entries) {
     testWidgets('retained ${media.key} time reopens the original content ID', (
       tester,
     ) async {
@@ -238,10 +247,10 @@ void main() {
   testWidgets('read-time-only entries reopen with the recorded kind', (
     tester,
   ) async {
-    await readFor(tester, 'orphan-video', 'video');
-    final page = await _openRankedTitle(tester, 'orphan-video');
-    expect(page.item.id, 'orphan-video');
-    expect(page.item.kind, 'video');
+    await readFor(tester, 'orphan-manga', 'manga');
+    final page = await _openRankedTitle(tester, 'orphan-manga');
+    expect(page.item.id, 'orphan-manga');
+    expect(page.item.kind, 'manga');
   });
 
   testWidgets('全部 lists every ranked book and opens the tapped one', (
@@ -249,7 +258,7 @@ void main() {
   ) async {
     // Distinct durations keep the order deterministic: book6 ranks last.
     for (var i = 0; i < 7; i++) {
-      await readFor(tester, 'audio:book$i', 'audio', seconds: (7 - i) * 60.0);
+      await readFor(tester, 'manga:book$i', 'manga', seconds: (7 - i) * 60.0);
     }
     final observer = _RouteObserver();
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
@@ -264,7 +273,7 @@ void main() {
       200,
       scrollable: statisticsScrollable,
     );
-    expect(find.text('听书 book6'), findsNothing, reason: 'preview stops at 5');
+    expect(find.text('漫画 book6'), findsNothing, reason: 'preview stops at 5');
     await tester.ensureVisible(showAll);
     await tester.pumpAndSettle();
     await tester.tap(showAll);
@@ -273,7 +282,7 @@ void main() {
     expect(find.byType(HomeSheetFrame), findsOneWidget);
     expect(find.byTooltip('关闭'), findsOneWidget);
     final sheet = find.byType(BottomSheet);
-    final last = find.descendant(of: sheet, matching: find.text('听书 book6'));
+    final last = find.descendant(of: sheet, matching: find.text('漫画 book6'));
     await tester.scrollUntilVisible(
       last,
       200,
@@ -290,7 +299,7 @@ void main() {
         (observer.lastRoute! as MaterialPageRoute).builder(context)
             as DetailPage;
     expect(page.item.id, 'book6');
-    expect(page.item.kind, 'audio');
+    expect(page.item.kind, 'manga');
   });
 }
 

@@ -6,7 +6,6 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
-import '../../services/linux_platform.dart';
 import '../../services/reader_device.dart';
 import '../../services/reader_preferences.dart';
 import '../app_ui/app_ui_scope.dart';
@@ -21,7 +20,7 @@ import 'settings/reader_settings_widgets.dart';
 import 'settings/reader_turn_settings.dart';
 import 'settings/reader_typography_settings.dart';
 
-enum ReaderSettingsSection { all, appearance, operations, listening }
+enum ReaderSettingsSection { all, appearance, operations }
 
 Future<void> showReaderSettingsSheet({
   required BuildContext context,
@@ -40,7 +39,6 @@ Future<void> showReaderSettingsSheet({
   bool einkOverride = false,
   bool oledOverride = false,
   VoidCallback? onTextReplacement,
-  VoidCallback? onListeningSource,
   ReaderSettingsSection initialSection = ReaderSettingsSection.all,
   ValueChanged<bool>? onPreviewChanged,
   VoidCallback? onMarks,
@@ -78,7 +76,6 @@ Future<void> showReaderSettingsSheet({
       einkOverride: einkOverride,
       oledOverride: oledOverride,
       onTextReplacement: onTextReplacement,
-      onListeningSource: onListeningSource,
       initialSection: initialSection,
       onPreviewChanged: onPreviewChanged,
       onMarks: onMarks,
@@ -104,7 +101,6 @@ class ReaderAppearanceSheet extends StatefulWidget {
     this.einkOverride = false,
     this.oledOverride = false,
     this.onTextReplacement,
-    this.onListeningSource,
     this.initialSection = ReaderSettingsSection.all,
     this.onPreviewChanged,
     this.onMarks,
@@ -125,7 +121,6 @@ class ReaderAppearanceSheet extends StatefulWidget {
   final bool einkOverride;
   final bool oledOverride;
   final VoidCallback? onTextReplacement;
-  final VoidCallback? onListeningSource;
   final ReaderSettingsSection initialSection;
   final ValueChanged<bool>? onPreviewChanged;
   final VoidCallback? onMarks;
@@ -162,7 +157,6 @@ class _ReaderAppearanceSheetState
     super.initState();
     _category = switch (widget.initialSection) {
       ReaderSettingsSection.operations => 'operations',
-      ReaderSettingsSection.listening => 'listening',
       _ => null,
     };
   }
@@ -180,7 +174,7 @@ class _ReaderAppearanceSheetState
       !PerformanceScope.of(context).motion;
 
   /// 分类内容总能退回分类网格：坞上只有「外观」「操作」两个入口，面板会
-  /// 直达某个分类，网格里的其余分类（听书、书签等）也得走得到。
+  /// 直达某个分类，网格里的其余分类（书签等）也得走得到。
   bool get _nested => _category != null;
   bool get _alive => mounted && !_closing;
 
@@ -341,7 +335,6 @@ class _ReaderAppearanceSheetState
     final media = MediaQuery.of(context);
     final inlineSection = switch (widget.initialSection) {
       ReaderSettingsSection.operations => ReaderBehaviorCategory.operations,
-      ReaderSettingsSection.listening => ReaderBehaviorCategory.listening,
       _ => null,
     };
     Widget panel = ReaderSettingsTheme(
@@ -790,7 +783,7 @@ class _ReaderAppearanceSheetState
   }
 
   /// 更多设置 opens the existing full sheet (typography, operations, page,
-  /// listening, video, text replacement, e-ink refresh). It is not a second
+  /// text replacement, e-ink refresh). It is not a second
   /// preference owner: its values land back here and are flushed on close.
   Future<void> _openMore() async {
     _flushAll();
@@ -800,7 +793,6 @@ class _ReaderAppearanceSheetState
       einkOverride: widget.einkOverride,
       oledOverride: widget.oledOverride,
       backgroundLocked: _backgroundLocked,
-      showListeningSource: widget.onListeningSource != null,
       onChanged: (next) {
         if (!_alive) return;
         adoptPreferences(next);
@@ -810,8 +802,6 @@ class _ReaderAppearanceSheetState
     if (!_alive) return;
     if (result == ReaderMoreSettingsResult.textReplacement) {
       _close(widget.onTextReplacement);
-    } else if (result == ReaderMoreSettingsResult.listeningSource) {
-      _close(widget.onListeningSource);
     }
   }
 
@@ -885,17 +875,11 @@ class _ReaderAppearanceSheetState
       value.pageMode == ReaderPageMode.scroll ? '滚动 · 跨章设置' : '翻页动画 · 自动翻页',
     ),
     if (widget.initialSection != ReaderSettingsSection.appearance) ...[
-      const ReaderSettingsCategory(
-        'listening',
-        '听书',
-        CupertinoIcons.headphones,
-        '跟随翻页 · 朗读高亮',
-      ),
       ReaderSettingsCategory(
         'operations',
         '操作',
         CupertinoIcons.hand_draw,
-        isLinuxDesktop ? '点击区域 · 正文替换' : '点击区域 · 音量键 · 正文替换',
+        '点击区域 · 音量键 · 正文替换',
       ),
       if (widget.onMarks != null)
         const ReaderSettingsCategory(
@@ -932,12 +916,10 @@ class _ReaderAppearanceSheetState
       einkOverride: widget.einkOverride,
       oledOverride: widget.oledOverride,
       backgroundLocked: _backgroundLocked,
-      showListeningSource: widget.onListeningSource != null,
       category: category,
       embedded: true,
       onAction: (action) => _close(switch (action) {
         ReaderMoreSettingsResult.textReplacement => widget.onTextReplacement,
-        ReaderMoreSettingsResult.listeningSource => widget.onListeningSource,
       }),
     ),
   );
@@ -999,7 +981,6 @@ class _ReaderAppearanceSheetState
       _autoTurn(),
       _behavior(ReaderBehaviorCategory.turn),
     ],
-    'listening' => [_behavior(ReaderBehaviorCategory.listening)],
     _ => [
       _adjustment(ReaderTurnSettings(value: value, onChanged: _apply)),
       _autoTurn(),

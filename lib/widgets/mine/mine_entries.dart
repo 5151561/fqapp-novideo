@@ -1,14 +1,11 @@
-import '../../services/drama_feature_preferences.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../pages/about_page.dart';
 import '../../pages/cached_books_page.dart';
-import '../../pages/cached_dramas_page.dart';
 import '../../pages/library_backup_page.dart';
 import '../../pages/settings_page.dart';
 import '../../services/app_style_tokens.dart';
-import '../home/home_sheet.dart';
 import '../wenku/wenku_ui.dart';
 
 /// “我的”页的入口卡片，顺序沿用 Wenku8 Flutter 的设置／数据分层。
@@ -24,7 +21,7 @@ class MineEntries extends StatelessWidget {
         FeatureEntry(
           key: const ValueKey('mine-settings'),
           title: '设置',
-          subtitle: '阅读、外观、播放与本地数据',
+          subtitle: '阅读、外观与本地数据',
           icon: CupertinoIcons.settings,
           onTap: () => _push(context, const SettingsPage()),
         ),
@@ -62,43 +59,6 @@ class MineEntries extends StatelessWidget {
 void _push(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
 
-/// 小说与短剧使用两套缓存存储，入口仍先让用户选择要管理的类型。
 Future<void> _showCacheChoices(BuildContext context) async {
-  if (!DramaFeaturePreferences.visible) {
-    _push(context, const CachedBooksPage());
-    return;
-  }
-  final style = AppStyleTokens.of(context);
-  await showHomeSheet<void>(
-    context: context,
-    title: '离线缓存',
-    contentPadding: EdgeInsets.fromLTRB(
-      style.pageGutter,
-      4,
-      style.pageGutter,
-      style.panelPadding,
-    ),
-    children: [
-      FeatureEntry(
-        title: '小说离线缓存',
-        subtitle: '离线续读、查看占用和清理缓存',
-        icon: CupertinoIcons.book,
-        onTap: () {
-          Navigator.pop(context);
-          _push(context, const CachedBooksPage());
-        },
-      ),
-      SizedBox(height: style.entryGap),
-      FeatureEntry(
-        title: '短剧离线缓存',
-        subtitle: '短剧下载、离线播放和清理缓存',
-        icon: CupertinoIcons.play_rectangle,
-        onTap: () {
-          Navigator.pop(context);
-          _push(context, const CachedDramasPage());
-        },
-      ),
-      const SizedBox(height: 8),
-    ],
-  );
+  _push(context, const CachedBooksPage());
 }

@@ -244,7 +244,7 @@ void main() {
           showBookmark: true,
           showAi: true,
         ),
-        5,
+        4,
       );
       await tester.pumpWidget(
         _app(

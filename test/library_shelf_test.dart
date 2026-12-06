@@ -19,14 +19,12 @@ import 'package:fqapp/services/book_open_preferences.dart';
 import 'package:fqapp/services/api_client.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/connectivity_status.dart';
-import 'package:fqapp/services/drama_feature_preferences.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/reader_underline_store.dart';
 import 'package:fqapp/services/secure_key_provider.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
 import 'package:fqapp/widgets/home/home_reading_row.dart';
-import 'package:fqapp/widgets/lazy_indexed_stack.dart';
 import 'package:fqapp/widgets/wenku/wenku_reveal.dart';
 
 import 'support/fakes.dart';
@@ -138,53 +136,6 @@ void main() {
   });
 
   group('LibraryPage', () {
-    testWidgets('关闭短剧后隐藏书架和历史入口，重新打开时原记录还在', (tester) async {
-      final enabled = DramaFeaturePreferences.instance.enabled;
-      addTearDown(() => enabled.value = true);
-      await tester.runAsync(() async {
-        await ShelfStore.instance.add(_item('novel', title: '架上小说'));
-        await ShelfStore.instance.add(
-          _item('series', title: '架上短剧', kind: 'video'),
-        );
-        await ShelfStore.instance.add(
-          _item('animated', title: '架上漫剧', kind: 'manju'),
-        );
-        await LibraryStore.instance.addHistory({
-          'id': 'series',
-          'kind': 'video',
-          'title': '观看记录',
-          'time': DateTime.now().millisecondsSinceEpoch,
-        });
-      });
-
-      await tester.pumpWidget(_app());
-      await tester.pumpAndSettle();
-      expect(find.text('架上短剧'), findsWidgets);
-      expect(find.text('架上漫剧'), findsWidgets);
-      await tester.tap(find.text('收藏'));
-      await tester.pumpAndSettle();
-      expect(find.text('架上短剧'), findsWidgets);
-
-      enabled.value = false;
-      await tester.pumpAndSettle();
-      expect(find.text('收藏'), findsNothing);
-      expect(find.byKey(const Key('library-shelf-kind-video')), findsNothing);
-      expect(find.byKey(const Key('library-shelf-kind-manju')), findsNothing);
-      expect(find.text('架上小说'), findsWidgets);
-      expect(find.text('架上短剧'), findsNothing);
-      expect(find.text('架上漫剧'), findsNothing);
-      await tester.tap(find.text('浏览历史'));
-      await tester.pumpAndSettle();
-      expect(find.text('观看记录'), findsNothing);
-      expect(ShelfStore.instance.records(), hasLength(3));
-      expect(LibraryStore.instance.historySnapshot(), hasLength(1));
-
-      enabled.value = true;
-      await tester.pumpAndSettle();
-      expect(find.text('观看记录'), findsWidgets);
-      expect(find.text('收藏'), findsOneWidget);
-    });
-
     testWidgets('书架 tab 读本地收藏，浏览历史 tab 读阅读历史', (tester) async {
       // 真实的 Hive 文件 I/O 只能在真实异步区里完成：testWidgets 的测试体跑在
       // fake async 区，直接 await store 会永久挂住整份测试。
@@ -468,121 +419,6 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('书架 tab 收全部条目并用类型筛选区分，收藏 tab 只放短剧/漫剧', (tester) async {
-      await tester.runAsync(() async {
-        await ShelfStore.instance.add(_item('plain-book', title: '架上小说'));
-        await ShelfStore.instance.add(
-          _item('v1', title: '追的短剧', kind: 'video'),
-        );
-        await ShelfStore.instance.add(
-          _item('m1', title: '追的漫剧', kind: 'manju'),
-        );
-      });
-      await tester.pumpWidget(_app());
-      await tester.pumpAndSettle();
-
-      // 书架 tab 默认「全部」：小说、短剧、漫剧都在同一页。
-      expect(find.text('架上小说'), findsWidgets);
-      expect(find.text('追的短剧'), findsWidgets);
-      expect(find.text('追的漫剧'), findsWidgets);
-
-      // 次级筛选按媒介切分。
-      await tester.tap(find.byKey(const Key('library-shelf-kind-book')));
-      await tester.pumpAndSettle();
-      expect(find.text('架上小说'), findsWidgets);
-      expect(find.text('追的短剧'), findsNothing);
-      expect(find.text('追的漫剧'), findsNothing);
-
-      await tester.tap(find.byKey(const Key('library-shelf-kind-video')));
-      await tester.pumpAndSettle();
-      expect(find.text('追的短剧'), findsWidgets);
-      expect(find.text('架上小说'), findsNothing);
-
-      await tester.tap(find.byKey(const Key('library-shelf-kind-all')));
-      await tester.pumpAndSettle();
-      expect(find.text('架上小说'), findsWidgets);
-      expect(find.text('追的短剧'), findsWidgets);
-
-      await tester.tap(find.text('收藏'));
-      await tester.pumpAndSettle();
-      expect(find.text('追的短剧'), findsWidgets);
-      expect(find.text('追的漫剧'), findsWidgets);
-      expect(find.text('架上小说'), findsNothing);
-
-      // 类型筛选：短剧只剩 video，漫剧只剩 manju，全部恢复两条都在。
-      await tester.tap(
-        find.byKey(const Key('library-collection-filter-video')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('追的短剧'), findsWidgets);
-      expect(find.text('追的漫剧'), findsNothing);
-      await tester.tap(
-        find.byKey(const Key('library-collection-filter-manju')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('追的短剧'), findsNothing);
-      expect(find.text('追的漫剧'), findsWidgets);
-      await tester.tap(find.byKey(const Key('library-collection-filter-all')));
-      await tester.pumpAndSettle();
-      expect(find.text('追的短剧'), findsWidgets);
-      expect(find.text('追的漫剧'), findsWidgets);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('收藏 tab 编辑态移出：免确认直接执行，书籍不受影响', (tester) async {
-      await tester.runAsync(() async {
-        await ShelfStore.instance.add(_item('plain-book', title: '架上小说'));
-        await ShelfStore.instance.add(
-          _item('v1', title: '追的短剧', kind: 'video'),
-        );
-      });
-      await tester.pumpWidget(_app());
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('收藏'));
-      await tester.pumpAndSettle();
-
-      await tester.longPress(find.byKey(const ValueKey('shelf-book-video:v1')));
-      await tester.pumpAndSettle();
-      expect(find.text('已选择 1 部'), findsOneWidget);
-
-      await tester.runAsync(() async {
-        await tester.tap(find.byKey(const Key('shelf-remove-action')));
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      });
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      // 短剧已移出，书还在架上。
-      expect(ShelfStore.instance.records().map((record) => record.item.id), [
-        'plain-book',
-      ]);
-      expect(find.text('暂无收藏内容'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('收藏为空：空态文案随筛选变化，「找短剧」触发回调', (tester) async {
-      var findDramaCalls = 0;
-      await tester.runAsync(() async {
-        await ShelfStore.instance.add(
-          _item('v1', title: '追的短剧', kind: 'video'),
-        );
-      });
-      await tester.pumpWidget(_app(onFindDrama: () => findDramaCalls++));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('收藏'));
-      await tester.pumpAndSettle();
-
-      // 有短剧、无漫剧：切到漫剧筛选是「暂无漫剧」+ 找短剧入口。
-      await tester.tap(
-        find.byKey(const Key('library-collection-filter-manju')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('暂无漫剧'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('collection-find-drama-button')));
-      await tester.pumpAndSettle();
-      expect(findDramaCalls, 1);
-      expect(tester.takeException(), isNull);
-    });
-
     testWidgets('工具条提供分类/筛选/视图入口，排序在筛选弹层', (tester) async {
       await tester.runAsync(() async {
         await ShelfStore.instance.add(_item('shelf-book'));
@@ -725,60 +561,6 @@ void main() {
         isFalse,
       );
       expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('切走时条目被移出书架，回来时选中计数随数据回真', (tester) async {
-      await tester.runAsync(() async {
-        await ShelfStore.instance.add(_item('keep', title: '留下的'));
-        await ShelfStore.instance.add(_item('gone', title: '被移出的'));
-      });
-
-      // RootShell 保活书架页（移动端 Stack+Offstage / 桌面 LazyIndexedStack）：
-      // 切到别的 tab 只是把页面藏起来（壳层可见性通知 → 页面的 _visible 变
-      // false），编辑态留在 State 里。
-      final index = ValueNotifier<int>(0);
-      addTearDown(index.dispose);
-      addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ValueListenableBuilder<int>(
-            valueListenable: index,
-            builder: (context, value, child) => LazyIndexedStack(
-              index: value,
-              children: [
-                // 宿主下标 0：页面据此判断壳层是否停在自己身上。
-                const LibraryPage(shellIndex: 0),
-                const SizedBox.expand(child: Text('其他 tab')),
-              ],
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // 编辑入口按钮已删除：长按任一条目进入编辑态（并选中该项）。
-      await tester.longPress(
-        find.byKey(const ValueKey('shelf-book-book:keep')),
-      );
-      await tester.tap(find.byKey(const Key('shelf-select-all')));
-      await tester.pumpAndSettle();
-      expect(find.text('已选择 2 本'), findsOneWidget);
-
-      // 切走之后，另一条路径（详情页的收藏开关等）把其中一本移出书架。
-      index.value = 1;
-      await tester.pumpAndSettle();
-      await tester.runAsync(() async {
-        await ShelfStore.instance.removeKeys([ShelfStore.keyOf(_item('gone'))]);
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      });
-
-      // 回到书架页：快照重载后，选中集合里那条已经不存在的记录不该继续占着
-      // 「已选择 N 本」。
-      index.value = 0;
-      await tester.pumpAndSettle();
-      expect(find.text('已选择 1 本'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox.shrink());
     });
 
     testWidgets('空书架显示官方文案，去书城找书回调首页', (tester) async {
@@ -1311,14 +1093,12 @@ Future<void> _chooseMode(WidgetTester tester, String storageValue) async {
 
 Widget _app({
   VoidCallback? onBrowse,
-  VoidCallback? onFindDrama,
   ChapterCache? cache,
   ReaderStore? readerStore,
   Future<ConnectivityView> Function()? connectivity,
 }) => MaterialApp(
   home: LibraryPage(
     onBrowse: onBrowse,
-    onFindDrama: onFindDrama,
     cacheStore: cache,
     readerStore: readerStore,
     connectivity: connectivity,

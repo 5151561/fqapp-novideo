@@ -154,18 +154,6 @@ void main() {
     expect(find.text('开始阅读'), findsOneWidget);
   });
 
-  testWidgets('the header and meta source follow the content kind', (
-    tester,
-  ) async {
-    await _pumpDetail(tester, item: _drama);
-    expect(find.text('短剧详情'), findsOneWidget);
-    expect(find.text('小说详情'), findsNothing);
-    expect(find.text('图书详情'), findsNothing);
-    // The identity meta carries the matching 番茄 source, not 番茄小说.
-    expect(find.textContaining('番茄短剧'), findsOneWidget);
-    expect(find.textContaining('番茄小说'), findsNothing);
-  });
-
   testWidgets('the ID row and reviews stay above the inline catalogue', (
     tester,
   ) async {
@@ -317,14 +305,4 @@ final _book = MediaItem(
   badge: '玄幻脑洞',
   ep: '',
   kind: 'book',
-);
-
-final _drama = MediaItem(
-  id: 'drama',
-  title: '短剧标题',
-  cover: '',
-  author: '',
-  badge: '',
-  ep: '',
-  kind: 'video',
 );

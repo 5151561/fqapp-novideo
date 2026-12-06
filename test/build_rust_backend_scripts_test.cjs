@@ -45,17 +45,16 @@ test('the App dependency and generated Dart bridge pin the same FRB version', ()
   );
 });
 
-test('Android staging retains both ABIs and the 16 KiB alignment gate', () => {
+test('Android staging is arm64-v8a only and keeps the 16 KiB alignment gate', () => {
   const guard = readScript('prepare_core.cjs');
   for (const token of [
     'android-arm64',
-    'android-armv7',
     'libfqapi_core.so',
     'jniLibs',
     'arm64-v8a',
-    'armeabi-v7a',
   ])
     assert.ok(guard.includes(token), token);
+  assert.ok(!/armv7|armeabi|windows|linux|macos|ios/.test(guard));
   const workflow = fs.readFileSync(
     path.join(appDir, '.github/workflows/android-apk.yml'),
     'utf8',
@@ -68,53 +67,79 @@ test('Android staging retains both ABIs and the 16 KiB alignment gate', () => {
   );
 });
 
-test('the APK workflow stages and verifies both ABIs', () => {
+test('the APK workflow builds, verifies and publishes arm64-v8a only', () => {
   const workflow = fs.readFileSync(
     path.join(appDir, '.github/workflows/android-apk.yml'),
     'utf8',
   );
-  assert.ok(workflow.includes('node scripts/prepare_core.cjs --stage-android'));
-  assert.ok(workflow.includes('for abi in arm64-v8a armeabi-v7a; do'));
-  assert.ok(workflow.includes('--split-per-abi'));
-  assert.ok(workflow.includes('app-$abi-release.apk'));
-  assert.ok(workflow.includes('fqapp-armv7-'));
+  const commands = workflow
+    .split('\n')
+    .filter((line) => !line.trimStart().startsWith('#'))
+    .join('\n');
+  assert.ok(commands.includes('node scripts/prepare_core.cjs --stage-android'));
+  assert.ok(
+    commands.includes(
+      'flutter build apk --release --target-platform android-arm64\n',
+    ),
+  );
+  // abiFilters and ABI splits cannot be combined; the single APK is renamed.
+  assert.ok(!commands.includes('--split-per-abi'));
+  assert.ok(commands.includes('--abi "$abi"'));
+  assert.ok(commands.includes('app-arm64-v8a-release.apk'));
+  assert.ok(!/armeabi|armv7|android-arm,/i.test(commands));
+  const gradle = fs.readFileSync(
+    path.join(appDir, 'android/app/build.gradle.kts'),
+    'utf8',
+  );
+  assert.ok(gradle.includes('abiFilters += listOf("arm64-v8a")'));
+  assert.ok(!/armeabi|x86/.test(gradle));
 });
 
-test('public platform workflows consume checked-in binaries without private access or Rust', () => {
+test('Android is the only platform with a build workflow or runner project', () => {
+  const workflows = fs.readdirSync(path.join(appDir, '.github/workflows'));
   for (const name of [
-    'android-apk.yml',
     'windows.yml',
     'linux.yml',
     'macos.yml',
     'ios.yml',
-  ]) {
-    const workflow = fs.readFileSync(
-      path.join(appDir, '.github/workflows', name),
-      'utf8',
-    );
+    'native-crypto.yml',
+  ])
+    assert.ok(!workflows.includes(name), `${name} must stay removed`);
+  for (const directory of ['ios', 'macos', 'windows', 'linux', 'web', 'native'])
     assert.ok(
-      workflow.includes('prebuilt/core/**'),
-      `${name}: prebuilt changes must trigger CI`,
+      !fs.existsSync(path.join(appDir, directory)),
+      `${directory}/ must stay removed`,
     );
-    assert.ok(
-      !/prebuilt\/core\/(?:manifest\.json|SHA256SUMS)|Verify all checked-in core release artifacts/.test(
-        workflow,
-      ),
-      `${name}: no core sidecar verification`,
-    );
-    assert.ok(
-      !/dtolnay\/|Swatinem\/|cargo (?:build|test|fetch|install|clippy)|rustc --|scripts\/build_rust_backend|flutter_rust_bridge_codegen/.test(
-        workflow,
-      ),
-      name,
-    );
-    assert.ok(
-      !/repository:\s*ch6vip\/novel-core|gh release download|GH_TOKEN|CORE_TOKEN/.test(
-        workflow,
-      ),
-      `${name}: no private credentials`,
-    );
-  }
+  assert.deepEqual(fs.readdirSync(path.join(appDir, 'prebuilt/core')).length, 1);
+  const release = fs.readFileSync(
+    path.join(appDir, '.github/workflows/release.yml'),
+    'utf8',
+  );
+  assert.ok(release.includes("workflows: ['Android APK']"));
+  assert.ok(!/windows|linux|ios|armeabi/i.test(release));
+});
+
+test('the APK workflow consumes the checked-in binary without private access or Rust', () => {
+  const workflow = fs.readFileSync(
+    path.join(appDir, '.github/workflows', 'android-apk.yml'),
+    'utf8',
+  );
+  assert.ok(workflow.includes('prebuilt/core/**'));
+  assert.ok(
+    !/prebuilt\/core\/(?:manifest\.json|SHA256SUMS)|Verify all checked-in core release artifacts/.test(
+      workflow,
+    ),
+  );
+  assert.ok(
+    !/dtolnay\/|Swatinem\/|cargo (?:build|test|fetch|install|clippy)|rustc --|scripts\/build_rust_backend|flutter_rust_bridge_codegen/.test(
+      workflow,
+    ),
+  );
+  assert.ok(
+    !/repository:\s*ch6vip\/novel-core|gh release download|GH_TOKEN|CORE_TOKEN/.test(
+      workflow,
+    ),
+  );
   assert.ok(!fs.existsSync(path.join(appDir, 'assets/bin')));
   assert.ok(
     !fs
@@ -123,13 +148,13 @@ test('public platform workflows consume checked-in binaries without private acce
   );
 });
 
-test('the APK verifier expects the Rust core library for both ABIs', () => {
+test('the APK verifier expects the arm64 Rust core and no removed media library', () => {
   const verifier = fs.readFileSync(
     path.join(appDir, 'scripts', 'verify_android_apk.py'),
     'utf8',
   );
   assert.ok(verifier.includes('lib/arm64-v8a/libfqapi_core.so'));
-  assert.ok(verifier.includes('lib/armeabi-v7a/libfqapi_core.so'));
+  assert.ok(!/armeabi|libshortplay_crypto|libbvc2transcode/.test(verifier));
 });
 
 test('APK unsigned classification accepts Gradle output and rejects damaged signatures', () => {
@@ -153,20 +178,6 @@ test('APK unsigned classification accepts Gradle output and rejects damaged sign
     },
   );
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
-});
-
-test('PowerShell host verification checks native failures before loading the release', () => {
-  const source = readScript('run_rust_host_tests.ps1');
-  assert.match(
-    source,
-    /prepare_core\.cjs'[\s\S]*?--host-library[\s\S]*?\$LASTEXITCODE -ne 0/,
-  );
-  assert.ok(source.includes('$env:FQAPP_RUST_HOST_LIB = $Library'));
-  assert.match(
-    source,
-    /flutter test --no-pub test\/rust_host_integration_test\.dart[\s\S]*?\$LASTEXITCODE -ne 0/,
-  );
-  assert.ok(!/cargo|SkipBuild|SkipCodegen/.test(source));
 });
 
 test('Android preparation directly copies checked-in libraries without a manifest gate', () => {
@@ -231,11 +242,11 @@ test('the APK workflow shares the Dart gate with a parallel job', () => {
 test('the APK workflow cache paths do not use parse-time env expansion', () => {
   // ${{ env.ANDROID_HOME }} is expanded at PARSE time, but ANDROID_HOME is only
   // injected into the job at RUN time by the runner image. The expression
-  // therefore resolved to an empty string and the cache paths became
-  // /ndk/<ver> and /cmake/<ver>; actions/cache then refused to save anything
-  // ("Path(s) specified in the action for caching do(es) not exist"), so both
-  // caches never worked while still costing two steps per run. Verified in run
-  // 40123765356: `path: /ndk/28.2.13676358`.
+  // therefore resolved to an empty string and the cache path became
+  // /ndk/<ver>; actions/cache then refused to save anything ("Path(s)
+  // specified in the action for caching do(es) not exist"), so the cache never
+  // worked while still costing a step per run. Verified in run 40123765356:
+  // `path: /ndk/28.2.13676358`.
   const workflow = fs.readFileSync(
     path.join(appDir, '.github', 'workflows', 'android-apk.yml'),
     'utf8',
@@ -256,8 +267,8 @@ test('the APK workflow cache paths do not use parse-time env expansion', () => {
     'the NDK cache must use the documented runner image path',
   );
   assert.ok(
-    spec.includes('/usr/local/lib/android/sdk/cmake/'),
-    'the CMake cache must use the documented runner image path',
+    !/cmake/i.test(spec),
+    'no native code is compiled any more; CMake must not be installed or cached',
   );
 });
 
@@ -272,21 +283,13 @@ test('the APK job keeps the measured Gradle worker limits', () => {
     workflow.includes('-Dorg.gradle.workers.max=2'),
     'workers.max=4 regressed the APK build; keep the measured value of 2',
   );
-  assert.ok(
-    /CMAKE_BUILD_PARALLEL_LEVEL: '2'/.test(workflow),
-    'CMAKE_BUILD_PARALLEL_LEVEL=4 regressed the APK build; keep 2',
-  );
 });
 
 test('workflow path filters are defined once and referenced by anchor', () => {
   // push 和 pull_request 下各抄一份 paths 时，加一条路径要改两处，漏一处就会
-  // 变成「PR 跑、master 不跑」，而没有任何测试能发现。两个 workflow 现在都
-  // 只在 push 下定义 &anchor，pull_request 用 *anchor 引用。
-  const cases = [
-    { file: 'android-apk.yml', anchor: 'app_paths' },
-    { file: 'windows.yml', anchor: 'windows_paths' },
-    { file: 'native-crypto.yml', anchor: 'native_paths' },
-  ];
+  // 变成「PR 跑、master 不跑」，而没有任何测试能发现。现在只在 push 下定义
+  // &anchor，pull_request 用 *anchor 引用。
+  const cases = [{ file: 'android-apk.yml', anchor: 'app_paths' }];
   for (const { file, anchor } of cases) {
     const workflow = fs.readFileSync(
       path.join(appDir, '.github', 'workflows', file),
@@ -312,23 +315,8 @@ test('workflow path filters are defined once and referenced by anchor', () => {
   }
 });
 
-test('native-crypto runs the host atempo and resample regressions', () => {
-  // test/native_atempo_test.cjs 编译并运行 native/tests 下的宿主驱动；只在
-  // 本地跑的话，sp_atempo/sp_resample 的算法回归会在 CI 里悄悄失效。
-  const workflow = fs.readFileSync(
-    path.join(appDir, '.github', 'workflows', 'native-crypto.yml'),
-    'utf8',
-  );
-  assert.ok(
-    workflow.includes('node --test test/native_atempo_test.cjs'),
-    'native-crypto.yml must run test/native_atempo_test.cjs',
-  );
-});
-
-test('the size budget gate runs in the Dart gate, not the Windows build', () => {
-  // 行数预算只读源码，不依赖 Windows 工具链；绑在 windows.yml 上就要排在
-  // ffmpeg 下载后面。它必须留在 dart-gate，否则这个门禁会随 Windows job 一起
-  // 被跳过或拖慢。
+test('the size budget report runs in the Dart gate', () => {
+  // 行数预算只读源码，不依赖安卓工具链，留在 dart-gate 里与 APK 构建并行。
   const apk = fs.readFileSync(
     path.join(appDir, '.github', 'workflows', 'android-apk.yml'),
     'utf8',
@@ -337,47 +325,6 @@ test('the size budget gate runs in the Dart gate, not the Windows build', () => 
   assert.ok(
     dartGate.includes('bash scripts/check_line_budget.sh'),
     'the dart-gate job must run scripts/check_line_budget.sh',
-  );
-  const windows = fs.readFileSync(
-    path.join(appDir, '.github', 'workflows', 'windows.yml'),
-    'utf8',
-  );
-  assert.ok(
-    !windows.includes('check_line_budget'),
-    'the Windows job must not run the size budget again',
-  );
-});
-
-test('the shell host entry point resolves the library before all real FFI checks', () => {
-  const source = readScript('run_rust_host_tests.sh');
-  assert.ok(source.includes('set -euo pipefail'));
-  assert.ok(source.includes('prepare_core.cjs" --host-library'));
-  assert.ok(source.includes('export FQAPP_RUST_HOST_LIB'));
-  assert.ok(
-    source.includes(
-      'flutter test --no-pub test/rust_host_integration_test.dart',
-    ),
-  );
-  assert.ok(source.indexOf('--host-library') < source.indexOf('flutter test'));
-  assert.ok(!/cargo|skip-build|skip-codegen|PROFILE_ARGS/.test(source));
-});
-
-test('all ten existing host FFI cases fail rather than skip a missing release', () => {
-  const source = fs.readFileSync(
-    path.join(appDir, 'test/rust_host_integration_test.dart'),
-    'utf8',
-  );
-  assert.equal((source.match(/^\s*test\(/gm) || []).length, 10);
-  assert.ok(!/skipReason|skip:|rust\/target/.test(source));
-  assert.ok(source.includes("File('pubspec.yaml')"));
-  assert.ok(!source.includes('prebuilt/core/manifest.json'));
-  assert.ok(
-    source.includes("reason: 'Missing checked-in host core: $libraryPath'"),
-  );
-  assert.ok(
-    source.includes(
-      'await RustLib.init(externalLibrary: ExternalLibrary.open(libraryPath))',
-    ),
   );
 });
 
@@ -391,25 +338,4 @@ test('public formatting no longer installs or invokes the Rust toolchain', () =>
   );
   assert.ok(workflow.includes('format_all.sh --check --language javascript'));
   assert.ok(!/dtolnay\/|rustfmt|--language rust/.test(workflow));
-});
-
-test('the Windows workflow resolves dependencies against the lockfile', () => {
-  // 不带 --enforce-lockfile 时 flutter pub get 会静默改锁文件，CI 测的
-  // 就不是仓库里提交的依赖版本了。
-  const workflow = fs.readFileSync(
-    path.join(appDir, '.github', 'workflows', 'windows.yml'),
-    'utf8',
-  );
-  const commands = workflow
-    .split('\n')
-    .filter((line) => !line.trimStart().startsWith('#'))
-    .join('\n');
-  assert.ok(
-    /^\s*run: flutter pub get --enforce-lockfile\s*$/m.test(commands),
-    'windows.yml must resolve dependencies with --enforce-lockfile',
-  );
-  assert.ok(
-    !/^\s*run: flutter pub get\s*$/m.test(commands),
-    'a bare flutter pub get would silently update the lockfile',
-  );
 });

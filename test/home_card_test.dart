@@ -359,20 +359,6 @@ void main() {
       expect(find.text('CONTINUE / 上次阅读'), findsOneWidget);
       expect(find.text('在读的书'), findsOneWidget);
     });
-
-    test('fromHistory turns an audiobook entry into listen wording', () {
-      final now = ReadingNow.fromHistory({
-        'id': 'a1',
-        'title': '在听的书',
-        'kind': 'audio',
-        'lastChapterTitle': '第9集',
-        'progress': 0.4,
-      });
-      expect(now.verb, '继续收听');
-      expect(now.detail, '听到 第9集');
-      expect(now.progress, closeTo(0.4, 1e-9));
-      expect(now.item.id, 'a1');
-    });
   });
 
   group('HomeSectionHeader', () {

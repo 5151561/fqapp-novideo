@@ -15,14 +15,6 @@ typedef _OptionalLoader = ({
 void main() {
   final loaders = <_OptionalLoader>[
     (
-      name: 'chapter timeline',
-      isEmpty: (api) async => (await api.chapterTimeline('chapter')).isEmpty,
-      success: {
-        'code': 0,
-        'data': {'speech_text': '[0,0]<0,0,0>字幕'},
-      },
-    ),
-    (
       name: 'chapter ideas',
       isEmpty: (api) async => (await api.chapterIdeas('chapter')).isEmpty,
       success: {
@@ -83,16 +75,6 @@ void main() {
           'summary_item_data': [
             {'item_id': 'chapter', 'summary': '正文预览'},
           ],
-        },
-      },
-    ),
-    (
-      name: 'series detail',
-      isEmpty: (api) async => (await api.seriesDetail('series')).isEmpty,
-      success: {
-        'code': 0,
-        'data': {
-          'video_data': {'series_id_str': 'series', 'series_title': '剧集'},
         },
       },
     ),

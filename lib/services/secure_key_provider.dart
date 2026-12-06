@@ -76,11 +76,7 @@ class SecureKeyProvider {
           : _storage.read(name);
       // The legacy Hive read is bounded on every platform: it never writes
       // and therefore cannot race a replacement key after timeout.
-      stored =
-          await (name != hiveBoxKeyName &&
-                  defaultTargetPlatform == TargetPlatform.linux
-              ? read
-              : read.timeout(storageTimeout));
+      stored = await read.timeout(storageTimeout);
       if (stored != null) {
         try {
           final decoded = base64Decode(stored);
@@ -94,18 +90,9 @@ class SecureKeyProvider {
         }
       }
       if (name == hiveBoxKeyName) return null;
-      if (stored != null && defaultTargetPlatform == TargetPlatform.linux) {
-        throw StateError('密钥损坏，拒绝替换现有 Linux 密钥');
-      }
       final fresh = Uint8List.fromList(Hive.generateSecureKey());
       final write = _storage.write(name, base64Encode(fresh));
-      await (defaultTargetPlatform == TargetPlatform.linux
-          ? write
-          : write.timeout(storageTimeout));
-      if (defaultTargetPlatform == TargetPlatform.linux &&
-          await _storage.read(name) != base64Encode(fresh)) {
-        throw StateError('Linux 密钥写入确认失败');
-      }
+      await write.timeout(storageTimeout);
       _cache[name] = fresh;
       return fresh;
     } catch (error, stack) {

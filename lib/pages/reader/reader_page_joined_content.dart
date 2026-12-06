@@ -135,7 +135,6 @@ extension _ReaderJoinedContent on _ReaderPageState {
     final changed = position.index != _index;
     if (position.index != _index) {
       _settleReadTime();
-      _pauseListenFollow();
       _closeSelectionBar(clearSelection: true);
       _clearLocationHighlight();
       _replacementCancellation?.cancel();
@@ -159,7 +158,6 @@ extension _ReaderJoinedContent on _ReaderPageState {
         _rangeUnderlines = chapter.rangeUnderlines;
         _layoutIdeasRevision = ++_ideasRevision;
         _layoutUnderlineRevision = ++_underlineRevision;
-        _narrationRange = null;
       });
       _saveTimer?.cancel();
     }
@@ -228,7 +226,6 @@ extension _ReaderJoinedContent on _ReaderPageState {
               : null,
           selection: active ? _paintedSelection : null,
           rangeUnderlines: active ? _displayRangeUnderlines : const [],
-          narrationRange: active ? _narrationRange : null,
           onParagraphLongPress: (block, global) {
             if (!active) {
               final state = _joinedKey.currentState;

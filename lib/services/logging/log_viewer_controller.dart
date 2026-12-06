@@ -32,7 +32,6 @@ class LogViewerController extends ChangeNotifier {
   LogFilterSelection _filters = const LogFilterSelection();
   String _query = '';
   String _normalizedQuery = '';
-  bool _playerOnly = false;
   bool _following = true;
   bool _active = true;
   bool _disposed = false;
@@ -48,7 +47,6 @@ class LogViewerController extends ChangeNotifier {
   LogSource get source => _source;
   LogFilterSelection get filters => _filters;
   String get query => _query;
-  bool get playerOnly => _playerOnly;
   bool get following => _following;
   int get pendingCount => _pendingEntries.length;
   List<LogEntry> get entries => _entries;
@@ -56,13 +54,11 @@ class LogViewerController extends ChangeNotifier {
 
   bool get hasFilters =>
       _normalizedQuery.isNotEmpty ||
-      _playerOnly ||
       _filters.level != null ||
       _filters.timeWindow != null;
 
   bool _matches(LogEntry entry, DateTime now) {
     if (_filters.level != null && entry.level != _filters.level) return false;
-    if (_playerOnly && entry.tag != 'player-load') return false;
     final window = _filters.timeWindow;
     if (window != null && !entry.time.isAfter(now.subtract(window))) {
       return false;
@@ -141,18 +137,10 @@ class LogViewerController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setPlayerOnly(bool selected) {
-    if (selected) selectSource(LogSource.app);
-    _playerOnly = selected;
-    _refreshDisplay();
-    notifyListeners();
-  }
-
   void selectSource(LogSource source) {
     if (_source == source) return;
     ++_generation;
     _source = source;
-    if (source == LogSource.rust) _playerOnly = false;
     _entries = source == LogSource.app ? _appLog.entries : _rustEntries;
     _following = true;
     _refreshDisplay();

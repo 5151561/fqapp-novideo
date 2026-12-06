@@ -11,7 +11,6 @@ const {
   parseArgs,
   resolveCore,
   stageAndroid,
-  hostLibrary,
 } = require('../scripts/prepare_core.cjs');
 
 function fixture(run) {
@@ -31,10 +30,10 @@ function fixture(run) {
   }
 }
 
-test('all nine library paths are resolved without sidecar files', () =>
+test('the single library path is resolved without sidecar files', () =>
   fixture(({ directory, core }) => {
-    assert.equal(core.artifacts.length, 9);
-    assert.equal(fs.readdirSync(directory).length, 9);
+    assert.equal(core.artifacts.length, 1);
+    assert.equal(fs.readdirSync(directory).length, 1);
     assert.ok(!fs.existsSync(path.join(directory, 'manifest.json')));
     assert.ok(!fs.existsSync(path.join(directory, 'SHA256SUMS')));
   }));
@@ -96,43 +95,21 @@ test('obsolete freshness and checksum options are not supported', () => {
   }
 });
 
-test('the fixed platform mapping has nine unique files with native extensions', () =>
-  fixture(({ core }) => {
-    assert.deepEqual(
-      core.artifacts.map(({ platform }) => platform),
-      [
-        'android-arm64',
-        'android-armv7',
-        'windows-x64',
-        'linux-x86_64',
-        'macos-arm64',
-        'macos-x86_64',
-        'ios-arm64',
-        'ios-sim-arm64',
-        'ios-sim-x86_64',
-      ],
-    );
-    assert.deepEqual(
-      core.artifacts.map(({ file }) => path.extname(file)),
-      ['.so', '.so', '.dll', '.so', '.dylib', '.dylib', '.a', '.a', '.a'],
-    );
-    assert.equal(new Set(core.artifacts.map(({ file }) => file)).size, 9);
+test('the platform mapping is Android arm64 only', () =>
+  fixture(({ core, appVersion }) => {
+    assert.deepEqual(core.artifacts, [
+      {
+        platform: 'android-arm64',
+        file: `fqapi_core-${appVersion}-android-arm64.so`,
+      },
+    ]);
   }));
 
-test('staging and host resolution are explicit mutually exclusive operations', () => {
-  assert.deepEqual(parseArgs([]), { stageAndroid: false, hostLibrary: false });
-  assert.deepEqual(parseArgs(['--stage-android']), {
-    stageAndroid: true,
-    hostLibrary: false,
-  });
-  assert.deepEqual(parseArgs(['--host-library']), {
-    stageAndroid: false,
-    hostLibrary: true,
-  });
-  assert.throws(
-    () => parseArgs(['--stage-android', '--host-library']),
-    /cannot be combined/,
-  );
+test('staging is the only operation and host resolution is gone', () => {
+  assert.deepEqual(parseArgs([]), { stageAndroid: false });
+  assert.deepEqual(parseArgs(['--stage-android']), { stageAndroid: true });
+  assert.throws(() => parseArgs(['--host-library']), /unknown option/);
+  assert.equal(require('../scripts/prepare_core.cjs').hostLibrary, undefined);
 });
 
 test('unknown options are refused instead of silently ignored', () => {
@@ -145,38 +122,16 @@ test('the App version is required to select filenames', () =>
     assert.throws(() => resolveCore(root), /missing App version/);
   }));
 
-test('Android staging and host selection use only their platform binaries', () =>
-  fixture(({ root, directory, core }) => {
-    for (const artifact of core.artifacts.slice(2))
-      fs.unlinkSync(path.join(directory, artifact.file));
+test('Android staging writes arm64-v8a and no other ABI directory', () =>
+  fixture(({ root, core }) => {
     stageAndroid(root, core);
-    for (const [platform, abi] of [
-      ['android-arm64', 'arm64-v8a'],
-      ['android-armv7', 'armeabi-v7a'],
-    ]) {
-      assert.equal(
-        fs.readFileSync(
-          path.join(
-            root,
-            'android/app/src/main/jniLibs',
-            abi,
-            'libfqapi_core.so',
-          ),
-          'utf8',
-        ),
-        platform,
-      );
-    }
-    for (const [platform, arch, name] of [
-      ['win32', 'x64', 'windows-x64.dll'],
-      ['linux', 'x64', 'linux-x86_64.so'],
-      ['darwin', 'arm64', 'macos-arm64.dylib'],
-      ['darwin', 'x64', 'macos-x86_64.dylib'],
-    ]) {
-      assert.ok(hostLibrary(core, platform, arch).endsWith(name));
-    }
-    assert.throws(
-      () => hostLibrary(core, 'linux', 'arm64'),
-      /no checked-in core/,
+    const jniLibs = path.join(root, 'android/app/src/main/jniLibs');
+    assert.deepEqual(fs.readdirSync(jniLibs), ['arm64-v8a']);
+    assert.equal(
+      fs.readFileSync(
+        path.join(jniLibs, 'arm64-v8a', 'libfqapi_core.so'),
+        'utf8',
+      ),
+      'android-arm64',
     );
   }));

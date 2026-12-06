@@ -124,9 +124,7 @@ class _TabFeed {
   int searchPage = 0;
   Map<String, int> searchPages = const {};
   Map<String, int> searchOffsets = const {};
-  bool manjuSearchExhausted = false;
   bool mangaSearchExhausted = false;
-  bool audioSearchExhausted = false;
   final Set<String> seen = {};
   bool recommendExhausted = false;
   bool hasMore = true;
@@ -158,9 +156,7 @@ class _TabFeed {
     searchPage = 0;
     searchPages = const {};
     searchOffsets = const {};
-    manjuSearchExhausted = false;
     mangaSearchExhausted = false;
-    audioSearchExhausted = false;
     seen.clear();
     recommendExhausted = false;
     hasMore = true;
@@ -215,9 +211,7 @@ class _FetchedFeed {
   final int searchPage;
   final Map<String, int> searchPages;
   final Map<String, int> searchOffsets;
-  final bool manjuSearchExhausted;
   final bool mangaSearchExhausted;
-  final bool audioSearchExhausted;
   final bool searchCanAdvance;
   final bool recommendExhausted;
   final bool hasMore;
@@ -231,9 +225,7 @@ class _FetchedFeed {
     required this.searchPage,
     this.searchPages = const {},
     this.searchOffsets = const {},
-    this.manjuSearchExhausted = false,
     this.mangaSearchExhausted = false,
-    this.audioSearchExhausted = false,
     this.searchCanAdvance = false,
     required this.recommendExhausted,
     required this.hasMore,
@@ -255,26 +247,6 @@ Future<_Attempt<T>> _attempt<T>(Future<T> future) async {
     return _Attempt<T>.error(error);
   }
 }
-
-/// The manju group of the combined feed, with the search cursor state that
-/// continues it once the uncursored recommendation stream runs out.
-typedef _AllManjuGroup = ({
-  List<MediaItem> items,
-  int? searchOffset,
-  bool searchCanAdvance,
-  bool searchExhausted,
-  bool hasMore,
-});
-
-/// The manju group once the previous page already exhausted its search cursor:
-/// empty, with no page left to advance to.
-const _AllManjuGroup _emptyManjuGroup = (
-  items: <MediaItem>[],
-  searchOffset: null,
-  searchCanAdvance: false,
-  searchExhausted: true,
-  hasMore: false,
-);
 
 /// A mixed short-drama feed may advance while every card on the page belongs
 /// to another media type. Follow a few such pages, then use the search fallback
@@ -976,14 +948,10 @@ class HomeNotifier extends Notifier<HomeState> {
   /// Loads the "全部" tab.
   ///
   /// The official bookstore tab (`tab_type=2`) shows its own blocks and nothing
-  /// else, so once the recommendation stream answers we stop there: the former
-  /// cross-media interleave — mixing short drama, manju, manga and audio search
-  /// results into the same card list — is gone. Those sources keep their own
-  /// tabs.
+  /// else, so once the recommendation stream answers we stop there.
   ///
-  /// The interleave survives as a degraded path only: when the recommendation
-  /// stream fails outright, mixing the other sources keeps the tab usable
-  /// instead of blanking it.
+  /// Manga search is the degraded path only: when the recommendation stream
+  /// fails outright, it keeps the tab usable instead of blanking it.
   Future<_FetchedFeed> _loadAllInitial() async {
     final recommendation = await _attempt(_loadInitial(1));
     final page = recommendation.value;
@@ -1004,15 +972,12 @@ class HomeNotifier extends Notifier<HomeState> {
   }
 
   /// Degraded path for [loadAll]: the recommendation stream is unavailable, so
-  /// mix whatever the other sources returned.
+  /// fall back to manga search.
   Future<_FetchedFeed> _loadAllInterleaved(
     _Attempt<_FetchedFeed> recommendation,
   ) => _assembleAllSources(
     recommendationFuture: Future.value(recommendation),
-    videoFuture: _attempt(_searchLoader('短剧')),
-    manjuFuture: _attempt(_loadAllManju()),
     mangaFuture: _attempt(_mangaSearchLoader()),
-    audioFuture: _attempt(_requestAudioSearch()),
     previous: null,
   );
 
@@ -1023,34 +988,18 @@ class HomeNotifier extends Notifier<HomeState> {
   /// 组装都走这一份实现。
   Future<_FetchedFeed> _assembleAllSources({
     required Future<_Attempt<_FetchedFeed>> recommendationFuture,
-    required Future<_Attempt<List<SearchTab>>> videoFuture,
-    required Future<_Attempt<_AllManjuGroup>> manjuFuture,
     required Future<_Attempt<List<SearchTab>>> mangaFuture,
-    required Future<_Attempt<List<SearchTab>>> audioFuture,
     required _TabFeed? previous,
   }) async {
     final initial = previous == null;
-    final videoPage = (previous?.searchPages['短剧'] ?? 0) + 1;
     final recommendation = await recommendationFuture;
-    final video = await videoFuture;
-    final manju = await manjuFuture;
     final manga = await mangaFuture;
-    final audio = await audioFuture;
-    if (recommendation.value == null &&
-        video.value == null &&
-        manju.value == null &&
-        manga.value == null &&
-        audio.value == null) {
+    if (recommendation.value == null && manga.value == null) {
       throw recommendation.error ??
-          video.error ??
-          manju.error ??
           manga.error ??
-          audio.error ??
           StateError(initial ? '首页加载失败' : '首页分页失败');
     }
 
-    final manjuGroup = manju.value;
-    final manjuItems = manjuGroup?.items ?? const <MediaItem>[];
     final mangaItems = _searchItems(
       manga.value ?? const <SearchTab>[],
       '漫画',
@@ -1062,45 +1011,14 @@ class HomeNotifier extends Notifier<HomeState> {
       mangaItems,
       offset: previous?.searchOffsets['漫画'] ?? 0,
     );
-    final audioItems = _searchItems(
-      audio.value ?? const <SearchTab>[],
-      '听书',
-      'audio',
-    );
-    final audioProgress = _searchProgress(
-      audio.value ?? const <SearchTab>[],
-      '听书',
-      audioItems,
-      offset: previous?.searchOffsets['听书'] ?? 0,
-    );
-    if (audio.value != null) {
-      AppLog.d(
-        'home',
-        '全部听书兜底 offset=${previous?.searchOffsets['听书'] ?? 0} '
-            'items=${audioItems.length} next=${audioProgress.nextOffset} '
-            'hasMore=${audioProgress.hasMore}',
-      );
-    }
     final recommendationItems =
         recommendation.value?.items ?? const <MediaItem>[];
-    final videoItems = video.value == null
-        ? const <MediaItem>[]
-        : _searchItems(video.value!, '短剧', 'video');
-    final nonAudioGroups = <List<MediaItem>>[
-      recommendationItems,
-      videoItems,
-      manjuItems,
-      mangaItems,
-    ];
-    final groups = <List<MediaItem>>[...nonAudioGroups, audioItems];
+    final groups = <List<MediaItem>>[recommendationItems, mangaItems];
     final recommendationPage = recommendation.value;
     final items = _interleave(groups);
     // 翻页时推荐源失败、其余兜底源也没产出，不能当成一页空「成功」——否则
     // loadMore 的成功状态会让流尾把加载失败谎报成「已显示全部内容」。
-    if (!initial &&
-        items.isEmpty &&
-        recommendationPage == null &&
-        !audioProgress.hasCursor) {
+    if (!initial && items.isEmpty && recommendationPage == null) {
       throw recommendation.error ?? StateError('翻页失败');
     }
     final novelPage = recommendationPage?.searchPage ?? (initial ? 0 : null);
@@ -1109,82 +1027,22 @@ class HomeNotifier extends Notifier<HomeState> {
       nextOffset: recommendationPage?.nextOffset,
       sessionId: recommendationPage?.sessionId ?? previous?.sessionId,
       searchPage: (previous?.searchPage ?? 0) + 1,
-      searchPages: {
-        ...?previous?.searchPages,
-        '小说': ?novelPage,
-        if (video.value != null) '短剧': videoPage,
-      },
+      searchPages: {...?previous?.searchPages, '小说': ?novelPage},
       searchOffsets: {
         ...?previous?.searchOffsets,
-        if (manjuGroup?.searchOffset != null) '漫剧': manjuGroup!.searchOffset!,
         if (mangaProgress.nextOffset != null) '漫画': mangaProgress.nextOffset!,
-        if (audioProgress.nextOffset != null) '听书': audioProgress.nextOffset!,
       },
-      searchCanAdvance:
-          (manjuGroup?.searchCanAdvance ?? false) ||
-          mangaProgress.hasCursor ||
-          audioProgress.hasCursor,
-      manjuSearchExhausted:
-          (previous?.manjuSearchExhausted ?? false) ||
-          (manjuGroup?.searchExhausted ?? false),
+      searchCanAdvance: mangaProgress.hasCursor,
       mangaSearchExhausted:
           (previous?.mangaSearchExhausted ?? false) ||
           (manga.value != null && !mangaProgress.hasMore),
-      audioSearchExhausted:
-          (previous?.audioSearchExhausted ?? false) ||
-          (audio.value != null && !audioProgress.hasMore),
       recommendExhausted:
           recommendationPage?.recommendExhausted ??
           (previous?.recommendExhausted ?? true),
       hasMore:
-          nonAudioGroups.any((group) => group.isNotEmpty) ||
+          groups.any((group) => group.isNotEmpty) ||
           recommendationPage?.nextOffset != null ||
-          (manjuGroup?.hasMore ?? false) ||
-          mangaProgress.hasMore ||
-          audioProgress.hasMore,
-    );
-  }
-
-  /// The manju group of the combined feed.
-  ///
-  /// Prefers the dedicated manju stream (`tab_type=24`) over search, for the
-  /// same reason the 漫剧 tab already does: the upstream attaches cover badges
-  /// to that stream's cards, while search cells carry mostly uncoloured genre
-  /// labels. The stream has no page cursor, so search still serves the pages
-  /// after the first.
-  Future<_AllManjuGroup> _loadAllManju() async {
-    try {
-      final page = await _fetchHomepage(tabType: tabTypes['漫剧']!);
-      final items = _forceKind(page.items, 'manju');
-      if (items.isNotEmpty) {
-        return (
-          items: items,
-          // Search has not been consulted yet, so paging starts at its first
-          // page and there is still a source to advance to.
-          searchOffset: 0,
-          searchCanAdvance: true,
-          searchExhausted: false,
-          hasMore: true,
-        );
-      }
-    } catch (_) {
-      // Older backends may not expose the stream; fall through to search.
-    }
-    return _loadManjuSearch();
-  }
-
-  /// The manju group served by search alone: the pagination path, and the
-  /// fallback when the dedicated stream has no cards.
-  Future<_AllManjuGroup> _loadManjuSearch({int offset = 0}) async {
-    final tabs = await _manjuSearchLoader(offset: offset);
-    final items = _searchItems(tabs, '漫剧', 'manju');
-    final progress = _searchProgress(tabs, '漫剧', items, offset: offset);
-    return (
-      items: items,
-      searchOffset: progress.nextOffset,
-      searchCanAdvance: progress.hasCursor,
-      searchExhausted: !progress.hasMore,
-      hasMore: progress.hasMore,
+          mangaProgress.hasMore,
     );
   }
 
@@ -1325,22 +1183,12 @@ class HomeNotifier extends Notifier<HomeState> {
       ..searchPage = feed.searchPages['小说'] ?? 0
       ..recommendExhausted = feed.recommendExhausted;
     bookFeed.seen.addAll(feed.seen);
-    final videoPage = (feed.searchPages['短剧'] ?? 0) + 1;
-    final manjuOffset = feed.searchOffsets['漫剧'] ?? 0;
     final mangaOffset = feed.searchOffsets['漫画'] ?? 0;
-    final audioOffset = feed.searchOffsets['听书'] ?? 0;
     return _assembleAllSources(
       recommendationFuture: _attempt(_loadNext(1, bookFeed)),
-      videoFuture: _attempt(_searchLoader('短剧', page: videoPage)),
-      manjuFuture: feed.manjuSearchExhausted
-          ? Future.value(const _Attempt<_AllManjuGroup>.value(_emptyManjuGroup))
-          : _attempt(_loadManjuSearch(offset: manjuOffset)),
       mangaFuture: feed.mangaSearchExhausted
           ? Future.value(const _Attempt<List<SearchTab>>.value([]))
           : _attempt(_mangaSearchLoader(offset: mangaOffset)),
-      audioFuture: feed.audioSearchExhausted
-          ? Future.value(const _Attempt<List<SearchTab>>.value([]))
-          : _attempt(_requestAudioSearch(offset: audioOffset)),
       previous: feed,
     );
   }
@@ -1386,9 +1234,7 @@ class HomeNotifier extends Notifier<HomeState> {
       ..searchPage = fetched.searchPage
       ..searchPages = fetched.searchPages
       ..searchOffsets = fetched.searchOffsets
-      ..manjuSearchExhausted = fetched.manjuSearchExhausted
       ..mangaSearchExhausted = fetched.mangaSearchExhausted
-      ..audioSearchExhausted = fetched.audioSearchExhausted
       ..recommendExhausted = fetched.recommendExhausted
       ..hasMore = fetched.hasMore
       ..loaded = true;
@@ -1553,24 +1399,4 @@ class HomeNotifier extends Notifier<HomeState> {
 final homeProvider = NotifierProvider<HomeNotifier, HomeState>(
   // 首页使用本地分类，包含独立短篇流；服务端分类表没有对应的短剧/漫剧组合。
   () => HomeNotifier(usesLocalTabs: true),
-);
-
-// Note: 底部导航的短剧目的地用第二个 HomeNotifier 实例而不是复用 homeProvider，
-// 理由与被否掉的方案见
-// .agents/notes/implemented/feature/2026-09-20-bottom-short-drama-tab.md
-
-/// Index of 短剧 inside [HomeNotifier.tabs].
-final dramaTabIndex = HomeNotifier.tabs.indexOf('短剧');
-
-/// The bottom navigation's 短剧 destination.
-///
-/// It is a second instance of the same notifier rather than a category of
-/// [homeProvider]: two tabs watching one provider would move together, so
-/// switching the home page to 听书 would replace the 短剧 tab's feed as well.
-final dramaProvider = NotifierProvider<HomeNotifier, HomeState>(
-  () => HomeNotifier(
-    initialTabIndex: dramaTabIndex,
-    usesLocalTabs: true,
-    resumeVideoFeed: true,
-  ),
 );

@@ -2,7 +2,6 @@ import '../tablet_layout.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/app_style_tokens.dart';
-import '../../services/desktop_platform.dart';
 
 import 'home_archive.dart';
 import 'home_design.dart';
@@ -34,7 +33,7 @@ const double homeSectionGap = 20;
 /// padding + the system inset + 24dp of breathing room (desktop shell omits
 /// the bottom bar).
 double homeBottomClearance(BuildContext context) =>
-    isWindowsDesktop || TabletLayout.activeOf(context)
+    TabletLayout.activeOf(context)
     ? MediaQuery.paddingOf(context).bottom + 24
     : 64 + 8 + MediaQuery.paddingOf(context).bottom + 24;
 

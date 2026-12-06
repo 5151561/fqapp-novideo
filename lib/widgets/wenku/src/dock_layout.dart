@@ -1,7 +1,6 @@
 import '../../tablet_layout.dart';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 /// One geometry for the capsule, its gesture gutter and scroll clearance.
@@ -17,8 +16,7 @@ abstract final class DockLayout {
   static const edgeShadeOpacity = .085;
   static const topEdgeShadeOpacity = .055;
   static double widthFor(int items) => itemWidth * items + horizontalInset * 2;
-  static bool get _ios =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  static bool get _ios => false;
 
   /// The iOS body leaves a 44pt target inside its six-point vertical padding.
   static double get height => _ios ? 50 : 54;

@@ -5,7 +5,6 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../pages/fanqie_sync_page.dart';
 import '../../services/fanqie_sync_service.dart';
-import '../../services/linux_platform.dart';
 import '../home/home_design.dart';
 import '../home/home_shelf.dart';
 import '../wenku/wenku_ui.dart';
@@ -23,7 +22,7 @@ class FanqieAccountCard extends StatefulWidget {
   /// 测试注入；生产用 [FanqieSync.instance]。
   final FanqieSync? sync;
 
-  static bool get supported => !isLinuxDesktop;
+  static bool get supported => true;
 
   @override
   State<FanqieAccountCard> createState() => _FanqieAccountCardState();

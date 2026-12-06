@@ -8,8 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../services/reader_preferences.dart';
-import 'reader_classic_listening_controls.dart';
-import 'reader_listen_capsule.dart';
 import 'reader_theme.dart';
 
 class ReaderClassicToolbar extends StatelessWidget {
@@ -146,11 +144,9 @@ class ReaderClassicControls extends StatefulWidget {
     required this.onSearch,
     required this.onAutoTurn,
     required this.onReplace,
-    required this.onListen,
     required this.onSettings,
     required this.onAi,
     this.autoTurnActive = false,
-    this.playback,
     this.aiLabel = 'AI 校对',
   });
 
@@ -166,10 +162,8 @@ class ReaderClassicControls extends StatefulWidget {
   final VoidCallback? onSearch;
   final VoidCallback onAutoTurn;
   final VoidCallback onReplace;
-  final VoidCallback? onListen;
   final VoidCallback onSettings;
   final bool autoTurnActive;
-  final ReaderMenuPlayback? playback;
   final VoidCallback onAi;
   final String aiLabel;
 
@@ -185,14 +179,6 @@ class _ReaderClassicControlsState extends State<ReaderClassicControls> {
   @override
   void didUpdateWidget(ReaderClassicControls oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.playback == null &&
-        widget.playback != null &&
-        _seek != null) {
-      _seek = null;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _bubble.hide();
-      });
-    }
     if (_seek != null &&
         (oldWidget.chapterIndex != widget.chapterIndex ||
             oldWidget.chapterCount != widget.chapterCount)) {
@@ -283,16 +269,7 @@ class _ReaderClassicControlsState extends State<ReaderClassicControls> {
                         minimum: const EdgeInsets.fromLTRB(8, 4, 8, 0),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (widget.playback case final playback?)
-                              ReaderClassicListeningControls(
-                                preset: preset,
-                                playback: playback,
-                              )
-                            else
-                              _chapterSeek(preset),
-                            _actions(),
-                          ],
+                          children: [_chapterSeek(preset), _actions()],
                         ),
                       ),
                     ),
@@ -441,13 +418,6 @@ class _ReaderClassicControlsState extends State<ReaderClassicControls> {
             widget.onDirectory,
           ),
           _action(
-            'reader-classic-listen-entry',
-            LucideIcons.headphones,
-            '朗读',
-            widget.onListen,
-            selected: widget.playback != null,
-          ),
-          _action(
             'reader-settings',
             LucideIcons.a_large_small,
             '界面',
@@ -459,6 +429,8 @@ class _ReaderClassicControlsState extends State<ReaderClassicControls> {
             '设置',
             widget.onSettings,
           ),
+          // 第二行只有三个入口：补一格空位，让列宽与首行的四列对齐。
+          const Expanded(child: SizedBox.shrink()),
         ],
       ),
     ],

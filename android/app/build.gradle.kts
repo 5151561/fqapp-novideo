@@ -47,15 +47,7 @@ val coexistBuild = providers.environmentVariable("FQAPP_COEXIST")
 android {
     namespace = "com.fqapp.fqapp"
     compileSdk = flutter.compileSdkVersion
-    // Compile the in-repository crypto core with the NDK's 16 KiB support.
     ndkVersion = "28.2.13676358"
-
-    externalNativeBuild {
-        cmake {
-            path = file("../../native/CMakeLists.txt")
-            version = "3.22.1"
-        }
-    }
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
@@ -73,38 +65,14 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        // No ndk.abiFilters here on purpose: `flutter build apk
-        // --split-per-abi` makes the Flutter Gradle plugin configure AGP
-        // splits, and AGP rejects abiFilters whenever splits are set
-        // ("abiFilters cannot be present when splits abi filters are set").
-        // The split APKs therefore contain exactly the ABIs Flutter was
-        // asked to build (--target-platform android-arm,android-arm64).
-        // The guards against a backend-less slice are the packaging check
-        // below (both libfqapi_core.so files must exist and match their
-        // ABI) and scripts/verify_android_apk.py --abi, which rejects any
-        // unexpected ABI in the APK. Always build with the documented
-        // split command; a plain fat `flutter build apk` would include an
-        // x86_64 slice with no Rust backend.
-        //
-        // NOTE: do not re-add abiFilters to "restrict" the build. It breaks
-        // every split build at configuration time.
-        externalNativeBuild {
-            cmake {
-                // shortplay_tempo 是 issue #129 的 WSOLA 时伸缩库，必须一起打包；
-                // 漏在这里 Gradle 不会编译它，运行期 System.loadLibrary 会抛
-                // UnsatisfiedLinkError。
-                targets += listOf("shortplay_crypto", "shortplay_tempo")
-            }
+        // 只打包 arm64-v8a：预编译核心只有这一个 ABI。
+        ndk {
+            abiFilters += listOf("arm64-v8a")
         }
     }
 
-    // issue #466:bytevc2 转码器是一个 ffmpeg 可执行文件(以
-    // libbvc2transcode.so 命名放进 jniLibs)。Android 只能 exec 磁盘上的真实
-    // 文件,而 AGP 默认把 .so 直接从 APK 映射、安装时不落盘,所以这里要求
-    // 安装期解包原生库(代价:APK 内 .so 改回压缩,安装后多占一份解包空间)。
     packaging {
         jniLibs {
-            useLegacyPackaging = true
             // Keep the pinned core byte-for-byte identical to prebuilt/core.
             keepDebugSymbols += "**/libfqapi_core.so"
         }
@@ -174,22 +142,6 @@ dependencies {
     implementation("com.hierynomus:smbj:0.14.0")
     implementation("org.glassfish:javax.el:3.0.1-b12")
 
-    // OkHttp powers HttpBridge.httpRange, the range fetcher the C crypto
-    // core calls back into for streaming CENC decrypt.
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
-
-    // Media3 ExoPlayer — NativePlayerPlugin host for short-drama playback.
-    val media3Version = "1.4.1"
-    implementation("androidx.media3:media3-exoplayer:$media3Version")
-    implementation("androidx.media3:media3-common:$media3Version")
-    implementation("androidx.media3:media3-datasource:$media3Version")
-
-    // MediaStyle + MediaSessionCompat for the listen-mode foreground notification.
-    // Without a media session the notification is a plain one: on Android 12+ its
-    // action buttons stay hidden until the user expands it, and the app never shows
-    // up in the system media controls (Quick Settings card, lock screen, headset keys).
-    implementation("androidx.media:media:1.7.0")
-
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.mockito:mockito-core:5.23.0")
 }
@@ -199,13 +151,12 @@ flutter {
 }
 
 // Core binaries are pinned to the App version and copied byte-for-byte from
-// prebuilt/core. C crypto/tempo libraries are still built from native/.
+// prebuilt/core.
 val coreDirectory = rootProject.file("../prebuilt/core")
 val coreVersion = rootProject.file("../pubspec.yaml").readLines()
     .single { it.startsWith("version:") }.substringAfter(':').trim()
 val coreArtifacts = listOf(
     "arm64-v8a" to "fqapi_core-$coreVersion-android-arm64.so",
-    "armeabi-v7a" to "fqapi_core-$coreVersion-android-armv7.so",
 )
 val preparePrecompiledCore = tasks.register("preparePrecompiledCore") {
     group = "build setup"
@@ -227,13 +178,11 @@ val preparePrecompiledCore = tasks.register("preparePrecompiledCore") {
 }
 val verifyRequiredNativeLibraries = tasks.register("verifyRequiredNativeLibraries") {
     group = "verification"
-    description = "Checks the pinned Android core libraries (ARM64 + ARMv7) before packaging."
+    description = "Checks the pinned Android core library (ARM64) before packaging."
     dependsOn(preparePrecompiledCore)
-    // ABI directory -> (ELF class byte, e_machine). arm64-v8a is ELF64/AArch64
-    // (class 2, machine 183); armeabi-v7a is ELF32/ARM (class 1, machine 40).
+    // ABI directory -> (ELF class byte, e_machine): ELF64/AArch64.
     val nativeLibraries = listOf(
         Triple("arm64-v8a", 2, 183),
-        Triple("armeabi-v7a", 1, 40),
     )
     val nativeFiles = nativeLibraries.map { (abi, _, _) ->
         layout.projectDirectory.file("src/main/jniLibs/$abi/libfqapi_core.so").asFile
@@ -242,20 +191,6 @@ val verifyRequiredNativeLibraries = tasks.register("verifyRequiredNativeLibrarie
     // instead of Gradle failing input validation before our check can run.
     inputs.files(nativeFiles).withPropertyName("requiredNativeLibraries").optional()
     doLast {
-        // The legacy prebuilt crypto library must not come back in either ABI
-        // directory: native/ now builds it automatically for every ABI.
-        for ((abi, _, _) in nativeLibraries) {
-            val legacyCrypto = layout.projectDirectory.file(
-                "src/main/jniLibs/$abi/libshortplay_crypto.so"
-            ).asFile
-            if (legacyCrypto.exists()) {
-                throw GradleException(
-                    "Remove the legacy prebuilt crypto library from jniLibs before packaging: " +
-                        legacyCrypto.path +
-                        ". Keep a backup outside jniLibs; native/ now builds this library automatically."
-                )
-            }
-        }
         val failures = nativeLibraries.mapIndexedNotNull { index, (abi, elfClass, machine) ->
             val library = nativeFiles[index]
             when {
@@ -287,8 +222,7 @@ val verifyRequiredNativeLibraries = tasks.register("verifyRequiredNativeLibrarie
                 "Required Android native libraries are missing or incompatible:\n" +
                     failures.joinToString("\n") +
                     "\nSee the native library setup in the repository README.md. " +
-                    "Restore the matching binaries in prebuilt/core. " +
-                    "The crypto library is built automatically from native/."
+                    "Restore the matching binary in prebuilt/core."
             )
         }
     }
@@ -303,5 +237,4 @@ tasks.configureEach {
 
 // NOTE: the Rust core runs in-process over flutter_rust_bridge, so there is no
 // standalone backend executable to strip from the Flutter asset bundle anymore.
-// The Android packaging path only needs jniLibs (libfqapi_core.so) plus the
-// crypto library built from native/.
+// The Android packaging path only needs jniLibs (libfqapi_core.so).

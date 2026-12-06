@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -11,9 +10,7 @@ import '../widgets/shelf/shelf_cover_image.dart';
 import '../widgets/shelf/shelf_empty.dart';
 import '../widgets/shelf/shelf_kind_filter.dart';
 import '../widgets/wenku/src/dock_layout.dart';
-import 'audio_page.dart';
 import 'cached_book_reader.dart';
-import 'player_page.dart';
 
 class LibraryCachedView extends StatefulWidget {
   const LibraryCachedView({
@@ -129,9 +126,7 @@ class _LibraryCachedViewState extends State<LibraryCachedView>
     final confirmed = await showSettingsConfirmDialog(
       context: context,
       title: '删除《${entry.item.title}》的缓存',
-      message: entry.item.kind == 'book'
-          ? '只清理缓存正文与目录，阅读历史和排版设置会保留。'
-          : '已下载的 ${entry.progress}会从设备删除，联网后可重新缓存。${entry.toneId == null ? '' : '只删除当前音色的音频，章节正文缓存不受影响。'}',
+      message: '只清理缓存正文与目录，阅读历史和排版设置会保留。',
       confirmLabel: '删除',
       destructive: true,
     );
@@ -162,63 +157,19 @@ class _LibraryCachedViewState extends State<LibraryCachedView>
       }
       final entry = matches.first;
       final item = entry.item;
-      if (item.kind == 'book') {
-        final opened = await openCachedBook(
-          context,
-          book: CachedBook(
-            id: item.id,
-            title: item.title,
-            cover: item.cover,
-            chapters: entry.chapters,
-          ),
-          cache: widget.library.novels,
-          readerStore: widget.readerStore,
-          startAtFirstCachedChapter: true,
-        );
-        if (!opened) _message('缓存章节无法打开，请从目录选择已缓存章节');
-      } else {
-        await Navigator.push<void>(
-          context,
-          MaterialPageRoute(
-            builder: (_) => item.kind == 'audio'
-                ? AudioPage(
-                    bookId: item.id,
-                    title: item.title,
-                    cover: item.cover,
-                    chapters: entry.chapters,
-                    startIndex: entry.firstCachedIndex,
-                    initialToneId: entry.toneId,
-                    resumeSession: false,
-                    historyStore: widget.readerStore,
-                    downloadStore: widget.library.audio,
-                    voicesLoader: () async => const [],
-                    sourceLoader: (id, {toneId}) async {
-                      final chapter = await widget.library.audio.chapter(
-                        id,
-                        toneId: entry.toneId!,
-                      );
-                      if (chapter == null ||
-                          File(chapter.filePath).statSync().size !=
-                              chapter.bytes) {
-                        throw StateError('该章节未缓存');
-                      }
-                      return chapter.toSource();
-                    },
-                  )
-                : PlayerPage(
-                    bookId: item.id,
-                    title: item.title,
-                    cover: item.cover,
-                    kind: item.kind,
-                    eps: entry.chapters,
-                    startIndex: entry.firstCachedIndex,
-                    shortSeries: true,
-                    historyStore: widget.readerStore,
-                    store: widget.library.videos,
-                  ),
-          ),
-        );
-      }
+      final opened = await openCachedBook(
+        context,
+        book: CachedBook(
+          id: item.id,
+          title: item.title,
+          cover: item.cover,
+          chapters: entry.chapters,
+        ),
+        cache: widget.library.novels,
+        readerStore: widget.readerStore,
+        startAtFirstCachedChapter: true,
+      );
+      if (!opened) _message('缓存章节无法打开，请从目录选择已缓存章节');
     } catch (_) {
       _message('无法打开缓存，请重试');
     } finally {
@@ -270,7 +221,6 @@ class _LibraryCachedViewState extends State<LibraryCachedView>
               sliver: SliverToBoxAdapter(
                 child: ShelfKindFilter(
                   selected: _kind,
-                  includeHiddenKinds: true,
                   onChanged: (kind) => setState(() => _kind = kind),
                 ),
               ),
@@ -334,9 +284,7 @@ class _LibraryCachedViewState extends State<LibraryCachedView>
       radius: 5,
     ),
     title: Text(entry.item.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-    subtitle: Text(
-      '已缓存 ${entry.progress} · ${formatCacheBytes(entry.bytes)}${entry.toneId == null ? '' : '\n音色 ${entry.toneId}'}${entry.typeUnknown ? '\n旧缓存未记录类型（短剧/漫剧）' : ''}',
-    ),
+    subtitle: Text('已缓存 ${entry.progress} · ${formatCacheBytes(entry.bytes)}'),
     onTap: () => _open(entry),
     trailing: IconButton(
       key: ValueKey('delete-cached-${entry.key}'),

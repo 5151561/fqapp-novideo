@@ -76,112 +76,94 @@ extension _ReaderPageContent on _ReaderPageState {
       builder: (context, constraints) {
         final layout = _prepareLayout(constraints);
         final scope = _marksScopeFor(preset, layout);
-        // 桌面端用鼠标中键定位到点中的那一句。Listener 读原始指针事件，
-        // 不参与手势竞技场，所以和翻页、长按、选词都不冲突；移动端没有中键，
-        // 仍走下面的双击。
-        return Listener(
-          onPointerDown: (event) {
-            if (event.buttons != kMiddleMouseButton) return;
-            if (_doubleTapArmed) {
-              _seekToTappedSentence(event.position);
+        return GestureDetector(
+          key: const ValueKey('reader-page-surface'),
+          behavior: HitTestBehavior.translucent,
+          onTapUp: (details) {
+            _clearLocationHighlight();
+            if (_selection != null) {
+              // A tap outside the selection cancels it without turning the
+              // page — the official reader behaves the same.
+              _closeSelectionBar(clearSelection: true);
+              return;
+            }
+            if (_marksScope?.consumeMarkTap == true) {
+              _marksScope!.consumeMarkTap = false;
+              return;
+            }
+            if (_autoTurnTimer != null) {
+              _stopAutoTurn();
+            } else if (_controlsVisible) {
+              _toggleControls();
+            } else {
+              _handleTapZone(details.localPosition, constraints);
             }
           },
-          child: GestureDetector(
-            key: const ValueKey('reader-page-surface'),
-            behavior: HitTestBehavior.translucent,
-            onTapUp: (details) {
-              _clearLocationHighlight();
-              if (_selection != null) {
-                // A tap outside the selection cancels it without turning the
-                // page — the official reader behaves the same.
-                _closeSelectionBar(clearSelection: true);
-                return;
-              }
-              if (_marksScope?.consumeMarkTap == true) {
-                _marksScope!.consumeMarkTap = false;
-                return;
-              }
-              if (_autoTurnTimer != null) {
-                _stopAutoTurn();
-              } else if (_controlsVisible) {
-                _toggleControls();
-              } else {
-                _handleTapZone(details.localPosition, constraints);
-              }
-            },
-            // 听这本书时才挂双击（同章、跨章都行）：双击识别器会把普通单击推迟到
-            // 300ms 超时后才响应，没在听书时别拖累翻页点按。
-            onDoubleTapDown: _doubleTapArmed
-                ? (details) => _seekToTappedSentence(details.globalPosition)
-                : null,
-            child: Stack(
-              key: _selectionOverlayKey,
-              children: [
-                Positioned.fill(
-                  child: ImageFiltered(
-                    key: const ValueKey('reader-negative-brightness-filter'),
-                    imageFilter: _readerWhitePointFilter(
-                      _preferences.negativeBrightness,
-                    ),
-                    enabled: _preferences.negativeBrightness > 0,
-                    child: ColoredBox(
-                      color: _effectiveBackgroundColor,
-                      child: _paged
-                          ? ReaderPagedView(
-                              key: _pagedKey,
-                              layout: layout,
-                              pageIndex: _pageIndex,
-                              hasPreviousChapter: _index > 0,
-                              hasNextChapter:
-                                  _index < widget.chapters.length - 1,
-                              onPageChanged: _onPageChanged,
-                              onBoundary: _pageBoundary,
-                              onDragStart: _hideControlsOnDrag,
-                              // 墨水屏强制零动画翻页：动画帧在墨水屏上全是残影。
-                              // turnStyle == none 时章节边界动画也随之跳过。
-                              instantSwipe: einkEffectiveInstantSwipe(
-                                eink: einkModeNotifier.value,
-                                instantSwipeTurn: _preferences.instantSwipeTurn,
-                              ),
-                              turnStyle: einkEffectiveTurnStyle(
-                                eink: einkModeNotifier.value,
-                                instantSwipeTurn: _preferences.instantSwipeTurn,
-                                pageTurnStyle: _preferences.pageTurnStyle,
-                              ),
-                              backgroundColor: _effectiveBackgroundColor,
-                              bookmarkedPages: AppUiScope.isClassic(context)
-                                  ? _bookmarkedPagesFor(layout)
-                                  : const {},
-                              bookmarkColor: preset.selectionAccentColor,
-                              endPage: _index == widget.chapters.length - 1
-                                  ? _buildChapterEndPage(preset)
-                                  : null,
-                              onBookEnd: _stopAutoTurn,
-                              chapterTurn: _chapterTurnRequest,
-                              onChapterTurnCompleted: _onChapterTurnCompleted,
-                              imageProviderFactory: widget.imageProviderFactory,
-                              onParagraphLongPress: (block, position) =>
-                                  unawaited(
-                                    _onParagraphLongPress(block, position),
-                                  ),
-                              onParagraphLongPressMoveUpdate:
-                                  _onParagraphLongPressMoveUpdate,
-                              onParagraphLongPressEnd: _onParagraphLongPressEnd,
-                              selectionScope: scope,
-                              selection: _paintedSelection,
-                              rangeUnderlines: _displayRangeUnderlines,
-                              narrationRange: _narrationRange,
-                            )
-                          : _joined
-                          ? _buildJoinedContent(layout, scope)
-                          : _buildScrollContent(layout, scope),
-                    ),
+          child: Stack(
+            key: _selectionOverlayKey,
+            children: [
+              Positioned.fill(
+                child: ImageFiltered(
+                  key: const ValueKey('reader-negative-brightness-filter'),
+                  imageFilter: _readerWhitePointFilter(
+                    _preferences.negativeBrightness,
+                  ),
+                  enabled: _preferences.negativeBrightness > 0,
+                  child: ColoredBox(
+                    color: _effectiveBackgroundColor,
+                    child: _paged
+                        ? ReaderPagedView(
+                            key: _pagedKey,
+                            layout: layout,
+                            pageIndex: _pageIndex,
+                            hasPreviousChapter: _index > 0,
+                            hasNextChapter: _index < widget.chapters.length - 1,
+                            onPageChanged: _onPageChanged,
+                            onBoundary: _pageBoundary,
+                            onDragStart: _hideControlsOnDrag,
+                            // 墨水屏强制零动画翻页：动画帧在墨水屏上全是残影。
+                            // turnStyle == none 时章节边界动画也随之跳过。
+                            instantSwipe: einkEffectiveInstantSwipe(
+                              eink: einkModeNotifier.value,
+                              instantSwipeTurn: _preferences.instantSwipeTurn,
+                            ),
+                            turnStyle: einkEffectiveTurnStyle(
+                              eink: einkModeNotifier.value,
+                              instantSwipeTurn: _preferences.instantSwipeTurn,
+                              pageTurnStyle: _preferences.pageTurnStyle,
+                            ),
+                            backgroundColor: _effectiveBackgroundColor,
+                            bookmarkedPages: AppUiScope.isClassic(context)
+                                ? _bookmarkedPagesFor(layout)
+                                : const {},
+                            bookmarkColor: preset.selectionAccentColor,
+                            endPage: _index == widget.chapters.length - 1
+                                ? _buildChapterEndPage(preset)
+                                : null,
+                            onBookEnd: _stopAutoTurn,
+                            chapterTurn: _chapterTurnRequest,
+                            onChapterTurnCompleted: _onChapterTurnCompleted,
+                            imageProviderFactory: widget.imageProviderFactory,
+                            onParagraphLongPress: (block, position) =>
+                                unawaited(
+                                  _onParagraphLongPress(block, position),
+                                ),
+                            onParagraphLongPressMoveUpdate:
+                                _onParagraphLongPressMoveUpdate,
+                            onParagraphLongPressEnd: _onParagraphLongPressEnd,
+                            selectionScope: scope,
+                            selection: _paintedSelection,
+                            rangeUnderlines: _displayRangeUnderlines,
+                          )
+                        : _joined
+                        ? _buildJoinedContent(layout, scope)
+                        : _buildScrollContent(layout, scope),
                   ),
                 ),
-                ..._selectionHandles(scope),
-                ?_selectionBar(preset, windowPadding, constraints.biggest),
-              ],
-            ),
+              ),
+              ..._selectionHandles(scope),
+              ?_selectionBar(preset, windowPadding, constraints.biggest),
+            ],
           ),
         );
       },
@@ -272,7 +254,6 @@ extension _ReaderPageContent on _ReaderPageState {
                 selectionScope: scope,
                 selection: _paintedSelection,
                 rangeUnderlines: _displayRangeUnderlines,
-                narrationRange: _narrationRange,
                 onParagraphLongPress: (block, position) =>
                     unawaited(_onParagraphLongPress(block, position)),
                 onParagraphLongPressMoveUpdate: _onParagraphLongPressMoveUpdate,

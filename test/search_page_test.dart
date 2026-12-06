@@ -6,7 +6,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/search_page.dart';
-import 'package:fqapp/services/drama_feature_preferences.dart';
 import 'package:fqapp/services/search_history_store.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
 
@@ -17,45 +16,6 @@ void main() {
   setUp(
     () => SharedPreferences.setMockInitialValues({'search_list_view': false}),
   );
-
-  testWidgets('关闭短剧会过滤已载入的综合结果，重新打开会恢复', (tester) async {
-    final enabled = DramaFeaturePreferences.instance.enabled;
-    addTearDown(() => enabled.value = true);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SearchPage(
-          searchLoader: (query, {required tabType, required offset}) async => [
-            SearchTab(
-              title: '综合',
-              items: [
-                _item('novel', '搜索里的小说'),
-                _item('series', '搜索里的短剧', kind: 'video'),
-                _item('animated', '搜索里的漫剧', kind: 'manju'),
-              ],
-              hasMore: false,
-            ),
-          ],
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '作品');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
-    await tester.pumpAndSettle();
-    expect(searchVisibleKinds(tester), ['book', 'video', 'manju']);
-
-    enabled.value = false;
-    await tester.pumpAndSettle();
-    expect(searchSegment('短剧'), findsNothing);
-    expect(searchSegment('漫剧'), findsNothing);
-    expect(searchVisibleKinds(tester), ['book']);
-
-    enabled.value = true;
-    await tester.pumpAndSettle();
-    expect(searchVisibleKinds(tester), ['book', 'video', 'manju']);
-    expect(searchSegment('短剧'), findsOneWidget);
-    expect(searchSegment('漫剧'), findsOneWidget);
-  });
 
   testWidgets(
     'a category can be chosen before search and survives new queries',
@@ -244,12 +204,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('200万字'), findsWidgets);
-    expect(find.textContaining('共103集'), findsWidgets);
+    // 短剧已移除：上游仍可能返回，结果里不再展示。
+    expect(find.text('短剧作品'), findsNothing);
+    expect(find.textContaining('共103集'), findsNothing);
 
     await tester.tap(find.byKey(const Key('search-layout-toggle')));
     await tester.pumpAndSettle();
     expect(find.text('小说 · 200万字 · 9.1分'), findsOneWidget);
-    expect(find.text('短剧 · 共103集 · 暂无评分'), findsOneWidget);
+    expect(find.textContaining('共103集'), findsNothing);
   });
 
   testWidgets(
@@ -287,44 +249,30 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      for (final label in ['综合', '小说', '短剧', '漫剧', '漫画', '听书']) {
+      for (final label in ['综合', '小说', '漫画']) {
         expect(searchSegment(label), findsOneWidget);
       }
-      expect(_visibleKinds(tester), [
-        'book',
-        'video',
-        'manju',
-        'manga',
-        'audio',
-      ]);
+      // 短剧 / 漫剧 / 听书已移除：没有分类页签，综合里也不展示这些命中。
+      for (final label in ['短剧', '漫剧', '听书']) {
+        expect(searchSegment(label), findsNothing);
+      }
+      expect(_visibleKinds(tester), ['book', 'manga']);
       expect(requests, [('测试', 1, 0)]);
 
-      for (final category in [
-        ('小说', 'book', 3),
-        ('短剧', 'video', 11),
-        ('漫剧', 'manju', 11),
-        ('漫画', 'manga', 8),
-        ('听书', 'audio', 2),
-      ]) {
+      for (final category in [('小说', 'book', 3), ('漫画', 'manga', 8)]) {
         await tester.tap(searchSegment(category.$1));
         await tester.pumpAndSettle();
         expect(_visibleKinds(tester), [category.$2]);
         expect(requests.last, ('测试', category.$3, 0));
       }
-      expect(requests.map((request) => request.$2), [1, 3, 11, 11, 8, 2]);
+      expect(requests.map((request) => request.$2), [1, 3, 8]);
 
       await tester.tap(searchSegment('综合'));
       await tester.pumpAndSettle();
-      expect(_visibleKinds(tester), [
-        'book',
-        'video',
-        'manju',
-        'manga',
-        'audio',
-      ]);
+      expect(_visibleKinds(tester), ['book', 'manga']);
       expect(
         requests,
-        hasLength(6),
+        hasLength(3),
         reason: 'Completed categories keep their cache',
       );
     },
@@ -391,57 +339,6 @@ void main() {
       expect(find.text('第一本'), findsOneWidget);
       expect(find.text('第二本'), findsOneWidget);
       expect(_gridCount(tester), 2);
-    },
-  );
-
-  testWidgets(
-    'filtered-empty manju pages continue independently of short drama',
-    (tester) async {
-      final requests = <(int, int)>[];
-      await tester.pumpWidget(
-        _app((query, {required int tabType, required int offset}) async {
-          requests.add((tabType, offset));
-          if (tabType == 1) {
-            return [SearchTab(title: '综合', items: [], hasMore: false)];
-          }
-          return [
-            SearchTab(
-              title: '综合',
-              items: [_item('unrelated', '其他栏目的漫剧', kind: 'manju')],
-              hasMore: true,
-              nextOffset: 99,
-            ),
-            SearchTab(
-              title: '短剧',
-              items: [
-                if (offset == 0)
-                  _item('live', '真人短剧', kind: 'video')
-                else
-                  _item('animated', '后续漫剧', kind: 'manju'),
-              ],
-              hasMore: offset == 0,
-              nextOffset: offset == 0 ? 17 : 0,
-            ),
-          ];
-        }),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(searchSegment('漫剧'));
-      await tester.pumpAndSettle();
-      expect(requests, [(1, 0), (11, 0)]);
-      expect(searchGridTiles, findsNothing);
-      expect(find.text(searchLoadMore), findsOneWidget);
-      await tester.tap(find.text(searchLoadMore));
-      await tester.pumpAndSettle();
-      expect(requests.last, (11, 17));
-      expect(find.text('后续漫剧'), findsOneWidget);
-      expect(find.text('其他栏目的漫剧'), findsNothing);
-
-      await tester.tap(searchSegment('短剧'));
-      await tester.pumpAndSettle();
-      expect(requests, [(1, 0), (11, 0), (11, 17), (11, 0), (11, 17)]);
-      expect(find.text('真人短剧'), findsOneWidget);
-      expect(find.text('后续漫剧'), findsNothing);
     },
   );
 
@@ -572,20 +469,20 @@ void main() {
     'out of order category responses keep results and loading isolated',
     (tester) async {
       final manga = Completer<List<SearchTab>>();
-      final audio = Completer<List<SearchTab>>();
+      final book = Completer<List<SearchTab>>();
       final requests = <int>[];
       await tester.pumpWidget(
         _app((query, {required int tabType, required int offset}) async {
           requests.add(tabType);
           if (tabType == 8) return manga.future;
-          if (tabType == 2) return audio.future;
+          if (tabType == 3) return book.future;
           return [SearchTab(title: '综合', items: [], hasMore: false)];
         }),
       );
       await tester.pumpAndSettle();
       await tester.tap(searchSegment('漫画'));
       await tester.pump();
-      await tester.tap(searchSegment('听书'));
+      await tester.tap(searchSegment('小说'));
       await tester.pump();
       manga.complete([
         SearchTab(
@@ -597,19 +494,15 @@ void main() {
       await tester.pump();
       expect(find.text('漫画结果'), findsNothing);
       expect(searchFirstPageSkeleton, findsOneWidget);
-      audio.complete([
-        SearchTab(
-          title: '听书',
-          items: [_item('audio', '听书结果', kind: 'audio')],
-          hasMore: false,
-        ),
+      book.complete([
+        SearchTab(title: '书籍', items: [_item('book', '小说结果')], hasMore: false),
       ]);
       await tester.pumpAndSettle();
-      expect(find.text('听书结果'), findsOneWidget);
+      expect(find.text('小说结果'), findsOneWidget);
       await tester.tap(searchSegment('漫画'));
       await tester.pumpAndSettle();
       expect(find.text('漫画结果'), findsOneWidget);
-      expect(requests, [1, 8, 2]);
+      expect(requests, [1, 8, 3]);
     },
   );
 
@@ -680,7 +573,7 @@ void main() {
     ]);
     await tester.pumpAndSettle();
     expect(find.text(searchRecentHeading), findsOneWidget);
-    for (final label in ['综合', '小说', '短剧', '漫剧', '漫画', '听书']) {
+    for (final label in ['综合', '小说', '漫画']) {
       expect(searchSegment(label), findsOneWidget);
     }
     await tester.tap(find.text('测试'));

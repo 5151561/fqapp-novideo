@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../models/chapter_media.dart';
-import '../../services/audio_floating_routes.dart';
 import '../home/home_design.dart';
 import 'comic_image_tile.dart';
 
@@ -28,7 +27,6 @@ class ComicImageViewer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    AudioFloatingRouteScope.configure(context, hidden: true);
     final palette = HomePalette.of(context);
     return Scaffold(
       backgroundColor: palette.canvas,

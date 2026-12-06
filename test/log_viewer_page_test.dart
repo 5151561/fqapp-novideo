@@ -355,24 +355,6 @@ void main() {
     expect(controller.offset, 0);
   });
 
-  testWidgets('播放诊断切回应用来源且按标签精确匹配', (tester) async {
-    AppLog.d('player-load', '播放阶段耗时');
-    AppLog.i('network', 'body mentions player-load');
-    RustLogSource.reader = () async => null;
-    addTearDown(() => RustLogSource.reader = null);
-    await tester.pumpWidget(const MaterialApp(home: LogViewerPage()));
-    await tester.tap(find.widgetWithText(HomeChip, '核心'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(HomeChip, '播放诊断'));
-    await tester.pumpAndSettle();
-    expect(find.text('播放阶段耗时'), findsOneWidget);
-    expect(find.text('body mentions player-load'), findsNothing);
-    expect(
-      tester.widget<HomeChip>(find.widgetWithText(HomeChip, '应用')).selected,
-      isTrue,
-    );
-  });
-
   testWidgets('核心轮询保留展开状态，只计新增日志', (tester) async {
     var text = '[I] 2026-10-12T10:00:00Z core: first\n';
     RustLogSource.reader = () async => text;

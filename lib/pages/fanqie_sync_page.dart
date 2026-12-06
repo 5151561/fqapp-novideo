@@ -213,7 +213,7 @@ class _FanqieSyncPageState extends State<FanqieSyncPage> {
               const Padding(
                 padding: EdgeInsets.fromLTRB(16, 8, 16, 24),
                 child: Text(
-                  '说明：只同步番茄来源的小说；书旗、本地导入、漫画、听书、短剧不参与。'
+                  '说明：只同步番茄来源的小说；书旗、本地导入和漫画不参与。'
                   '番茄只按章节记录进度，从番茄拉回的进度会从该章开头续读。'
                   '登录后默认开启书架和进度同步；启动、回到前台（最多 10 分钟一次）和点「立即同步」时读取番茄书架。'
                   '本地「清空书架」、备份恢复、多设备同步不会改动番茄书架。',

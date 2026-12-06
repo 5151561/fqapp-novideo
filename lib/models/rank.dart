@@ -27,14 +27,13 @@ class RankTab {
 
   bool get isEmpty => name.isEmpty;
 
-  /// Drama boards (短剧榜 / 漫剧榜) arrive in the same catalogue, but the
-  /// catalogue carries no kind field, so this follows the upstream rank
-  /// naming. Their entries are series, not books, and the novel
-  /// sub-categories do not apply to them.
-  bool get isDrama => isDramaName(name);
+  /// Drama and audio boards (短剧榜 / 漫剧榜 / 听书榜) arrive in the same
+  /// catalogue, but the catalogue carries no kind field, so this follows the
+  /// upstream rank naming. The app no longer shows those media kinds.
+  bool get isUnsupported => isUnsupportedName(name);
 
-  static bool isDramaName(String name) =>
-      name.contains('短剧') || name.contains('漫剧');
+  static bool isUnsupportedName(String name) =>
+      const ['短剧', '漫剧', '听书', '有声'].any(name.contains);
 }
 
 /// A rank sub-category, e.g. 全部 / 穿越 / 系统.

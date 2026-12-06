@@ -1,7 +1,4 @@
 import '../widgets/tablet_layout.dart';
-import '../services/desktop_platform.dart';
-import '../services/audio_floating_routes.dart';
-import '../widgets/desktop_chapter_sidebar.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -126,7 +123,6 @@ class _ComicReaderPageState extends State<ComicReaderPage>
   bool _progressReady = false;
   bool _appActive = true;
   bool _sessionActive = false;
-  bool _desktopSidebarOpen = true;
   DateTime _readStart = DateTime.now();
   Timer? _saveTimer;
   // 小米公平运行内存 KILL 广播的刷盘注销函数，见 reader_page.dart。
@@ -142,7 +138,6 @@ class _ComicReaderPageState extends State<ComicReaderPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    AudioFloatingRouteScope.configure(context, hidden: true);
   }
 
   @override
@@ -199,81 +194,10 @@ class _ComicReaderPageState extends State<ComicReaderPage>
 
   @override
   Widget build(BuildContext context) {
-    if (!isWindowsDesktop) {
-      return TabletLayout.centered(
-        context,
-        maxWidth: 920,
-        child: _buildSurface(context),
-      );
-    }
-    final palette = HomePalette.of(context);
-    return ValueListenableBuilder<bool>(
-      valueListenable: DesktopPlatform.fullscreen,
-      builder: (context, fullscreen, _) => LayoutBuilder(
-        builder: (context, bounds) {
-          final showSidebar =
-              bounds.maxWidth >= 1000 && _desktopSidebarOpen && !fullscreen;
-          return ColoredBox(
-            color: palette.canvas,
-            child: Row(
-              children: [
-                if (showSidebar)
-                  DesktopChapterSidebar(
-                    chapters: widget.chapters,
-                    currentIndex: _chapterIndex,
-                    onCollapse: () =>
-                        setState(() => _desktopSidebarOpen = false),
-                    onSelected: (index) => _changeChapter(index),
-                  ),
-                Expanded(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 1000),
-                          child: _buildSurface(context),
-                        ),
-                      ),
-                      if (bounds.maxWidth >= 1000 &&
-                          !_desktopSidebarOpen &&
-                          !fullscreen)
-                        Positioned(
-                          top: 12,
-                          left: 12,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: palette.surface.withValues(alpha: 0.94),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: palette.line),
-                            ),
-                            child: IconButton(
-                              key: const Key('comic-desktop-sidebar-toggle'),
-                              tooltip: '展开目录',
-                              visualDensity: VisualDensity.compact,
-                              constraints: const BoxConstraints.tightFor(
-                                width: 34,
-                                height: 32,
-                              ),
-                              padding: EdgeInsets.zero,
-                              onPressed: () =>
-                                  setState(() => _desktopSidebarOpen = true),
-                              icon: Icon(
-                                LucideIcons.panel_left_open,
-                                size: 16,
-                                color: palette.ink,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
+    return TabletLayout.centered(
+      context,
+      maxWidth: 920,
+      child: _buildSurface(context),
     );
   }
 }

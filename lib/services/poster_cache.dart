@@ -1,6 +1,5 @@
 import 'dart:io' as io;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -43,7 +42,6 @@ class PosterCache extends CacheManager with ImageCacheManager {
   ///
   /// Call this once per launch; the store grows between launches.
   Future<int> enforceBudget({int limit = maxBytes}) async {
-    if (kIsWeb) return 0;
     io.Directory root;
     try {
       final temporary = await getTemporaryDirectory();

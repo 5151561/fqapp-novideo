@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/foundation.dart';
 
 /// 当前网络形态的折叠视图：是否在线、是否计费链路（非 WiFi/以太网）。
 /// 官方 `showWifiCheckDialog` 的启动门与 `onNetChangeCheck` 的运行中
@@ -37,41 +36,8 @@ Future<ConnectivityView?> _readConnectivity() async {
 /// 无人确认的后台流量（一集几十 MB，没有任何提示），未知必须当成不是
 /// Wi-Fi 跳过 —— 于是「测不出来」要和「确实在 Wi-Fi」区分得出来。
 Future<ConnectivityView?> probeConnectivity() {
-  if (defaultTargetPlatform != TargetPlatform.linux) return _readConnectivity();
-  final result = Completer<ConnectivityView?>();
-  void complete(ConnectivityView? value) {
-    if (!result.isCompleted) result.complete(value);
-  }
-
-  // The Linux D-Bus provider can emit an uncaught stream error while its
-  // check future never settles; contain only the probe, not its callers.
-  runZonedGuarded(() async {
-    complete(await _readConnectivity());
-  }, (error, stack) => complete(null));
-  return result.future.timeout(
-    const Duration(seconds: 2),
-    onTimeout: () {
-      complete(null);
-      return null;
-    },
-  );
+  return _readConnectivity();
 }
 
 Future<ConnectivityView> currentConnectivity() async =>
     await probeConnectivity() ?? (online: true, metered: false);
-
-/// Desktop adapter detection is advisory: VPNs, proxies and virtual adapters
-/// can report no connection even while the playback endpoint is reachable.
-/// Let the actual foreground request determine success on desktop. Keep the
-/// conservative network probe for automatic downloads and mobile offline use.
-Future<bool> videoNetworkIsOffline({
-  Future<ConnectivityView> Function()? probe,
-}) async {
-  if (!kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.windows ||
-          defaultTargetPlatform == TargetPlatform.macOS ||
-          defaultTargetPlatform == TargetPlatform.linux)) {
-    return false;
-  }
-  return !(await (probe ?? currentConnectivity)()).online;
-}

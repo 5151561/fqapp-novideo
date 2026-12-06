@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../services/drama_feature_preferences.dart';
 import '../home/home_chip.dart';
 
 /// Shared type chips for the bookshelf and its cached-content list.
@@ -9,33 +8,21 @@ class ShelfKindFilter extends StatelessWidget {
     super.key,
     required this.selected,
     required this.onChanged,
-    this.includeHiddenKinds = false,
   });
 
   final String? selected;
   final ValueChanged<String?> onChanged;
 
-  /// Downloaded content stays accessible even when online drama is hidden.
-  final bool includeHiddenKinds;
-
   static const labels = <String?, String>{
     null: '全部',
     'book': '小说',
     'manga': '漫画',
-    'video': '短剧',
-    'manju': '漫剧',
-    'audio': '听书',
   };
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final kinds = [
-        for (final kind in labels.entries)
-          if (includeHiddenKinds ||
-              DramaFeaturePreferences.allowsKind(kind.key))
-            kind,
-      ];
+      final kinds = labels.entries.toList();
       const gap = 6.0;
       const padding = 9.0;
       final labelWidth = MediaQuery.textScalerOf(context).scale(13) * 2;

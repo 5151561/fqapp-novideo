@@ -23,7 +23,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/media_item.dart';
 import '../models/reading_stats.dart';
 import '../services/book_open_preferences.dart';
-import '../services/drama_feature_preferences.dart';
+import '../services/supported_media.dart';
 import '../services/library_store.dart';
 import '../services/media_history_store.dart';
 import '../services/shelf_store.dart';
@@ -67,15 +67,13 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
 
   List<ReadingRankItem> get _visibleRank => _stats.rank
       .where(
-        (item) =>
-            DramaFeaturePreferences.allowsKind(item.entry['kind']?.toString()),
+        (item) => SupportedMedia.allowsKind(item.entry['kind']?.toString()),
       )
       .toList();
 
   @override
   void initState() {
     super.initState();
-    DramaFeaturePreferences.instance.enabled.addListener(_onDramaChanged);
     _historyChanges = LibraryStore.instance.historyListenable
       ..addListener(_scheduleStoreReload);
     _readTimeChanges = LibraryStore.instance.readTimeListenable
@@ -99,15 +97,12 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
 
   @override
   void dispose() {
-    DramaFeaturePreferences.instance.enabled.removeListener(_onDramaChanged);
     _reloadTimer?.cancel();
     _historyChanges.removeListener(_scheduleStoreReload);
     _readTimeChanges.removeListener(_scheduleStoreReload);
     _shelfChanges.removeListener(_scheduleStoreReload);
     super.dispose();
   }
-
-  void _onDramaChanged() => setState(() {});
 
   void _scheduleStoreReload() {
     _storeDirty = true;

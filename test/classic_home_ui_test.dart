@@ -324,9 +324,9 @@ void main() {
                 ),
                 child: HomeContinueRow(
                   now: ReadingNow.fromHistory({
-                    'id': 'continue-audio',
-                    'title': '用于检查长书名与大字体的继续收听作品',
-                    'kind': 'audio',
+                    'id': 'continue-book',
+                    'title': '用于检查长书名与大字体的继续阅读作品',
+                    'kind': 'book',
                     'progress': .2,
                   }),
                   onOpen: () => opened++,
@@ -337,7 +337,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('已听 20%'), findsOneWidget);
+        expect(find.text('已读 20%'), findsOneWidget);
         expect(find.text('20%'), findsNothing);
         expect(tester.takeException(), isNull);
       } finally {
@@ -504,7 +504,9 @@ void main() {
               homeProvider.overrideWith(
                 () => HomeNotifier(
                   usesLocalTabs: true,
-                  initialTabIndex: initial,
+                  // 本地分类表下标 2/3/5/7（短剧/漫剧/听书/视频）已隐藏：
+                  // 第三个可见页签是下标 4 的「漫画」。
+                  initialTabIndex: initial == 2 ? 4 : initial,
                   homepageLoader:
                       ({
                         int tabType = 2,

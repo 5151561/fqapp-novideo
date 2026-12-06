@@ -23,7 +23,7 @@ import '../widgets/wenku/book_collection_layout.dart';
 import 'shelf_categories.dart';
 
 /// 三个 tab 共用一套版式偏好，但分类选择按 tab 分别记忆。
-enum ShelfTabScope { shelf, history, collection }
+enum ShelfTabScope { shelf, history }
 
 /// 排序。默认最近阅读；同值按加入时间、再按内容键稳定排序。
 enum ShelfSort {

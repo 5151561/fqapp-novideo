@@ -25,14 +25,13 @@ extension _DetailPageClassic on _DetailPageState {
           enabled: _supported && !_loading && _allChapters.isNotEmpty,
           actionsEnabled: _supported && _isBook,
           onRead: () => unawaited(_openLastPosition()),
-          onListen: _isBook ? () => unawaited(_openListening()) : null,
           onDownload: _isBook ? () => unawaited(_showDownloadSheet()) : null,
           download: _isBook ? _downloadProgress : null,
         ),
       );
 
   /// Old header: back on the left, 本书 AI / 书架 on the right, no glass and no
-  /// frosted scroll blur. 听书 and 下载 live in the read bar, as before.
+  /// frosted scroll blur. 下载 lives in the read bar, as before.
   ///
   /// The old bar carried no text title at all. The kind label (`小说详情` …) is
   /// kept here so the classic phone page still says what it opened, matching
@@ -218,23 +217,14 @@ extension _DetailPageClassic on _DetailPageState {
             expanded: _synopsisExpanded,
             onExpandedChanged: _setSynopsisExpanded,
           ),
-        if (_series.cast.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(homeGutter, 18, homeGutter, 0),
-            child: DetailCastRow(cast: _series.cast),
-          ),
       ],
     );
   }
 
   /// `完结 共820章` — the classic preview's own metadata line under the 目录
-  /// heading; the catalogue entry is separate. A single-episode fallback
-  /// catalogue must not present its length as the episode count.
+  /// heading; the catalogue entry is separate.
   String get _classicDirectoryStatus {
     if (_allChapters.isEmpty) return '';
-    if (_isVideo && !hasCompleteEpisodeCatalogue(_allChapters)) {
-      return '完整目录暂不可用';
-    }
     final status = _bookDetail?.statusLabel ?? '';
     final count = '共${_allChapters.length}$_chapterUnit';
     return '${status.isEmpty ? '' : '$status '}$count';
@@ -248,15 +238,13 @@ extension _DetailPageClassic on _DetailPageState {
   /// the order the reader stores, and the sheet's own 正序/倒序 only applies to
   /// that visit (reopening it starts at 正序 in both styles).
   Widget _classicDirectorySection() {
-    // 全局集号未知时，「已读 N%」的 N 没有意义，不展示进度行。
-    final complete = !_isVideo || hasCompleteEpisodeCatalogue(_allChapters);
     return ClassicDetailDirectorySection(
       statusLabel: _classicDirectoryStatus,
-      catalogueComplete: complete,
+      catalogueComplete: true,
       preview: _previewChapters(),
       currentIndex: _previewCurrentIndex(),
-      resumeIndex: complete ? _resumeIndex : null,
-      chapterCount: complete ? _allChapters.length : 0,
+      resumeIndex: _resumeIndex,
+      chapterCount: _allChapters.length,
       readTimeLabel: _resumeTimeLabel(),
       error: _directoryError,
       onOpenAll: () => unawaited(_openDirectory()),

@@ -12,15 +12,13 @@ import '../models/media_item.dart';
 import '../models/media_id.dart';
 import '../models/search_discovery.dart';
 import '../services/api_client.dart';
-import '../services/drama_feature_preferences.dart';
+import '../services/supported_media.dart';
 import '../services/app_theme_style.dart';
 import '../services/backend_transport.dart';
-import '../services/desktop_platform.dart';
 import '../services/search_filters.dart';
 import '../services/search_history_store.dart';
 import '../services/user_facing_error.dart';
 import '../widgets/app_ui/app_ui_scope.dart';
-import '../widgets/desktop_shell_scope.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/home/home_hero.dart';
 import '../widgets/home/home_media_card.dart';
@@ -206,12 +204,7 @@ class SearchPage extends StatefulWidget {
 
 class _SearchPageState extends State<SearchPage> {
   static const _paginationThreshold = 480.0;
-  late List<SearchCategory> _categories = _visibleCategories();
-
-  static List<SearchCategory> _visibleCategories() => [
-    for (final category in SearchCategory.values)
-      if (DramaFeaturePreferences.allowsKind(category.kind)) category,
-  ];
+  static const _categories = SearchCategory.values;
 
   static const _listViewPreference = 'search_list_view';
   static const _minimumScorePreference = 'search_minimum_score';
@@ -324,8 +317,6 @@ class _SearchPageState extends State<SearchPage> {
   @override
   void initState() {
     super.initState();
-    DramaFeaturePreferences.instance.enabled.addListener(_onDramaChanged);
-    if (isWindowsDesktop) DesktopShellState.enterSearch();
     // 首帧就停在该页签：分区入口（短剧/漫剧）进来的搜索不该先闪「综合」。
     _tabIndex = _categories
         .indexOf(widget.initialCategory)
@@ -448,7 +439,7 @@ class _SearchPageState extends State<SearchPage> {
 
   /// 当前结果视口的完整过滤:评分 + 只对番茄关键词结果生效的二次筛选。
   bool _matchesFilters(MediaItem item) =>
-      DramaFeaturePreferences.allowsKind(item.kind) &&
+      SupportedMedia.allowsKind(item.kind) &&
       _matchesScore(item) &&
       (!_filtersEnabled || _filters.matches(item));
 
@@ -1062,44 +1053,8 @@ class _SearchPageState extends State<SearchPage> {
     });
   }
 
-  void _onDramaChanged() {
-    final selected = _categories[_tabIndex];
-    final saved = _categories[_fanqieTab];
-    final oldCategories = _categories;
-    final feeds = Map<SearchCategory, _SearchFeed>.fromIterables(
-      oldCategories,
-      _feeds,
-    );
-    ++_requestGeneration;
-    _activeRequest?.cancel();
-    setState(() {
-      _categories = _visibleCategories();
-      _tabIndex = _categories
-          .indexOf(selected)
-          .clamp(0, _categories.length - 1);
-      _fanqieTab = _categories.indexOf(saved).clamp(0, _categories.length - 1);
-      _feeds = [
-        for (final category in _categories)
-          if (feeds[category] case final feed? when !feed.loading)
-            feed
-          else
-            _SearchFeed(),
-      ];
-    });
-    if (_query.isEmpty) return;
-    if (_shuqiSource) {
-      if (!_feeds.first.initialized) {
-        unawaited(_searchShuqi(_query, _requestGeneration));
-      }
-    } else if (!_feeds[_tabIndex].initialized) {
-      unawaited(_loadMore());
-    }
-  }
-
   @override
   void dispose() {
-    DramaFeaturePreferences.instance.enabled.removeListener(_onDramaChanged);
-    if (isWindowsDesktop) DesktopShellState.exitSearch();
     ++_requestGeneration;
     ++_suggestGeneration;
     _activeRequest?.cancel();
@@ -1139,9 +1094,7 @@ class _SearchPageState extends State<SearchPage> {
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: isWindowsDesktop || TabletLayout.activeOf(context)
-                    ? 1180
-                    : 840,
+                maxWidth: TabletLayout.activeOf(context) ? 1180 : 840,
               ),
               // Upstream pads the whole search plane by the tab height, so
               // the scroll viewport starts below the search capsule and rows
@@ -1170,9 +1123,7 @@ class _SearchPageState extends State<SearchPage> {
     alignment: Alignment.topCenter,
     child: ConstrainedBox(
       constraints: BoxConstraints(
-        maxWidth: isWindowsDesktop || TabletLayout.activeOf(context)
-            ? 1180
-            : 840,
+        maxWidth: TabletLayout.activeOf(context) ? 1180 : 840,
       ),
       child: Column(
         children: [
@@ -1789,9 +1740,7 @@ class _SearchPageState extends State<SearchPage> {
               // 与首页同一个阅读宽度：非 Windows 压到 840dp 并居中。
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxWidth: isWindowsDesktop || TabletLayout.activeOf(context)
-                      ? 1180
-                      : 840,
+                  maxWidth: TabletLayout.activeOf(context) ? 1180 : 840,
                 ),
                 child: _classicContent(context, feed),
               ),
@@ -2156,15 +2105,12 @@ class _SearchPageState extends State<SearchPage> {
 
 /// 搜索页的分类页签。
 ///
-/// 公开是给分区入口用的：短剧分区的搜索要带上频道语境（漫剧频道落「漫剧」、
-/// 其余频道落「短剧」），[SearchPage.initialCategory] 直接收这个枚举。
+/// 公开是给分区入口用的：分类页的搜索要带上频道语境，
+/// [SearchPage.initialCategory] 直接收这个枚举。
 enum SearchCategory {
   general('综合', 1),
   book('小说', 3, 'book'),
-  video('短剧', 11, 'video'),
-  manju('漫剧', 11, 'manju'),
-  manga('漫画', 8, 'manga'),
-  audio('听书', 2, 'audio');
+  manga('漫画', 8, 'manga');
 
   const SearchCategory(this.title, this.tabType, [this.kind]);
 
@@ -2174,7 +2120,6 @@ enum SearchCategory {
 
   String get sourceTitle => switch (this) {
     book => '书籍',
-    manju => '短剧',
     _ => title,
   };
 }

@@ -17,50 +17,6 @@ import 'package:http/testing.dart';
 void main() {
   const base = 'http://localhost:9000';
 
-  test('every emitted business path lives under /api/v1', () async {
-    final paths = <String>[];
-    final transport = MockClient((request) async {
-      paths.add(request.url.path);
-      return http.Response.bytes(
-        utf8.encode(jsonEncode({'code': 0, 'data': {}})),
-        200,
-      );
-    });
-    addTearDown(transport.close);
-    final api = ApiClient(client: transport, baseUrl: base);
-
-    final calls = <Future<void> Function()>[
-      () => api.search('q'),
-      () => api.searchTabs('q'),
-      () => api.searchTabs('q', tabType: 8, offset: 0),
-      () => api.detail('book'),
-      () => api.directory('book'),
-      () => api.directoryChapters('book'),
-      () => api.content('chapter'),
-      () => api.content('chapter', tab: '漫画'),
-      () => api.content('chapter', tab: '短剧', mode: 'stream'),
-      () => api.contentText('chapter'),
-      () => api.bookDetail('book'),
-      () => api.homepageRecommend(tabType: 8, offset: 0),
-    ];
-    for (final call in calls) {
-      try {
-        await call();
-      } catch (_) {
-        // Parsing may reject the empty payload; the recorded path is the point.
-      }
-    }
-
-    expect(paths, isNotEmpty);
-    for (final path in paths) {
-      expect(
-        path,
-        startsWith('/api/v1/'),
-        reason: 'removed Web bridge path came back: $path',
-      );
-    }
-  });
-
   test('the composite content routes map tab to its own endpoint', () async {
     final paths = <String>[];
     final transport = MockClient((request) async {
@@ -73,20 +29,18 @@ void main() {
     addTearDown(transport.close);
     final api = ApiClient(client: transport, baseUrl: base);
 
-    for (final tab in ['小说', '漫画', '短剧', '漫剧']) {
+    for (final fetch in <Future<Object?> Function()>[
+      () => api.contentText('item1'),
+      () => api.comicImages('item1'),
+    ]) {
       try {
-        await api.content('item1', tab: tab);
+        await fetch();
       } catch (_) {
         // Envelope parsing is irrelevant here.
       }
     }
 
-    expect(paths, [
-      '/api/v1/chapters/item1',
-      '/api/v1/manga/item1',
-      '/api/v1/videos/item1',
-      '/api/v1/videos/item1',
-    ]);
+    expect(paths, ['/api/v1/chapters/item1', '/api/v1/manga/item1']);
   });
 
   test('directory answers the upstream shape without the bridge transform', () {

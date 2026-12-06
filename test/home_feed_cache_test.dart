@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -227,56 +226,6 @@ void main() {
     await box.put('0', raw);
     expect(cache.load(0), isNull);
     await cache.close();
-  });
-
-  test('a 看剧 grid cold start replaces despite playback capability', () async {
-    HomeFeedCache.hiveReady = true;
-    final cache = HomeFeedCache();
-    await cache.save(
-      dramaTabIndex,
-      [_item('cached-1'), _item('cached-2')],
-      hasMore: true,
-      lastVid: 'cached-2',
-    );
-
-    final networkStarted = Completer<void>();
-    final releaseNetwork = Completer<void>();
-    final provider = NotifierProvider<HomeNotifier, HomeState>(
-      // The drama page opts into playback resume, but 看剧 is tab_type=8 and
-      // renders a grid, so the snapshot must still be replaced.
-      () => HomeNotifier(
-        feedCache: cache,
-        initialTabIndex: dramaTabIndex,
-        usesLocalTabs: true,
-        resumeVideoFeed: true,
-        homepageLoader:
-            ({int tabType = 2, int offset = 0, String? sessionId}) async {
-              networkStarted.complete();
-              await releaseNetwork.future;
-              return HomepagePage(
-                items: [_item('fresh-1')],
-                nextOffset: 1,
-                sessionId: null,
-              );
-            },
-        searchLoader: (query, {int page = 1}) async => [],
-      ),
-    );
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    final notifier = container.read(provider.notifier);
-    final loading = notifier.load();
-
-    // Before the network answers, the snapshot is already on screen.
-    expect(container.read(provider).items.map((item) => item.id), [
-      'cached-1',
-      'cached-2',
-    ]);
-    expect(container.read(provider).isLoading, isTrue);
-
-    releaseNetwork.complete();
-    await loading;
-    expect(container.read(provider).items.map((item) => item.id), ['fresh-1']);
   });
 
   test(
@@ -550,69 +499,4 @@ void main() {
     expect(saved.lastVid, isNull);
     await cache.close();
   });
-
-  test(
-    'the position reported by the page is persisted as the resume point',
-    () async {
-      HomeFeedCache.hiveReady = true;
-      final cache = HomeFeedCache();
-      final requestedTabs = <int>[];
-      final channelStarted = Completer<void>();
-      final releaseChannel = Completer<void>();
-      final provider = NotifierProvider<HomeNotifier, HomeState>(
-        () => HomeNotifier(
-          feedCache: cache,
-          initialTabIndex: videoTabIndex,
-          usesLocalTabs: true,
-          resumeVideoFeed: true,
-          homepageLoader:
-              ({int tabType = 2, int offset = 0, String? sessionId}) async {
-                requestedTabs.add(tabType);
-                if (tabType == 8) {
-                  channelStarted.complete();
-                  await releaseChannel.future;
-                  return HomepagePage(
-                    items: [_item('drama-1')],
-                    nextOffset: 1,
-                    sessionId: null,
-                  );
-                }
-                return HomepagePage(
-                  items: [_item('fresh-1'), _item('fresh-2')],
-                  nextOffset: 1,
-                  sessionId: null,
-                );
-              },
-          searchLoader: (query, {int page = 1}) async => [],
-        ),
-      );
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      final notifier = container.read(provider.notifier);
-      await notifier.load();
-      notifier.noteCurrentVid('fresh-2');
-      // Switching to the first 看剧 grid completes another tab's initial load
-      // before the two-second video-position debounce expires. That load must
-      // not cancel the video tab's pending write.
-      notifier.selectTab(dramaTabIndex);
-      await channelStarted.future;
-      releaseChannel.complete();
-      await _flushMicrotasks();
-      final dramaState = container.read(provider);
-      expect(requestedTabs, [16, 8]);
-      expect(dramaState.tabIndex, dramaTabIndex);
-      expect(dramaState.isLoading, isFalse);
-      expect(dramaState.items.map((item) => item.id), ['drama-1']);
-
-      // The original video position eventually lands even though another tab
-      // has since replaced itself and written its own snapshot.
-      HomeFeedSnapshot? saved;
-      for (var i = 0; i < 120 && saved?.lastVid != 'fresh-2'; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        saved = cache.load(videoTabIndex);
-      }
-      expect(saved?.lastVid, 'fresh-2');
-      await cache.close();
-    },
-  );
 }

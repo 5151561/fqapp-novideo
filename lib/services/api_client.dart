@@ -5,8 +5,6 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
-import '../models/audio_extra.dart';
-import '../models/audio_time_track.dart';
 import '../models/home_cell.dart';
 import '../models/homepage_page.dart';
 import '../models/author_profile.dart';
@@ -14,19 +12,14 @@ import '../models/backend_resource_url.dart';
 import '../models/book_comment.dart';
 import '../models/book_detail.dart';
 import '../models/chapter_ideas.dart';
-import '../models/channel_tab.dart';
 import '../models/chapter_media.dart';
 import '../models/chapter_summary.dart';
 import '../models/comment_reply.dart';
 import '../models/media_item.dart';
 import '../models/media_id.dart';
-import '../models/playlet_comment.dart';
 import '../models/rank.dart';
-import '../models/related_series.dart';
-import '../models/reader_video_match.dart';
 import '../models/category_front.dart';
 import '../models/search_discovery.dart';
-import '../models/series_detail.dart';
 import '../models/ugc_story.dart';
 import 'app_log.dart';
 import 'api_response_decoder.dart';
@@ -36,25 +29,7 @@ import 'chapter_text_formatter.dart';
 import 'request_gate.dart';
 
 export '../models/homepage_page.dart';
-part 'reader_video_api.dart';
 part 'ugc_story_api.dart';
-
-/// Why a content fetch was issued. Local-only: [ApiClient] appends it to the
-/// transport URI as `_playback_purpose`, after the [RequestGate] key is formed,
-/// so the Rust core can attribute a "video failed" log to a foreground load or
-/// a speculative prefetch while a demand and a prefetch for the same episode
-/// still coalesce onto one flight. It never reaches an upstream request, body
-/// or signature — the video endpoint signs its own constant-URL request.
-enum PlaybackPurpose {
-  foreground('foreground'),
-  prefetch('prefetch'),
-  other('other');
-
-  const PlaybackPurpose(this.wire);
-
-  /// The allowlisted value the Rust core reads back from the query.
-  final String wire;
-}
 
 /// API client talking to the local Rust core.
 ///
@@ -251,7 +226,6 @@ class ApiClient {
     Duration? timeout,
     String method = 'GET',
     Uint8List? body,
-    PlaybackPurpose? playbackPurpose,
   }) {
     // The transport owns the deadline: cancelling drops the in-flight Rust
     // dispatch (and therefore the upstream request, its retry backoff and any
@@ -261,11 +235,6 @@ class ApiClient {
     // 日志只记方法与路由模板（数值/长十六进制段打码），不记 query、参数与请求体
     // —— 隐私纪律同 PlayerLoadSample：never URLs, keys or API bodies。
     final route = '$method ${_logRoute(url)}';
-    // 用途只进传输 URI(见下方 send 闭包),不进 gate key;日志仅附带
-    // allowlist 枚举值,不记 query 本身。
-    final purposeSuffix = playbackPurpose == null
-        ? ''
-        : ' purpose=${playbackPurpose.wire}';
     final watch = Stopwatch()..start();
     Duration? queueTime;
     final future = _gate.run(
@@ -280,12 +249,9 @@ class ApiClient {
         if (remaining.inMilliseconds <= 0) {
           throw BackendRequestAborted('请求超时', timedOut: true);
         }
-        // 追加本地用途参数发生在 gate key 形成之后:同 URL 的
-        // foreground/prefetch 仍共享一次在飞请求,用途代表实际发起者。
-        final target = _withPlaybackPurpose(url, playbackPurpose);
         final response = await _transport.send(
           method,
-          target,
+          Uri.parse(url),
           body: body,
           timeout: remaining,
           request: request is BackendRequest ? request : null,
@@ -306,7 +272,7 @@ class ApiClient {
         AppLog.d(
           'api',
           '$route ${response.statusCode} ${watch.elapsedMilliseconds}ms '
-              'queue=${queueTime?.inMilliseconds ?? 'shared'}$purposeSuffix',
+              'queue=${queueTime?.inMilliseconds ?? 'shared'}',
         );
       },
       onError: (Object error) {
@@ -316,25 +282,11 @@ class ApiClient {
         AppLog.w(
           'api',
           '$route 失败 ${watch.elapsedMilliseconds}ms (${error.runtimeType}) '
-              'queue=${queueTime?.inMilliseconds ?? 'waiting/shared'}'
-              '$purposeSuffix',
+              'queue=${queueTime?.inMilliseconds ?? 'waiting/shared'}',
         );
       },
     );
     return future;
-  }
-
-  static const String _playbackPurposeParam = '_playback_purpose';
-
-  /// Appends the local-only playback purpose to [url] for the transport hop.
-  /// The existing query is preserved verbatim; exactly one parameter is added.
-  static Uri _withPlaybackPurpose(String url, PlaybackPurpose? purpose) {
-    final target = Uri.parse(url);
-    if (purpose == null) return target;
-    final query = target.query.isEmpty
-        ? '$_playbackPurposeParam=${purpose.wire}'
-        : '${target.query}&$_playbackPurposeParam=${purpose.wire}';
-    return target.replace(query: query);
   }
 
   static final RegExp _hexSegment = RegExp(r'^[0-9a-fA-F]+$');
@@ -523,118 +475,12 @@ class ApiClient {
   ///
   /// The old `/api/content?tab=` Web bridge dispatched to a different endpoint
   /// per tab; the v1 routes are addressed directly instead.
-  String _contentUrl(
-    String itemId, {
-    required String tab,
-    String? toneId,
-    String? mode,
-    String? bookId,
-    bool transcode = false,
-  }) {
+  String _contentUrl(String itemId, {required String tab, String? bookId}) {
     final id = Uri.encodeComponent(itemId);
     return switch (tab) {
       '漫画' => _url('/api/v1/manga/$id', {'book_id': ?bookId}),
-      '短剧' || '漫剧' => _url('/api/v1/videos/$id', {
-        'mode': ?mode,
-        if (transcode) 'transcode': '1',
-      }),
-      _ => _url('/api/v1/chapters/$id', {'tone_id': ?toneId}),
+      _ => _url('/api/v1/chapters/$id', const {}),
     };
-  }
-
-  Future<Map<String, dynamic>> content(
-    String itemId, {
-    String tab = '小说',
-    String? toneId,
-    String? mode,
-    PlaybackPurpose? purpose,
-    bool transcode = false,
-  }) async {
-    final r = await _get(
-      _contentUrl(
-        itemId,
-        tab: tab,
-        toneId: toneId,
-        mode: mode,
-        transcode: transcode,
-      ),
-      playbackPurpose: (tab == '短剧' || tab == '漫剧') ? purpose : null,
-    );
-    return _decodeAsync(r);
-  }
-
-  /// Resolve the playable audio model for [itemId].
-  ///
-  /// A book ID is required: the `/api/content` speech bridge returns subtitles
-  /// only (`speech_text`) and can never yield a playable URL (see
-  /// docs/validation/native-media-api-validation-20260908.md), so silently
-  /// querying it would fail with a misleading error.
-  Future<AudioSource> audioSource(
-    String itemId, {
-    String? toneId,
-    String? bookId,
-  }) async {
-    final trimmedBookId = bookId?.trim() ?? '';
-    if (trimmedBookId.isEmpty) {
-      throw ArgumentError.value(
-        bookId,
-        'bookId',
-        'audioSource requires a book ID; the speech-text bridge does not '
-            'return a playable audio URL',
-      );
-    }
-    final selectedTone = toneId == null || toneId.trim().isEmpty
-        ? '0'
-        : toneId.trim();
-    // The official single-chapter playback endpoint honours the requested
-    // tone_id — the legacy video_model/mget bridge ignores it, which made
-    // switching 智能朗读 a no-op. A pure-TTS book answers NO_THIS_TONE for
-    // tone 0, so the caller falls back to the first selectable voice.
-    final response = await _get(
-      _url(
-        '/api/v1/audio/books/${Uri.encodeComponent(trimmedBookId)}'
-        '/chapters/${Uri.encodeComponent(itemId)}',
-        {'tone_id': selectedTone},
-      ),
-    );
-    final statusCode = response.statusCode;
-    final bodyBytes = response.bodyBytes;
-    final baseUrl = _resourceBase;
-    return Isolate.run(() {
-      final payload = _decodeEnvelope(statusCode, bodyBytes);
-      try {
-        return parsePlayinfoSource(
-          payload,
-          itemId: itemId,
-          toneId: selectedTone,
-          baseUrl: baseUrl,
-        );
-      } on FormatException catch (error) {
-        // An upstream business error is final — do not fall through to the
-        // legacy mget shape, which can never answer a playinfo payload.
-        if (!error.message.contains('未获取到音频地址')) {
-          throw ApiException(error.message);
-        }
-        return parseAudioSource(
-          payload,
-          itemId: itemId,
-          toneId: selectedTone,
-          baseUrl: baseUrl,
-        );
-      }
-    });
-  }
-
-  /// Voice IDs come from ordinary book detail, as in the existing web player.
-  /// Optional metadata failures must not prevent playing the default voice.
-  Future<List<AudioVoice>> audioVoices(String bookId) async {
-    try {
-      final payload = await detail(bookId, tab: '小说');
-      _detailHandoff = (bookId: bookId, payload: payload);
-      return parseAudioVoices(payload);
-    } on Exception {
-      return defaultAudioVoices;
-    }
   }
 
   // --- Rich detail metadata -------------------------------------------------
@@ -677,162 +523,6 @@ class ApiClient {
     return Isolate.run(
       () => BookCommentPage.fromPayload(_decodeEnvelope(status, bytes)),
     );
-  }
-
-  /// Companion works: the original novel and any short-drama adaptation.
-  Future<List<RelatedWork>> relatedWorks(String bookId) async {
-    final response = await _get(
-      _url('/api/v1/books/${Uri.encodeComponent(bookId)}/related', {}),
-    );
-    final status = response.statusCode;
-    final bytes = response.bodyBytes;
-    return Isolate.run(
-      () => RelatedWork.fromPayload(_decodeEnvelope(status, bytes)),
-    );
-  }
-
-  /// 智能朗读 / 真人讲书 voices with their display names.
-  Future<AudioToneSet> bookTones(String bookId) async {
-    final response = await _get(
-      _url('/api/v1/books/${Uri.encodeComponent(bookId)}/tones', {}),
-    );
-    final status = response.statusCode;
-    final bytes = response.bodyBytes;
-    return Isolate.run(
-      () => AudioToneSet.fromPayload(_decodeEnvelope(status, bytes)),
-    );
-  }
-
-  /// 边听边读 subtitles for one chapter.
-  ///
-  /// `genre` and `tone_id` are mandatory for a usable answer: the backend
-  /// defaults (`genre=4`, `tone_id=99`) always return `1301008 no available
-  /// speech text`, while a real tone id with `genre=1` returns the track. A
-  /// book without generated speech text yields [SubtitleTrack.empty]. Transport
-  /// and decode failures propagate so the caller can retry and distinguish
-  /// temporary unavailability from a complete answer.
-  Future<SubtitleTrack> chapterTimeline(
-    String itemId, {
-    String toneId = '1',
-    int genre = 1,
-    Future<void>? cancel,
-    Duration? timeout,
-  }) async {
-    final request = BackendRequest();
-    if (cancel != null) {
-      unawaited(cancel.then((_) => request.cancel()));
-    }
-    try {
-      return await withCancellation(request, () async {
-        final response = await _get(
-          _url('/api/v1/chapters/${Uri.encodeComponent(itemId)}/timeline', {
-            'genre': '$genre',
-            'tone_id': toneId,
-          }),
-          timeout: timeout,
-        );
-        final status = response.statusCode;
-        final bytes = response.bodyBytes;
-        return decodeResponseBody(bytes.length, () {
-          final payload = _decodeEnvelope(status, bytes);
-          // Only an explicit "no speech text" answer means the optional track
-          // does not exist. Transport/decode failures stay visible to the
-          // controller, which owns retrying.
-          return _parseSubtitleTrackPayload(payload);
-        });
-      });
-    } on BackendRequestAborted catch (error) {
-      if (error.timedOut) throw TimeoutException(error.message);
-      rethrow;
-    }
-  }
-
-  /// 听书 → 正文的同步映射（官方 AudioTimePoint）。
-  ///
-  /// 阅读页的朗读高亮靠它：上游按音频毫秒直出「第几段第几个字符」，客户端
-  /// 不需要做句子匹配。没有生成过时间轴的书返回 [AudioTimeTrack.empty]，
-  /// 这是正常应答而不是失败。
-  ///
-  /// [reqType] 默认 3：实测只有 3 会返回可用的偏移。1 对无 TTS 的书回
-  /// `101049`，2 回 `101002`，4 虽然 `code:0` 但偏移全为 0。
-  ///
-  /// 真人讲书用 2 取音频时间轴；这一版上游对部分书直接拒绝（`101002
-  /// NOVEL_DATA_GET_ERROR`）、给空轨，或只有音频坐标而没有原著章节映射。
-  /// 这些章节随即改用 3 再取一次，并
-  /// 记住回落结果：同一章之后直接取 3，不反复试错。超时、HTTP 失败或解码
-  /// 错误不属于“2 不支持”，会原样抛给调用方且不污染回落缓存。
-  Future<AudioTimeTrack> chapterTimePoints(
-    String bookId,
-    String itemId, {
-    String toneId = '0',
-    int reqType = 3,
-    Future<void>? cancel,
-    Duration? timeout,
-  }) async {
-    final request = BackendRequest();
-    if (cancel != null) {
-      unawaited(cancel.then((_) => request.cancel()));
-    }
-    try {
-      return await withCancellation(request, () async {
-        if (reqType != 2) {
-          return _chapterTimePoints(bookId, itemId, toneId, reqType, timeout);
-        }
-        final fallbackKey = '$bookId|$itemId|$toneId';
-        if (_timePointFallbacks.contains(fallbackKey)) {
-          return _chapterTimePoints(bookId, itemId, toneId, 3, timeout);
-        }
-        try {
-          final direct = await _chapterTimePoints(
-            bookId,
-            itemId,
-            toneId,
-            2,
-            timeout,
-          );
-          // A flat audio timeline without a novel chapter alias cannot drive
-          // listen-along. Type 3 supplies the audio-to-novel mapping.
-          if (direct.isNotEmpty && direct.novelItemId.isNotEmpty) return direct;
-        } on ApiException catch (error) {
-          // req_type=2's known unsupported response is deterministic. A
-          // timeout, HTTP 429/5xx, decode failure or cancellation must not be
-          // remembered as "type 2 unsupported".
-          if (error.statusCode != null || error.upstreamCode != 101002) rethrow;
-        }
-        _timePointFallbacks.add(fallbackKey);
-        return _chapterTimePoints(bookId, itemId, toneId, 3, timeout);
-      });
-    } on BackendRequestAborted catch (error) {
-      if (error.timedOut) throw TimeoutException(error.message);
-      rethrow;
-    }
-  }
-
-  /// 已经回落到 `req_type=3` 的章节（`bookId|itemId|toneId`）。只在内存里记，
-  /// 进程重启后重新探测一次没有代价。
-  final Set<String> _timePointFallbacks = {};
-
-  Future<AudioTimeTrack> _chapterTimePoints(
-    String bookId,
-    String itemId,
-    String toneId,
-    int reqType,
-    Duration? timeout,
-  ) async {
-    final response = await _get(
-      _url('/api/v1/chapters/${Uri.encodeComponent(itemId)}/timepoints', {
-        'book_id': bookId,
-        'tone_id': toneId,
-        'req_type': '$reqType',
-      }),
-      timeout: timeout,
-    );
-    final status = response.statusCode;
-    final bytes = response.bodyBytes;
-    return decodeResponseBody(bytes.length, () {
-      final payload = _decodeEnvelope(status, bytes);
-      return _parseAudioTimeTrackPayload(payload, audioItemId: itemId);
-    });
   }
 
   /// Chapter ideas (段评 / 章评): per-paragraph counts and comment ids.
@@ -1271,302 +961,6 @@ class ApiClient {
     );
   }
 
-  /// 短剧剧评（官方 `gx1/m.java:168-181`）：`:group_id` 是剧集 id。
-  ///
-  /// [sort] 1=最热（「全部」）、3=最新；[tag] 是服务端筛选标签，
-  /// 非空时官方同时改用最新排序。
-  Future<PlayletCommentPage> playletComments(
-    String seriesId, {
-    int sort = UgcSort.smartHot,
-    int count = 10,
-    String cursor = '',
-    String tag = '',
-    String insertCommentIds = '',
-  }) async {
-    final response = await _get(
-      _url('/api/v1/series/${Uri.encodeComponent(seriesId)}/comments', {
-        'sort': '$sort',
-        'count': '$count',
-        if (cursor.isNotEmpty) 'cursor': cursor,
-        if (tag.isNotEmpty) 'tag': tag,
-        // 官方从热评进入时把它插进列表（`gx1/m.java:236-241`）。
-        if (insertCommentIds.isNotEmpty) 'insert_comment_ids': insertCommentIds,
-      }),
-    );
-    final status = response.statusCode;
-    final bytes = response.bodyBytes;
-    return Isolate.run(
-      () => PlayletCommentPage.fromPayload(_decodeEnvelope(status, bytes)),
-    );
-  }
-
-  /// 短剧回复读取使用 Book/NovelBookReply 参数，不能走小说段评回复接口。
-  ///
-  /// [refReplyId] 非空时走官方定点读：comment_source=1002，business_param
-  /// 追加 `ref_reply_id`/`insert_reply_ids`（`y.java` L():1163-1203），
-  /// 用于回复型热评定位到具体楼层。
-  Future<CommentReplyPage> playletCommentReplies(
-    String seriesId,
-    String commentId, {
-    int count = 5,
-    String cursor = '',
-    String refReplyId = '',
-  }) async {
-    final response = await _get(
-      _url(
-        '/api/v1/series/${Uri.encodeComponent(seriesId)}/comments/'
-        '${Uri.encodeComponent(commentId)}/replies',
-        {
-          'count': '$count',
-          if (cursor.isNotEmpty) 'cursor': cursor,
-          if (refReplyId.isNotEmpty) 'ref_reply_id': refReplyId,
-        },
-      ),
-    );
-    final status = response.statusCode;
-    final bytes = response.bodyBytes;
-    return Isolate.run(
-      () => CommentReplyPage.fromPayload(_decodeEnvelope(status, bytes)),
-    );
-  }
-
-  /// 短剧弹幕取数（官方 `DanmakuRequestHelper.java:314-329`）。
-  ///
-  /// [vid] 是当前视频 id（官方把它当 path 的 group_id），[seriesId] 进
-  /// `business_param.book_id`；时间单位是毫秒。
-  Future<PlayletCommentPage> playletDanmaku(
-    String vid, {
-    required String seriesId,
-    int startOffsetMs = 0,
-    Duration duration = Duration.zero,
-    String cursor = '',
-  }) async {
-    final response = await _get(
-      _url('/api/v1/videos/${Uri.encodeComponent(vid)}/danmaku', {
-        'series_id': seriesId,
-        'start_offset_time': '$startOffsetMs',
-        'playlet_item_duration': '${duration.inSeconds}',
-        if (cursor.isNotEmpty) 'cursor': cursor,
-      }),
-    );
-    final status = response.statusCode;
-    final bytes = response.bodyBytes;
-    return Isolate.run(
-      () =>
-          PlayletCommentPage.fromDanmakuPayload(_decodeEnvelope(status, bytes)),
-    );
-  }
-
-  /// 官方热评 + 右栏评论计数（`a13/w.java:563-599`）。
-  ///
-  /// 热评与剧评共用一条列表接口，这里固定 `comment_source=4`、
-  /// `comment_type=4`、`group_type=30`、`count=20`；返回
-  /// `common_list_info.total` 就是右栏评论计数，列表则由 [hotOf] 在本地筛。
-  ///
-  /// [vid] 为空时退化成剧集 id（官方 `jVar.C()` 的书场景分支）。
-  Future<PlayletCommentPage> playletHotComments(
-    String seriesId, {
-    String vid = '',
-    int serverChannel = 17,
-  }) async {
-    final response = await _get(
-      _url('/api/v1/series/${Uri.encodeComponent(seriesId)}/hot-comments', {
-        if (vid.isNotEmpty) 'vid': vid,
-        'server_channel': '$serverChannel',
-      }),
-    );
-    final status = response.statusCode;
-    final bytes = response.bodyBytes;
-    return Isolate.run(
-      () => PlayletCommentPage.fromPayload(_decodeEnvelope(status, bytes)),
-    );
-  }
-
-  /// 发短剧评论（官方 `comment/add`，`community/.../playlet/editor/p0.java:211-256`）。
-  ///
-  /// [dataType] 官方由调用点给：列表页普通具评用 `Book(2)`，
-  /// 快捷评星用 `FakeBook(3)`（`kr1/n.java:241`）。
-  Future<void> addPlayletComment(
-    String seriesId,
-    String text, {
-    int dataType = 2,
-    int score = 0,
-  }) async {
-    final response = await _get(
-      _url('/api/v1/series/${Uri.encodeComponent(seriesId)}/comments/add', {
-        'text': text,
-        'data_type': '$dataType',
-        'score': '$score',
-      }),
-      method: 'POST',
-    );
-    _checkWrite(response);
-  }
-
-  /// 发弹幕（官方 `hy1/l.java:86-113`）：`group_id` 是 vid，时间毫秒。
-  Future<void> addPlayletDanmaku(
-    String vid, {
-    required String seriesId,
-    required String text,
-    required int offsetMs,
-  }) async {
-    final response = await _get(
-      _url('/api/v1/videos/${Uri.encodeComponent(vid)}/danmaku/add', {
-        'text': text,
-        'series_id': seriesId,
-        'offset': '$offsetMs',
-      }),
-      method: 'POST',
-    );
-    _checkWrite(response);
-  }
-
-  /// 回复短剧评论（官方 `nx1/d.java:217-231`）。
-  Future<void> replyPlayletComment(
-    String commentId, {
-    required String seriesId,
-    required String text,
-    String replyToReplyId = '',
-    String replyToUserId = '',
-  }) async {
-    final response = await _get(
-      _url('/api/v1/comments/${Uri.encodeComponent(commentId)}/reply', {
-        'text': text,
-        'series_id': seriesId,
-        if (replyToReplyId.isNotEmpty) 'reply_to_reply_id': replyToReplyId,
-        if (replyToUserId.isNotEmpty) 'reply_to_user_id': replyToUserId,
-      }),
-      method: 'POST',
-    );
-    _checkWrite(response);
-  }
-
-  /// 点赞/取消点赞短剧评论（官方独立 digg 接口，`social/t.java:803-831`）。
-  ///
-  /// [targetType] 官方 `DiggTargetType`：Comment=1 / Reply=2 / PlayletComment=5；
-  /// 短剧评论该用哪个**未取证**，所以由调用方给。
-  Future<void> diggPlayletComment(
-    String commentId, {
-    required bool liked,
-    String bookId = '',
-    int targetType = 1,
-  }) async {
-    final response = await _get(
-      _url('/api/v1/comments/${Uri.encodeComponent(commentId)}/digg', {
-        'liked': liked ? 'true' : 'false',
-        'target_type': '$targetType',
-        if (bookId.isNotEmpty) 'book_id': bookId,
-      }),
-      method: 'POST',
-    );
-    _checkWrite(response);
-  }
-
-  /// 写接口的业务码检查：HTTP 200 里也会带回业务错误，不能只看状态码。
-  /// 与只读接口一致，把上游带出来的业务码放进 `upstreamCode`。
-  void _checkWrite(http.Response response) {
-    final status = response.statusCode;
-    if (status != 200) {
-      throw ApiException('写入失败', statusCode: status);
-    }
-    final payload = jsonDecode(utf8.decode(response.bodyBytes));
-    if (payload is! Map) return;
-    final code = payload['code'];
-    if (code == null || code == 0 || code == 200) return;
-    throw ApiException(
-      '${payload['message'] ?? '写入失败'}',
-      statusCode: status,
-      upstreamCode: code is int ? code : int.tryParse('$code'),
-    );
-  }
-
-  /// 短剧分享信息（官方 `m0.java:930-957`，`share_type=7`）。
-  ///
-  /// 官方的 `share_url`/`short_url`/`schema` 全部由服务端下发，客户端不下发
-  /// 字面量，所以这里只回传原始 JSON 供页面取字段。
-  Future<Map<String, dynamic>> playletShare(
-    String seriesId, {
-    String currentChapterId = '',
-    String firstChapterId = '',
-    String shareTimestamp = '',
-    String entrance = '',
-  }) async {
-    final response = await _get(
-      _url('/api/v1/series/${Uri.encodeComponent(seriesId)}/share', {
-        if (currentChapterId.isNotEmpty) 'current_chapter_id': currentChapterId,
-        if (firstChapterId.isNotEmpty) 'first_chapter_id': firstChapterId,
-        if (shareTimestamp.isNotEmpty) 'share_timestamp': shareTimestamp,
-        if (entrance.isNotEmpty) 'entrance': entrance,
-      }),
-    );
-    final status = response.statusCode;
-    final bytes = response.bodyBytes;
-    return Isolate.run(() => _decodeEnvelope(status, bytes));
-  }
-
-  /// 复制链接的短链兜底（官方 `LinkShareItem.java:86-104` 的
-  /// `GET /reading/user/share/short_url/`）。失败由调用方回落长链。
-  Future<String> shareShortUrl(String target) async {
-    final response = await _get(
-      _url('/api/v1/share/short-url', {'target': target}),
-    );
-    final status = response.statusCode;
-    final bytes = response.bodyBytes;
-    final payload = await Isolate.run(() => _decodeEnvelope(status, bytes));
-    final data = payload['data'];
-    if (data is String) return data.trim();
-    if (data is Map && data['short_url'] != null) {
-      return '${data['short_url']}'.trim();
-    }
-    return '';
-  }
-
-  /// Short-drama series detail, including the cast list.
-  ///
-  /// The reading-API detail and directory responses carry no cast data, so the
-  /// actor row needs this call. A failure yields [SeriesDetail.empty] — the row
-  /// is decoration and must not break a playable series. Detail pages use
-  /// [strict] to expose failures for local retry instead of rendering emptiness.
-  Future<SeriesDetail> seriesDetail(
-    String seriesId, {
-    bool strict = false,
-  }) async {
-    try {
-      final response = await _get(
-        _url('/api/v1/series/${Uri.encodeComponent(seriesId)}', {}),
-      );
-      final status = response.statusCode;
-      final bytes = response.bodyBytes;
-      final detail = await Isolate.run(
-        () => SeriesDetail.fromPayload(
-          _decodeEnvelope(status, bytes),
-          requestedSeriesId: seriesId,
-        ),
-      );
-      if (strict && detail.isEmpty) {
-        throw const ApiException('剧集详情暂时无法加载');
-      }
-      return detail;
-    } on Exception {
-      if (strict) rethrow;
-      return SeriesDetail.empty;
-    }
-  }
-
-  Future<List<RelatedSeries>> relatedSeries(String seriesId) async {
-    final response = await _get(
-      _url('/api/v1/series/${Uri.encodeComponent(seriesId)}/related', {}),
-    );
-    final status = response.statusCode;
-    final bytes = response.bodyBytes;
-    return Isolate.run(
-      () => RelatedSeries.fromPayload(
-        _decodeEnvelope(status, bytes),
-        currentSeriesId: seriesId,
-      ),
-    );
-  }
-
   /// Returns comic pages in backend order with absolute HTTP(S) URLs.
   Future<List<ComicImage>> comicImages(String itemId, {String? bookId}) async {
     final response = await _get(
@@ -1649,31 +1043,6 @@ class ApiClient {
       if (text.trim().isEmpty) throw const ApiException('正文为空');
       return ChapterContent.fromPlainText(text);
     }
-  }
-
-  /// Real homepage recommendations (the Flutter home page previously used a
-  /// search for the literal word "推荐", which is not a recommendation API).
-  ///
-  /// [sessionId] must be echoed back when paging a tab (e.g. tab_type=8 看剧):
-  /// the upstream binds the session to the device that opened it, and the
-  /// backend pins that device across pages so pagination does not 101116.
-  Future<Map<String, dynamic>> homepageRecommend({
-    int tabType = 2,
-    int offset = 0,
-    String? sessionId,
-    int? tabIndex,
-    int? lastTabIndex,
-  }) async {
-    final r = await _get(
-      _homepageUrl(
-        tabType,
-        offset,
-        sessionId,
-        tabIndex: tabIndex,
-        lastTabIndex: lastTabIndex,
-      ),
-    );
-    return _decodeAsync(r);
   }
 
   /// Homepage variant that combines envelope decoding, recursive card
@@ -1875,40 +1244,6 @@ class ApiClient {
     if (sessionId != null && sessionId.isNotEmpty) 'session_id': sessionId,
   });
 
-  /// 服务端频道表（F08）：官方 `GET /reading/bookapi/bookmall/tab/v`
-  /// 的 `data.tab_item`（`TabDataList.tabItem`）+ `data.tab_index`
-  /// （官方默认选中下标），客户端在 `m0.java:3051-3089` 把 `title` 当频道名、
-  /// `tab_type` 当类型。失败/空表返回空表，由调用方回落到既有频道表。
-  ///
-  /// `tabType` 传当前频道的 `tab_type`；`lastTabType` 传上次选中频道的
-  /// `tab_type`（官方存 SP `last_tab_type`，无值 -1），服务端用它算
-  /// `tab_index` 续接用户位置。
-  Future<ChannelTable> channelTabs({
-    int tabType = 16,
-    int lastTabType = -1,
-  }) async {
-    try {
-      final r = await _get(
-        _url('/api/v1/recommend/channels', {
-          'tab_type': '$tabType',
-          'last_tab_type': '$lastTabType',
-        }),
-      );
-      final statusCode = r.statusCode;
-      final bodyBytes = r.bodyBytes;
-      return await Isolate.run(() {
-        try {
-          final payload = _decodeEnvelope(statusCode, bodyBytes);
-          return ChannelTable.fromPayload(payload);
-        } catch (_) {
-          return ChannelTable.empty;
-        }
-      });
-    } catch (_) {
-      return ChannelTable.empty;
-    }
-  }
-
   String _homepageUrl(
     int tabType,
     int offset,
@@ -1991,94 +1326,6 @@ Map<String, dynamic> _decodeEnvelope(int statusCode, List<int> bodyBytes) {
     throw ApiException('${payload['error'] ?? payload['message'] ?? '请求失败'}');
   }
   return payload;
-}
-
-SubtitleTrack _parseSubtitleTrackPayload(Map<String, dynamic> payload) {
-  if (isUnavailableCode(payload['code'])) return SubtitleTrack.empty;
-
-  dynamic data;
-  if (payload.containsKey('data')) {
-    data = payload['data'];
-    if (data is Map && data['data'] is Map) data = data['data'];
-  } else if (payload.containsKey('speech_text')) {
-    // A few speech-text bridges return the data object without a wrapper.
-    data = payload;
-  } else {
-    throw const FormatException('字幕轨响应缺少 data');
-  }
-  if (data == null) return SubtitleTrack.empty;
-  if (data is! Map) throw const FormatException('字幕轨 data 类型错误');
-  if (!data.containsKey('speech_text')) return SubtitleTrack.empty;
-
-  final speechText = data['speech_text'];
-  if (speechText == null) return SubtitleTrack.empty;
-  if (speechText is! String) {
-    throw const FormatException('字幕轨 speech_text 类型错误');
-  }
-  final track = SubtitleTrack.parse(speechText);
-  if (speechText.trim().isNotEmpty && track.isEmpty) {
-    throw const FormatException('字幕轨 speech_text 无法解析');
-  }
-  return track;
-}
-
-AudioTimeTrack _parseAudioTimeTrackPayload(
-  Map<String, dynamic> payload, {
-  required String audioItemId,
-}) {
-  if (isUnavailableCode(payload['code'])) return AudioTimeTrack.empty;
-  if (!payload.containsKey('para_match_data') && !payload.containsKey('data')) {
-    throw const FormatException('时间轴响应缺少 data');
-  }
-  final match = payload['para_match_data'] ?? payload['data'];
-  if (match == null) return AudioTimeTrack.empty;
-  if (match is! Map) throw const FormatException('时间轴 data 类型错误');
-
-  final byAudio = match['audio_para_match_data'];
-  if (byAudio != null && byAudio is! Map) {
-    throw const FormatException('audio_para_match_data 类型错误');
-  }
-
-  final hasFlatPoints =
-      match.containsKey('time_points') || match.containsKey('timePoints');
-  final flatPoints = match['time_points'] ?? match['timePoints'];
-  if (flatPoints != null && flatPoints is! List) {
-    throw const FormatException('time_points 类型错误');
-  }
-
-  final track = AudioTimeTrack.fromPayload(payload, audioItemId: audioItemId);
-  if (track.isNotEmpty) return track;
-
-  if (byAudio is Map && byAudio.isNotEmpty) {
-    final key = byAudio.containsKey(audioItemId)
-        ? audioItemId
-        : '${byAudio.keys.first}';
-    final points = byAudio[key];
-    if (points == null || (points is List && points.isEmpty)) {
-      return AudioTimeTrack.empty;
-    }
-    if (points is! List) {
-      throw const FormatException('audio_para_match_data 分片类型错误');
-    }
-    throw const FormatException('时间轴 points 无法解析');
-  }
-
-  if (hasFlatPoints) {
-    if (flatPoints == null || (flatPoints is List && flatPoints.isEmpty)) {
-      return AudioTimeTrack.empty;
-    }
-    throw const FormatException('时间轴 time_points 无法解析');
-  }
-
-  const emptyKeys = {
-    'audio_para_match_data',
-    'item_ids',
-    'text_para_match_data',
-  };
-  if (match.keys.every(emptyKeys.contains)) {
-    return AudioTimeTrack.empty;
-  }
-  throw const FormatException('时间轴响应缺少可识别字段');
 }
 
 String _extractChapterText(Map<String, dynamic> payload) {

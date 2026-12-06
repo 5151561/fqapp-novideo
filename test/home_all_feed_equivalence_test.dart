@@ -4,30 +4,69 @@ import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/home_provider.dart';
 import 'package:fqapp/services/api_client.dart';
 
-/// 「全部」降级混排页的等价性基线：首次页（推荐流不可用）与翻页共用同一
-/// 份「多源搜索 + 交错 + 组装」实现，这组测试在重构前后都必须通过，锁定
-/// 结果顺序、跨页去重、分页游标与错误透传。
+/// 「全部」页的来源基线：推荐流为主，漫画搜索是降级与翻页时的补充来源。
+/// 首次页（推荐流不可用）与翻页共用同一份组装实现，这组测试锁定结果
+/// 顺序、跨页去重、分页游标与错误透传，并确认不再请求短剧/漫剧/听书。
 void main() {
-  test('降级首屏按 短剧→漫剧→漫画→听书 交错每个来源', () async {
+  test('首屏与翻页都不再请求短剧、漫剧、听书', () async {
+    final queries = <String>[];
+    final removedLoaders = <String>[];
+    final tabTypes = <int>{};
+    final provider = NotifierProvider<HomeNotifier, HomeState>(
+      () => HomeNotifier(
+        homepageLoader:
+            ({int tabType = 2, int offset = 0, String? sessionId}) async {
+              tabTypes.add(tabType);
+              return HomepagePage(
+                items: [_item('b$offset')],
+                nextOffset: offset == 0 ? 5 : null,
+                sessionId: 's',
+              );
+            },
+        searchLoader: (query, {int page = 1}) async {
+          queries.add(query);
+          return const <SearchTab>[];
+        },
+        audioSearchLoader: ({int offset = 0}) async {
+          removedLoaders.add('听书');
+          return const <SearchTab>[];
+        },
+        manjuSearchLoader: ({int offset = 0}) async {
+          removedLoaders.add('漫剧');
+          return const <SearchTab>[];
+        },
+      ),
+    );
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final notifier = container.read(provider.notifier);
+
+    await notifier.load();
+    await notifier.loadMore();
+    await notifier.loadMore();
+
+    expect(container.read(provider).items.map((item) => item.id), ['b0', 'b5']);
+    expect(removedLoaders, isEmpty);
+    expect(queries.toSet().difference({'小说', '漫画'}), isEmpty);
+    expect(tabTypes, {2});
+    expect(container.read(provider).hasMore, isFalse);
+  });
+
+  test('降级首屏只用漫画搜索兜底', () async {
     final provider = _provider(
-      homepageLoader: _failingHomepage('推荐流不可用', '漫剧流不可用'),
+      homepageLoader: _failingHomepage('推荐流不可用'),
       searchLoader: (query, {int page = 1}) async => switch (query) {
+        // 已下线的类型即使上游还有结果，也不会被请求或混入。
         '短剧' => [
           SearchTab(
             title: '短剧',
-            items: [
-              _item('v1', kind: 'video'),
-              _item('v2', kind: 'video'),
-            ],
+            items: [_item('v1', kind: 'video')],
           ),
         ],
         '听书' => [
           SearchTab(
             title: '听书',
-            items: [
-              _item('a1', kind: 'audio'),
-              _item('a2', kind: 'audio'),
-            ],
+            items: [_item('a1', kind: 'audio')],
           ),
         ],
         _ => const <SearchTab>[],
@@ -35,18 +74,9 @@ void main() {
       mangaSearchLoader: ({int offset = 0}) async => [
         SearchTab(
           title: '漫画',
-          items: [_item('g1', kind: 'manga')],
-          hasMore: true,
-          nextOffset: 17,
-        ),
-      ],
-      manjuSearchLoader: ({int offset = 0}) async => [
-        SearchTab(
-          title: '漫剧',
           items: [
-            _item('m1', kind: 'manju'),
-            _item('m2', kind: 'manju'),
-            _item('m3', kind: 'manju'),
+            _item('g1', kind: 'manga'),
+            _item('g2', kind: 'manga'),
           ],
           hasMore: true,
           nextOffset: 17,
@@ -60,75 +90,24 @@ void main() {
 
     final state = container.read(provider);
     expect(state.error, isNull);
-    // 推荐源失败时不占组；其余来源按 短剧、漫剧、漫画、听书 的顺序逐轮
-    // 各取一张，长度不齐的组在末轮自然结束。
-    expect(state.items.map((item) => item.id), [
-      'v1',
-      'm1',
-      'g1',
-      'a1',
-      'v2',
-      'm2',
-      'a2',
-      'm3',
-    ]);
+    expect(state.items.map((item) => item.id), ['g1', 'g2']);
     expect(state.hasMore, isTrue);
   });
 
-  test('翻页沿用首屏游标并把第二页交错追加（跨页去重）', () async {
-    final videoPages = <int>[];
-    final audioOffsets = <int>[];
-    final manjuOffsets = <int>[];
+  test('翻页沿用首屏游标并追加第二页（跨页去重），到底后停止', () async {
     final mangaOffsets = <int>[];
     final provider = _provider(
-      homepageLoader: _failingHomepage('推荐流不可用', '漫剧流不可用'),
-      searchLoader: (query, {int page = 1}) async {
-        switch (query) {
-          case '短剧':
-            videoPages.add(page);
-            return [
-              SearchTab(
-                title: '短剧',
-                items: page == 1
-                    ? [_item('v1', kind: 'video')]
-                    : page == 2
-                    // 第二页重复 v1：跨页去重必须只保留第一张。
-                    ? [_item('v2', kind: 'video'), _item('v1', kind: 'video')]
-                    : const [],
-              ),
-            ];
-          default:
-            return const <SearchTab>[];
-        }
-      },
-      audioSearchLoader: ({int offset = 0}) async {
-        audioOffsets.add(offset);
-        return [
-          SearchTab(
-            title: '听书',
-            items: [_item(offset == 0 ? 'a1' : 'a2', kind: 'audio')],
-            hasMore: offset == 0,
-            nextOffset: offset == 0 ? 10 : null,
-          ),
-        ];
-      },
+      homepageLoader: _failingHomepage('推荐流不可用'),
+      searchLoader: (query, {int page = 1}) async => const <SearchTab>[],
       mangaSearchLoader: ({int offset = 0}) async {
         mangaOffsets.add(offset);
         return [
           SearchTab(
             title: '漫画',
-            items: [_item(offset == 0 ? 'g1' : 'g2', kind: 'manga')],
-            hasMore: offset == 0,
-            nextOffset: offset == 0 ? 17 : null,
-          ),
-        ];
-      },
-      manjuSearchLoader: ({int offset = 0}) async {
-        manjuOffsets.add(offset);
-        return [
-          SearchTab(
-            title: '漫剧',
-            items: [_item(offset == 0 ? 'm1' : 'm2', kind: 'manju')],
+            items: offset == 0
+                ? [_item('g1', kind: 'manga')]
+                // 第二页重复 g1：跨页去重必须只保留第一张。
+                : [_item('g2', kind: 'manga'), _item('g1', kind: 'manga')],
             hasMore: offset == 0,
             nextOffset: offset == 0 ? 17 : null,
           ),
@@ -140,48 +119,21 @@ void main() {
     final notifier = container.read(provider.notifier);
 
     await notifier.load();
-    expect(container.read(provider).items.map((item) => item.id), [
-      'v1',
-      'm1',
-      'g1',
-      'a1',
-    ]);
+    expect(container.read(provider).items.map((item) => item.id), ['g1']);
 
     await notifier.loadMore();
 
-    // 短剧仍按页码请求第 2 页；听书、漫剧与漫画沿用首屏的 next_offset。
-    expect(videoPages, [1, 2]);
-    expect(audioOffsets, [0, 10]);
-    expect(manjuOffsets, [0, 17]);
+    // 漫画沿用首屏的 next_offset。
     expect(mangaOffsets, [0, 17]);
-    expect(container.read(provider).items.map((item) => item.id), [
-      'v1',
-      'm1',
-      'g1',
-      'a1',
-      'v2',
-      'm2',
-      'g2',
-      'a2',
-    ]);
+    expect(container.read(provider).items.map((item) => item.id), ['g1', 'g2']);
 
     await notifier.loadMore();
-    expect(container.read(provider).items.map((item) => item.id), [
-      'v1',
-      'm1',
-      'g1',
-      'a1',
-      'v2',
-      'm2',
-      'g2',
-      'a2',
-    ]);
-    expect(videoPages, [1, 2, 3]);
-    expect(audioOffsets, [0, 10], reason: 'has_more=false 后不得重复拉听书旧页');
+    expect(container.read(provider).items.map((item) => item.id), ['g1', 'g2']);
+    expect(mangaOffsets, [0, 17], reason: 'has_more=false 后不得重复拉漫画旧页');
     expect(container.read(provider).hasMore, isFalse);
   });
 
-  test('翻页把推荐源放在交错的首位，并用上一页的 offset 续拉', () async {
+  test('翻页把推荐源放在首位，并用上一页的 offset 续拉', () async {
     final homepageOffsets = <int>[];
     final provider = _provider(
       homepageLoader:
@@ -202,31 +154,11 @@ void main() {
                     sessionId: 'session-5',
                   );
           },
-      searchLoader: (query, {int page = 1}) async => switch (query) {
-        '短剧' => [
-          SearchTab(
-            title: '短剧',
-            items: [_item('v1', kind: 'video')],
-          ),
-        ],
-        '听书' => [
-          SearchTab(
-            title: '听书',
-            items: [_item('a1', kind: 'audio')],
-          ),
-        ],
-        _ => const <SearchTab>[],
-      },
+      searchLoader: (query, {int page = 1}) async => const <SearchTab>[],
       mangaSearchLoader: ({int offset = 0}) async => [
         SearchTab(
           title: '漫画',
           items: [_item('g1', kind: 'manga')],
-        ),
-      ],
-      manjuSearchLoader: ({int offset = 0}) async => [
-        SearchTab(
-          title: '漫剧',
-          items: [_item('m1', kind: 'manju')],
         ),
       ],
     );
@@ -241,56 +173,29 @@ void main() {
     await notifier.loadMore();
 
     expect(homepageOffsets, [0, 5]);
-    // 翻页路径始终交错五个来源，推荐源排第一。
+    // 翻页路径把推荐源排在漫画之前。
     expect(container.read(provider).items.map((item) => item.id), [
       'b1',
       'b2',
-      'v1',
-      'm1',
       'g1',
-      'a1',
     ]);
   });
 
   test('推荐流返回空页时仍占用首组，且小说搜索页从第 2 页续拉', () async {
     final novelPages = <int>[];
     final provider = _provider(
+      // 推荐流成功回答，但这一页没有任何卡片/区块。
       homepageLoader:
-          ({int tabType = 2, int offset = 0, String? sessionId}) async {
-            // 推荐流成功回答，但这一页没有任何卡片/区块。
-            if (tabType == 2) return _emptyPage();
-            throw StateError('漫剧流不可用');
-          },
+          ({int tabType = 2, int offset = 0, String? sessionId}) async =>
+              _emptyPage(),
       searchLoader: (query, {int page = 1}) async {
         if (query == '小说') novelPages.add(page);
-        return switch (query) {
-          '短剧' => [
-            SearchTab(
-              title: '短剧',
-              items: [_item('v1', kind: 'video')],
-            ),
-          ],
-          '听书' => [
-            SearchTab(
-              title: '听书',
-              items: [_item('a1', kind: 'audio')],
-            ),
-          ],
-          _ => const <SearchTab>[],
-        };
+        return const <SearchTab>[];
       },
       mangaSearchLoader: ({int offset = 0}) async => [
         SearchTab(
           title: '漫画',
           items: [_item('g1', kind: 'manga')],
-          hasMore: true,
-          nextOffset: 17,
-        ),
-      ],
-      manjuSearchLoader: ({int offset = 0}) async => [
-        SearchTab(
-          title: '漫剧',
-          items: [_item('m1', kind: 'manju')],
           hasMore: true,
           nextOffset: 17,
         ),
@@ -301,13 +206,7 @@ void main() {
     final notifier = container.read(provider.notifier);
 
     await notifier.load();
-    // 空推荐组不改变其他来源的相对顺序。
-    expect(container.read(provider).items.map((item) => item.id), [
-      'v1',
-      'm1',
-      'g1',
-      'a1',
-    ]);
+    expect(container.read(provider).items.map((item) => item.id), ['g1']);
     expect(novelPages, [1]);
 
     await notifier.loadMore();
@@ -318,11 +217,10 @@ void main() {
 
   test('所有来源都失败时首屏报错，而不是交出空页', () async {
     final provider = _provider(
-      homepageLoader: _failingHomepage('推荐流不可用', '漫剧流不可用'),
+      homepageLoader: _failingHomepage('推荐流不可用'),
       searchLoader: (query, {int page = 1}) async =>
           throw StateError('$query 搜索失败'),
       mangaSearchLoader: ({int offset = 0}) async => throw StateError('漫画搜索失败'),
-      manjuSearchLoader: ({int offset = 0}) async => throw StateError('漫剧搜索失败'),
     );
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -335,30 +233,15 @@ void main() {
     expect(state.hasMore, isFalse);
   });
 
-  test('单个来源失败不影响其余来源交错', () async {
+  test('推荐源失败不影响漫画兜底', () async {
     final provider = _provider(
-      homepageLoader: _failingHomepage('推荐流不可用', '漫剧流不可用'),
-      searchLoader: (query, {int page = 1}) async {
-        if (query == '短剧') throw StateError('短剧搜索失败');
-        return query == '听书'
-            ? [
-                SearchTab(
-                  title: '听书',
-                  items: [_item('a1', kind: 'audio')],
-                ),
-              ]
-            : const <SearchTab>[];
-      },
+      homepageLoader: _failingHomepage('推荐流不可用'),
+      searchLoader: (query, {int page = 1}) async =>
+          throw StateError('$query 搜索失败'),
       mangaSearchLoader: ({int offset = 0}) async => [
         SearchTab(
           title: '漫画',
           items: [_item('g1', kind: 'manga')],
-        ),
-      ],
-      manjuSearchLoader: ({int offset = 0}) async => [
-        SearchTab(
-          title: '漫剧',
-          items: [_item('m1', kind: 'manju')],
         ),
       ],
     );
@@ -369,15 +252,14 @@ void main() {
 
     final state = container.read(provider);
     expect(state.error, isNull);
-    expect(state.items.map((item) => item.id), ['m1', 'g1', 'a1']);
+    expect(state.items.map((item) => item.id), ['g1']);
   });
 
   test('首屏各源都成功但都没结果时接受空页（与翻页的判定不同）', () async {
     final provider = _provider(
-      homepageLoader: _failingHomepage('推荐流不可用', '漫剧流不可用'),
+      homepageLoader: _failingHomepage('推荐流不可用'),
       searchLoader: (query, {int page = 1}) async => const <SearchTab>[],
       mangaSearchLoader: ({int offset = 0}) async => const <SearchTab>[],
-      manjuSearchLoader: ({int offset = 0}) async => const <SearchTab>[],
     );
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -390,7 +272,7 @@ void main() {
     expect(state.hasMore, isFalse);
   });
 
-  test('翻页时推荐源失败且其余来源全空要报错，不能谎报已到底', () async {
+  test('翻页时推荐源失败且漫画为空要报错，不能谎报已到底', () async {
     final provider = _provider(
       homepageLoader:
           ({int tabType = 2, int offset = 0, String? sessionId}) async =>
@@ -404,7 +286,6 @@ void main() {
         return const <SearchTab>[];
       },
       mangaSearchLoader: ({int offset = 0}) async => const <SearchTab>[],
-      manjuSearchLoader: ({int offset = 0}) async => const <SearchTab>[],
     );
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -426,28 +307,21 @@ void main() {
 NotifierProvider<HomeNotifier, HomeState> _provider({
   required HomepageLoader homepageLoader,
   required SearchTabsLoader searchLoader,
-  CategorySearchLoader? audioSearchLoader,
   required CategorySearchLoader mangaSearchLoader,
-  required CategorySearchLoader manjuSearchLoader,
 }) => NotifierProvider<HomeNotifier, HomeState>(
   () => HomeNotifier(
     homepageLoader: homepageLoader,
     searchLoader: searchLoader,
-    audioSearchLoader: audioSearchLoader,
     mangaSearchLoader: mangaSearchLoader,
-    manjuSearchLoader: manjuSearchLoader,
   ),
 );
 
-/// 推荐流（tab_type=2）与漫剧流（24）都失败，其余 tab_type 一律返回空页。
-HomepageLoader _failingHomepage(
-  String recommendationError,
-  String manjuError,
-) => ({int tabType = 2, int offset = 0, String? sessionId}) async {
-  if (tabType == 2) throw StateError(recommendationError);
-  if (tabType == 24) throw StateError(manjuError);
-  return _emptyPage();
-};
+/// 推荐流（tab_type=2）失败，其余 tab_type 一律返回空页。
+HomepageLoader _failingHomepage(String recommendationError) =>
+    ({int tabType = 2, int offset = 0, String? sessionId}) async {
+      if (tabType == 2) throw StateError(recommendationError);
+      return _emptyPage();
+    };
 
 HomepagePage _emptyPage() =>
     const HomepagePage(items: [], nextOffset: null, sessionId: null);

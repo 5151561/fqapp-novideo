@@ -17,15 +17,14 @@ MISSING_MANIFEST = "DOES NOT VERIFY\nERROR: Missing META-INF/MANIFEST.MF\n"
 
 
 class SignatureClassificationTest(unittest.TestCase):
-    def run_verifier(self, output=MISSING_MANIFEST, material=None, abi=None,
-                     fixture_abi=None):
+    def run_verifier(self, output=MISSING_MANIFEST, material=None, extra_entries=()):
         with tempfile.TemporaryDirectory(prefix="fqapp-apk-signature-") as temporary:
             root = Path(temporary)
             apk = root / "fixture.apk"
-            verify_abi = abi or "arm64-v8a"
-            required = verifier.REQUIRED_LIBRARIES_BY_ABI[fixture_abi or verify_abi]
+            verify_abi = "arm64-v8a"
+            required = verifier.REQUIRED_LIBRARIES_BY_ABI[verify_abi]
             with zipfile.ZipFile(apk, "w") as archive:
-                for name in required:
+                for name in [*required, *extra_entries]:
                     archive.writestr(name, b"native fixture; ELF checker is isolated")
                 if material == "v1":
                     archive.writestr("META-INF/CERT.SF", b"broken signature fixture")
@@ -66,16 +65,25 @@ class SignatureClassificationTest(unittest.TestCase):
         self.assertEqual(report["status"], "passed")
         self.assertFalse(report["signature"]["signed"])
 
-    def test_armeabi_v7a_apk_verifies_with_its_own_abi(self):
-        report = self.run_verifier(abi="armeabi-v7a")
-        self.assertEqual(report["status"], "passed")
-        self.assertEqual(report["abi"], "armeabi-v7a")
+    def test_arm64_is_the_only_supported_abi(self):
+        self.assertEqual(sorted(verifier.REQUIRED_LIBRARIES_BY_ABI), ["arm64-v8a"])
+        report = self.run_verifier()
+        self.assertEqual(report["abi"], "arm64-v8a")
 
-    def test_arm64_apk_rejected_under_armeabi_v7a(self):
-        # An ARM64 APK verified as 32-bit must fail: its native libraries
-        # live under lib/arm64-v8a, not lib/armeabi-v7a.
-        with self.assertRaises(verifier.VerificationError):
-            self.run_verifier(abi="armeabi-v7a", fixture_abi="arm64-v8a")
+    def test_removed_media_libraries_are_not_required(self):
+        required = verifier.REQUIRED_LIBRARIES_BY_ABI["arm64-v8a"]
+        self.assertEqual(required, {
+            "lib/arm64-v8a/libfqapi_core.so",
+            "lib/arm64-v8a/libflutter.so",
+            "lib/arm64-v8a/libapp.so",
+        })
+
+    def test_libraries_for_another_abi_are_rejected(self):
+        # The APK ships arm64-v8a only: a second ABI directory means the
+        # abiFilters pin was lost and must fail instead of shipping.
+        for other in ["armeabi-v7a", "x86_64"]:
+            with self.subTest(abi=other), self.assertRaises(verifier.VerificationError):
+                self.run_verifier(extra_entries=[f"lib/{other}/libfqapi_core.so"])
 
     def test_missing_manifest_does_not_hide_broken_v1_signature(self):
         with self.assertRaises(verifier.VerificationError):

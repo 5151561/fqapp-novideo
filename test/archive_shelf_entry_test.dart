@@ -204,8 +204,7 @@ void main() {
   test('archiveSourceLabel 映射来源与媒介', () {
     expect(archiveSourceLabel(_item(), local: false), '番茄');
     expect(archiveSourceLabel(_item(source: 'shuqi'), local: false), '书旗');
-    expect(archiveSourceLabel(_item(kind: 'video'), local: false), '短剧');
-    expect(archiveSourceLabel(_item(kind: 'manju'), local: false), '漫剧');
+    expect(archiveSourceLabel(_item(kind: 'manga'), local: false), '漫画');
     expect(archiveSourceLabel(_item(source: 'shuqi'), local: true), '本地');
   });
 }

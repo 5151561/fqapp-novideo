@@ -4,6 +4,8 @@
 
 > **当前构建边界**：App 本体以 GPL-3.0 开源；核心源码和 Rust 测试已迁入私仓，公开仓仅消费 `prebuilt/core/` 中随仓分发的成品。无需 Rust 工具链或私仓权限。`lib/src/rust/` 是保留的 FRB Dart 绑定。下文带日期的历史验证记录不代表当前构建步骤。
 
+> **当前产品范围**：只保留 Android（仅 `arm64-v8a`）上的小说、短篇与漫画阅读。短剧、漫剧、听书（含阅读器朗读／系统 TTS）以及 iOS、macOS、Windows、Linux、Web 构建均已移除；32 位设备与 x86 模拟器不再支持。下文的历史验证记录、接口表和页面说明里仍可能出现这些已移除功能的字样，它们只是当时的记录，不代表现有能力。
+
 > **核心设计**：Rust 原生核心在 Flutter 进程内运行，UI 通过 flutter_rust_bridge 直接调用；同一分发器另开 loopback HTTP 适配器（`127.0.0.1:18921`），把 `/api/v1/*` 只读路由和 `/src/*` 漫画图开放给外部阅读软件（如 Legado 书源）和本机工具。不需要自建服务器，不需要 root；签名、解密和本地缓存由手机完成，但在线内容仍需访问上游。
 
 ---
@@ -92,21 +94,20 @@ novel-sound/
 ├── lib/                             # Flutter UI、模型和本地状态
 │   ├── main.dart                    # AppBootstrap + RootShell
 │   ├── models/                      # 数据模型与响应解析
-│   ├── pages/                       # 阅读、播放、搜索、首页等页面
+│   ├── pages/                       # 阅读、搜索、首页等页面
 │   ├── services/                    # 请求、缓存、历史和平台服务
 │   ├── widgets/                     # 按界面分组的组件与通用组件
 │   └── src/rust/                    # FRB 生成绑定
-├── prebuilt/core/                   # 九份核心成品（含 iOS 真机与模拟器）
+├── prebuilt/core/                   # 唯一的核心成品（Android arm64-v8a）
 ├── android/                         # Android 工程、原生插件与 JVM 测试
-├── native/                          # CENC 流式 C 解密库、JNI 与 CMake
 ├── assets/                          # 配置示例、过滤器、图片和动画
 ├── test/                            # Flutter 测试及 Node 主机回归
 ├── scripts/                         # 构建、验证和资源生成；见 scripts/README.md
-├── .github/workflows/               # Android APK 与原生库 CI
+├── .github/workflows/               # Android APK、格式检查与发布 CI
 └── pubspec.yaml                     # Flutter 版本、依赖与资源声明
 ```
 
-> **仓内核心成品**：九份核心库直接随仓分发，见 [prebuilt/core](prebuilt/core/)。Android Gradle 直接复制两个 ABI；桌面打包安装为既有运行时库名；iOS 构建校验三份静态库后按 SDK 分发，合并两种模拟器架构。`libshortplay_crypto.so` 仍由公开 `native/` 的 C 源码在 Android 构建时生成。
+> **仓内核心成品**：核心库只有 Android arm64-v8a 一份，直接随仓分发，见 [prebuilt/core](prebuilt/core/)。Android Gradle 在构建时把它复制到 `jniLibs/arm64-v8a/`；APK 内不再有其它原生媒体库。
 
 ## 注释与公开依据
 
@@ -126,13 +127,13 @@ novel-sound/
 
 - `lib/widgets/wenku/`：提取上游档案图标、有限入场动画、玻璃搜索框、固定页头和入口卡片；只在已移植页面启用上游主题，不改全局首页配色。
 - `third_party/liquid_glass_easy/`：保留上游使用的 5.0.0 本地补丁版本、shader、MIT LICENSE 与 PATCHES.md，不用普通模糊底板冒充折射。
-- 底部导航：主壳层使用上游 `GlassDock`（`lib/widgets/shell_dock.dart`），保留首页／短剧／书架／我的四个入口；短剧视频流与 OLED 纯黑下用上游轻量模式的静态底板，不对逐帧变化的画面做实时折射。
+- 底部导航：主壳层使用上游 `GlassDock`（`lib/widgets/shell_dock.dart`），保留首页／书架／我的三个入口；OLED 纯黑下用上游轻量模式的静态底板。
 - 搜索：把上游主壳层内的搜索视图适配为 fqapp 独立路由（`SearchRoute` 沿用上游 420ms 斜切平面入场），保留来源、内容分类、ID 查询、评分筛选、历史和分页。页头、分段页签、列表／网格、骨架、空态与流尾使用上游组件；书旗作为分段控件的最后一段。
 - 我的：使用上游 `MyPage` 的身份卡与功能入口结构。身份卡只描述本地应用，不提供文库登录／同步。现有统计另开路由，统计内容本身尚未移植。
 
 后续独立批次仍包括完整发现页、详情、书架、本地缓存对应页、设置、
 统计及阅读器菜单。当前首页保留原分支基线，不计作已核对完成的 Wenku8 移植。
-短剧、漫画等 fqapp 专有功能没有上游一一对应页面，需单独适配，不能计入原版页面完成率。
+漫画等 fqapp 专有功能没有上游一一对应页面，需单独适配，不能计入原版页面完成率。
 上游公开快照缺少部分被引用模块（例如本地批量导入、自定义 TTS、报告页），
 不能独立构建；没有公开实现的部分不虚构为“已移植”。
 
@@ -145,17 +146,16 @@ novel-sound/
 
 ## 代码格式
 
-统一入口为 `scripts/format_all.ps1` / `scripts/format_all.sh`，覆盖 Dart 与已有 JavaScript 脚本。首次运行 `npm ci --ignore-scripts` 安装锁定的
+统一入口为 `scripts/format_all.sh`，覆盖 Dart 与已有 JavaScript 脚本。首次运行 `npm ci --ignore-scripts` 安装锁定的
 Prettier；工具版本、排除范围、按改动格式化及 CI 策略见
 [脚本说明](scripts/README.md#统一代码格式)。
 
-```powershell
-.\scripts\format_all.ps1 -Since origin/master
-.\scripts\format_all.ps1 -Check -Since origin/master
+```bash
+bash scripts/format_all.sh --since origin/master
+bash scripts/format_all.sh --check --since origin/master
 ```
 
-Linux/macOS 对应 `bash scripts/format_all.sh --since origin/master`，加 `--check`
-只检查；省略改动范围则处理全部支持的源码。
+加 `--check` 只检查；省略改动范围则处理全部支持的源码。
 
 ## 构建环境
 
@@ -169,9 +169,6 @@ Linux/macOS 对应 `bash scripts/format_all.sh --since origin/master`，加 `--c
 | flutter_rust_bridge | 2.13.0 | 壳使用已生成的 Dart 绑定，与成品 manifest 对应 |
 | Android SDK | 36 (platform) + Build-Tools | 编译 APK |
 | JDK | 17 | Android Gradle 构建 |
-| Android NDK | 28.2.13676358 | 编译公开的 C 流式解密库与 bytevc2 转码器 |
-| CMake | 3.22.1 | Android 构建自动编译 C 库 |
-| Visual Studio | 2022（「使用 C++ 的桌面开发」工作负载） | 仅构建 Windows 桌面端（可选） |
 
 > Flutter 3.50 已把 Material 与 Cupertino 拆到 `material_ui` / `cupertino_ui`。
 > 首方 Dart 源码统一导入这两个包；`package:flutter/material.dart` 和
@@ -179,20 +176,15 @@ Linux/macOS 对应 `bash scripts/format_all.sh --since origin/master`，加 `--c
 
 > Windows 下构建注意：Kotlin 增量编译在部分环境会报 `Could not close incremental caches`，已在 `android/gradle.properties` 中关闭（`kotlin.incremental=false`）。
 
-> **桌面插件与「开发人员模式」**：仓库已包含 Windows 桌面端插件，`flutter pub get` / `flutter test` /
-> `flutter run` 需要系统开启「开发人员模式」（插件通过符号链接注册），否则报
-> `Building with plugins requires symlink support`。只跑 `dart pub get` 或 `flutter analyze` 不受影响；
-> 不打算本地跑测试时，用 GitHub Actions 的 CI 即可。桌面端构建与验证见 [WINDOWS.md](WINDOWS.md)。
-
 ### 1. 使用预编译核心
 
-`prebuilt/core/` 是公开仓唯一的核心构建输入，包含 Android 两个 ABI、Windows x64、Linux x86_64、macOS 两个架构的成品。
+`prebuilt/core/` 是公开仓唯一的核心构建输入，只包含 Android arm64-v8a 一份成品。
 
 ```bash
 node scripts/prepare_core.cjs
 ```
 
-该入口按 App 版本列出九库路径。公开构建不会下载私仓内容；fork 同样直接使用仓内文件。Android Gradle 和桌面打包步骤会直接把对应成品放到平台运行位置。iOS 三份原始库来自私仓 run `47621814039`，由 `prepare_ios_core.sh` 按该 run 组装记录校验后分发，见 [IOS.md](IOS.md)。
+该入口按 App 版本列出成品路径；加 `--stage-android` 把它复制到 `android/app/src/main/jniLibs/arm64-v8a/`（Gradle 构建时也会自动执行）。公开构建不会下载私仓内容；fork 同样直接使用仓内文件。
 
 `lib/src/rust/` 的生成绑定由核心维护者随接口契约更新，壳贡献者不手改、不重新生成。核心源码、Rust 测试与核心编译留在私仓。
 
@@ -201,24 +193,11 @@ node scripts/prepare_core.cjs
 > 首次启动时由 `BackendService` 从示例初始化，此后设备实际注册的池保存在应用私有目录，
 > 后续资源升级会保留它。
 
-### 2. 构建加密播放库
+### 2. 构建 APK
 
-`native/` 提供自行实现的 CENC MP4 流式解密核心，沿用 `com.example.shortplay.CryptoNative`
-JNI 接口与 ExoPlayer。Gradle 通过 CMake 自动编译 `libshortplay_crypto.so`，支持边读边解密与拖动，
-使用 NDK 28 并显式设置 16 KB ELF 对齐，不再需要下载外部预编译 crypto 库。
-
-升级旧工作区时，请把 `android/app/src/main/jniLibs/arm64-v8a/libshortplay_crypto.so`
-备份到 `jniLibs` 之外，避免它与自动生成的库重复。Gradle 会检查旧输入与原生库是否就绪。
-核心库从 `prebuilt/core/` 直接复制；C 库由下一步 APK 构建自动生成。
-
-实现范围、支持的 MP4 格式、主机回归和设备验证边界见 [C 库说明](native/README.md)。
-
-### 3. 构建 APK
-
-```powershell
+```bash
 cd novel-sound
 flutter pub get
-# 演示只出 arm64 调试包；正式出包是双 ABI 分包，见下方说明
 flutter build apk --debug --target-platform android-arm64
 flutter build apk --release --target-platform android-arm64
 ```
@@ -227,17 +206,16 @@ flutter build apk --release --target-platform android-arm64
 并把 `pubspec.lock` 的全部 `url:` 改写成镜像地址；本地 Flutter 版本与生成该锁的版本不一致时，
 还会顺带移动几十个包的版本。提交前核对 `git diff pubspec.lock`，必要时 `git checkout -- pubspec.lock`。
 
-仓内核心成品覆盖 `arm64-v8a` 与 `armeabi-v7a` 两个 ABI，CI 使用
-`--target-platform android-arm,android-arm64 --split-per-abi` 出两个分包；x86/x86_64 设备不提供。
+仓内核心成品只有 `arm64-v8a`，`android/app/build.gradle.kts` 用 `abiFilters` 固定该 ABI，产物是单个
+`build/app/outputs/flutter-apk/app-release.apk`。不要加 `--split-per-abi`（与 `abiFilters` 冲突）；
+`armeabi-v7a` 与 x86/x86_64 设备不提供。
 
 本地修改版需要与正式版共存时，在构建前设置 `FQAPP_COEXIST=true`。包名变为
 `com.fqapp.fqapp.mod`，显示名为「什锦铺·改」，两份应用的数据各自独立。未设置时使用正式包名和名称；
-该开关不改变签名要求。PowerShell 示例：
+该开关不改变签名要求。示例：
 
-```powershell
-$env:FQAPP_COEXIST = 'true'
-flutter build apk --release --target-platform android-arm64 --split-per-abi
-Remove-Item Env:FQAPP_COEXIST
+```bash
+FQAPP_COEXIST=true flutter build apk --release --target-platform android-arm64
 ```
 
 > **release 构建不要加 `--no-pub`**：`integration_test` 在 `dev_dependencies` 里，`flutter test` 会把
@@ -248,18 +226,16 @@ Remove-Item Env:FQAPP_COEXIST
 ### GitHub Actions 云端编译
 
 打开 [Actions → Android APK](https://github.com/ch6vip/novel-sound/actions/workflows/android-apk.yml)，
-点击 **Run workflow** 即可从源码构建。`master` 上的应用、原生库及构建配置变更也会自动触发。
+点击 **Run workflow** 即可从源码构建。`master` 上的应用及构建配置变更也会自动触发。
 运行成功后，在该次运行的 **Artifacts** 中下载 `fqapp-arm64-运行编号`；其中包含
-`app-release.apk`、SHA-256、签名与 16 KiB 对齐报告、源码版本和工具版本，产物保留 14 天。
+`app-arm64-v8a-release.apk`、SHA-256、签名与 16 KiB 对齐报告、源码版本和工具版本，产物保留 14 天。
 
 [工作流](.github/workflows/android-apk.yml) 固定 Flutter `3.50.0`、
-flutter_rust_bridge `2.13.0`、JDK 17、NDK `28.2.13676358` 和 CMake `3.22.1`。
-核心使用仓内成品；C 解密库与 `third_party/bytevc2/` 的 bytevc2 转码器仍在 runner 上编译
-(转码器是先打补丁再交叉编译 ffmpeg,源码树单独缓存,细节见该目录 `README.md`)。CI 设置 `FQAPP_USE_MAVEN_MIRRORS=false`
-使用官方 Maven 源；本地构建默认仍使用国内镜像。
+flutter_rust_bridge `2.13.0` 与 JDK 17。核心使用仓内成品，runner 上不再编译任何 C/C++ 原生库。
+CI 设置 `FQAPP_USE_MAVEN_MIRRORS=false` 使用官方 Maven 源；本地构建默认仍使用国内镜像。
 
-每次构建运行真实 Dart→FRB→核心集成、Web 与诊断脚本测试、Flutter 静态分析与完整单元/组件测试，
-并验证 Android JVM 测试和最终 APK。
+每次构建运行脚本回归（Node）、Flutter 静态分析与完整单元/组件测试，
+并验证 Android JVM 测试和最终 APK（只含 `arm64-v8a`，且不得打进已移除的媒体原生库）。
 
 产品构建不依赖任何私有检出或 Rust 工具链；Rust 测试由私仓执行，公开 CI 保留壳侧测试与平台包检查。
 本仓库已配置以下 Actions secrets，复制工作流到其它仓库时需要配置对应内容：
@@ -283,10 +259,10 @@ JVM 单测也不需要签名。可以保留，也可以删除。）
 > （会清除阅读历史；`device_pool.json` 会按上文自动重新注册）。`debug` 构建仍然使用
 > 调试签名，本地测试流程不受影响。
 
-ELF/ZIP 的 16 KiB 对齐检查通过后，仍需在对应 Android 设备上验证实际播放；
-开启 R8 后还必须额外确认 JNI 符号没被改名破坏（真机验收清单由维护者本地留档）。
+ELF/ZIP 的 16 KiB 对齐检查通过后，仍需在对应 Android 设备上验证启动与阅读
+（真机验收清单由维护者本地留档）。
 
-### 4. 安装运行
+### 3. 安装运行
 
 Android 安装与功能验证默认使用 MuMu，连接和启动命令见[MuMu 模拟器功能验证](#mumu-模拟器功能验证)。实体手机仅在用户明确要求时安装，界面操作由用户完成。
 
@@ -616,7 +592,7 @@ MuMu 实例 `0` / Android 12 / `127.0.0.1:16385`，720x1280、字体比例 1.0�
 范围只说一次，免得误解：**这一段只作用于设备注册的第一步 `device_register`**。同一流程里
 `activate_premium` 仍写死 `version_code=61532&version_name=6.1.5.32`，`register_key` 写死
 `version_code=6.1.5.32` 且 UA 是光秃秃的 `com.dragon.read`，`sdk_version` 与 `package` 也是常量；
-正文 / 目录 / 搜索 / 短剧端点的查询串（`rust/src/endpoints/*.rs`）与通用请求的 UA
+正文 / 目录 / 搜索端点的查询串（`rust/src/endpoints/*.rs`）与通用请求的 UA
 （`rust/src/upstream/client.rs` 的 `DEFAULT_USER_AGENT`）同理。上游要动这些仍然得改代码。
 
 类型上：数字、布尔、`null` 都会被转成字符串（`null` 视作留空，走默认值）；数字写成 `71332`
@@ -717,9 +693,6 @@ loopback HTTP 适配器只绑定 `127.0.0.1`，`/health`、`/api/v1/*` 与 `/src
 | 平台 | 实现 | 位置 |
 |---|---|---|
 | Android | AndroidKeyStore 内的 AES-256-GCM 密钥，密文存 `shared_prefs/fqapp_secure_keys.xml`；条目名作为 AAD | `android/app/src/main/kotlin/com/fqapp/fqapp/SecureKeyPlugin.kt` |
-| iOS | Keychain 通用密码项，`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` | `ios/Runner/AppDelegate.swift`（`SecureKeyBridge`） |
-| Windows | DPAPI（`CryptProtectData`，当前用户范围）保护的文件 `secure_keys.dpapi` | `lib/services/windows_dpapi_key_store.dart` |
-| Linux | libsecret（Secret Service）单个 JSON 条目，调用在独立 isolate 中执行 | `lib/services/linux_libsecret_key_store.dart` |
 
 密钥故障按用途处理：**“没有密钥”与“读不到密钥”必须分开**。
 
@@ -729,9 +702,7 @@ loopback HTTP 适配器只绑定 `127.0.0.1`，`/health`、`/api/v1/*` 与 `/src
 - 密文通过临时副本懒读，目标刷盘、关闭、重开核验后才删除原密文；中断保留原箱，重启补齐缺键；
 - 旧密钥不可得或箱不可读时，原文件原名原内容保留，App 继续明文启动，旧数据不恢复；已有 quarantine 文件不清理；
 - AI API 密钥仍仅存平台安全存储，Hive 设置仅保存 `credentialRef`；
-- Windows 先写 `.tmp`、把旧文件轮换成 `.bak` 再改名，崩溃后仍能读到上一份密钥；
-- Linux 会先 `secret_service_get_sync(OPEN_SESSION | LOAD_COLLECTIONS)` 预热，
-  避免冷 keyring 首次查询误报“不存在”而另建密钥。
+- 桌面与 iOS 的密钥库实现已随平台一起移除，只保留 Android。
 
 ### 迁移与回滚
 
@@ -764,7 +735,7 @@ loopback HTTP 适配器只绑定 `127.0.0.1`，`/health`、`/api/v1/*` 与 `/src
 ## API 对接说明
 
 App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `rust/src/endpoints/`），首页推荐使用
-`/api/v1/recommend/homepage`。漫剧首页使用 `tab_type=24`；听书使用现有音频播放接口，漫画首页使用真实漫画分类搜索。
+`/api/v1/recommend/homepage`。漫画首页使用真实漫画分类搜索。
 客户端模型同时兼容归一化结果及部分旧版响应结构：
 
 | 方法 | 路径 | 说明 |
@@ -772,42 +743,30 @@ App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `
 | GET | `/api/v1/recommend/homepage?tab_type=&offset=&session_id=` | 首页分类推荐及游标分页 |
 | GET | `/api/v1/recommend/ugc-stories?offset=&session_id=` | 首页短篇专栏，使用官方 UGC 推荐流及响应游标 |
 | GET | `/api/v1/novels/{postId}` | 短篇可读状态、关联书籍与章节及截断信息；帖子 ID 与书籍 ID 分开使用 |
-| GET | `/api/v1/search?query=&tab_type=&offset=&count=10` | 搜索页按分类请求：综合 `1`、小说 `3`（上游标题书籍）、短剧/漫剧 `11`、漫画 `8`、听书 `2`，使用返回的游标；评分门槛仅筛选客户端已加载结果，不改变请求参数与游标 |
+| GET | `/api/v1/search?query=&tab_type=&offset=&count=10` | 搜索页按分类请求：综合 `1`、小说 `3`（上游标题书籍）、漫画 `8`，使用返回的游标；评分门槛仅筛选客户端已加载结果，不改变请求参数与游标 |
 | GET | `/api/v1/books/{id}/detail` | 按作品 ID 精确查询名称、封面和类型；详情不可用时使用同一路径的 `/directory` 中的 `book_info`。详情页的全部富元数据（分类/完结状态/字数/在读人数/评分/标签/作者等级/榜单）都取自这一份响应，不额外发请求 |
-| GET | `/api/v1/series/{id}` | 短剧／漫剧系列详情：标题、简介、集数、播放量、分类，以及**演员表**（`data.video_data.celebrities`，含 `nickname`/`role_name`/`avatar`）。也可经 `/api/v1/videos/{id}/detail` 访问。阅读类接口不含演员字段 |
-| GET | `/api/v1/books/{id}/comments` | 书评列表与页级计数（`comment_cnt`、`score_cnt`、`context`）；详情页书评区与听书页「书评」使用 |
-| GET | `/api/v1/books/{id}/related` | 关联作品（`book_data` 原著小说 / `video_data` 改编短剧）；听书页横向卡片使用 |
-| GET | `/api/v1/books/{id}/tones` | 智能朗读音色（**小写键** `id`/`title`/`description`/`badge`/`is_multi_tone`）与真人讲书 `audio_tones`（用 `abook_id`）；听书页音色卡片使用 |
+| GET | `/api/v1/books/{id}/comments` | 书评列表与页级计数（`comment_cnt`、`score_cnt`、`context`）；详情页书评区使用 |
 | GET | `/api/v1/chapters/{id}/reviews` | 章评／段评，返回按段号索引的数量与评论 ID（`comment_source=3` 取段评）；正文需再用 `/books/{id}/reviews` 的 `insert_comment_ids` 按 ID 回填 |
 | GET | `/api/v1/chapters/{id}/paragraphs/{n}/reviews` | 同上，并带上 `para_index` 供客户端定位段落 |
 | GET | `/api/v1/books/{id}/reviews?book_id=&group_id=&insert_comment_ids=` | 评论列表。默认即整本书评；`insert_comment_ids` 按 ID 回填正文，是段评的第二跳 |
-| GET | `/api/v1/chapters/{id}/timeline` | 边听边读字幕（`data.speech_text`，格式 `[起始毫秒,0]<...>文本`）。**必须显式传 `genre` 与有效 `tone_id`**：后端默认的 `genre=4, tone_id=99` 恒返回 `1301008`，无字幕是该端点的正常答案 |
 | GET | `/api/v1/search?query=&tab_type=8&offset=&count=10` | 漫画专属搜索，按真实类型识别结果 |
-| GET | `/api/v1/search?query=漫剧&tab_type=11&offset=&count=10` | 漫剧首页推荐耗尽后的搜索来源，仅保留明确漫剧类型，沿用返回的 `next_offset` |
-| GET | `/api/v1/audio/play?book_id=&item_ids=&tone_id=0` | 听书播放模型和时长，默认音色为 0 |
 | GET | `/api/search?source=番茄&query=&page=` | 旧版搜索桥接，仍供部分首页回退调用 |
-| GET | `/api/detail?source=番茄&book_id=&tab=` | 详情（tab=听书 走有声详情） |
-| GET | `/api/directory?source=番茄&book_id=&tab=` | 目录（短剧走剧集；输出 `chapterListWithVolume` 格式） |
+| GET | `/api/detail?source=番茄&book_id=&tab=` | 详情 |
+| GET | `/api/directory?source=番茄&book_id=&tab=` | 目录（输出 `chapterListWithVolume` 格式） |
 | GET | `/api/v1/chapters/{id}/novel` | 小说图文正文，使用 `data.content` 中已解密的 HTML，要求 `data.content_decrypted=true` |
-| GET | `/api/content?source=番茄&item_id=&tab=` | 正文（小说/漫画/听书/短剧分发） |
-| GET | `/api/content?source=番茄&item_id=&tab=短剧&mode=stream` | 短剧和漫剧视频流地址与内容密钥 |
+| GET | `/api/content?source=番茄&item_id=&tab=` | 正文（小说/漫画分发） |
 | GET | `/api/resolve?url=` | 分享链接解析 |
 | GET | `/health` | 健康检查（返回设备池数量） |
 
 **响应信封**：客户端接受 `code=200`（Web 桥接）或 `code=0`（上游兼容接口）的成功响应；
 其他显式状态码或 `success=false` 视为错误。
 
-**小说插图**：`ApiClient.chapterContent` 优先读取 v1 图文接口，失败时回退原纯文字正文。完整插图支持由 Rust 核心 `rust/src/endpoints/base.rs` 的解密实现提供，核心实现改动由私仓构建并通过六平台成品更新交付；上游的 `c=1` 是加密标志，密文来自 JSON `data.content`。核心没有解密成功标记时，客户端回退文字。核心侧黄金向量验证在私仓执行。批量缓存保留已有插图并同步阅读器内存，纯文字回退会明确提示插图未更新。
+**小说插图**：`ApiClient.chapterContent` 优先读取 v1 图文接口，失败时回退原纯文字正文。完整插图支持由 Rust 核心 `rust/src/endpoints/base.rs` 的解密实现提供，核心实现改动由私仓构建并通过成品更新交付；上游的 `c=1` 是加密标志，密文来自 JSON `data.content`。核心没有解密成功标记时，客户端回退文字。核心侧黄金向量验证在私仓执行。批量缓存保留已有插图并同步阅读器内存，纯文字回退会明确提示插图未更新。
 
-**搜索分类与分页**：搜索页使用 `/api/v1/search` 请求所选分类，在拆分漫剧之前先选取对应的上游 tab，
-再按条目实际 `kind` 筛选。综合保留全部作品；短剧、漫剧、漫画、听书分别只展示 `video`、`manju`、`manga`、`audio`。
+**搜索分类与分页**：搜索页使用 `/api/v1/search` 请求所选分类，先选取对应的上游 tab，
+再按条目实际 `kind` 筛选。分类为综合、小说、漫画；上游返回的短剧、漫剧、听书条目一律丢弃。
 每个分类独立保存结果、错误和 `next_offset`，空页或重复页有前进游标时可继续加载，失败重试保留原偏移量。
 旧桥接的 `normalizeSearchTabs` 会将综合结果复制到空分类，且按页码换算偏移量，因此搜索页直接使用 v1 接口。
-首页听书推荐流不可用或耗尽时，同样使用 `tab_type=2` 的 v1 搜索，仅保留听书条目并沿用返回的 `next_offset`；首页“全部”降级来源的听书搜索也使用这一规则。兜底实际取到内容或可前进游标后继续分页，推荐流和搜索均失败时保留原内容并显示重试。
-
-**漫剧与漫画参数不同**：首页的漫剧为 `24`、看剧为 `8`、漫画为 `9`；搜索的视频为 `11`、漫画为 `8`、听书为 `2`。
-当前漫剧搜索复用视频 tab，漫剧详情和目录继续使用桥接参数 `tab=短剧`，目录对应 `/api/v1/manga/videos/{series_id}`。
-漫剧首页未提供下一页游标时直接转搜索，不能把 `bottom_unlimited=true` 当作可递增的推荐游标。
 
 ---
 
@@ -819,7 +778,7 @@ App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `
 
 | 字段 | 来源优先级 |
 |---|---|
-| `id` | 小说/漫画/听书使用内容 ID；短剧/漫剧优先使用系列 `pseries_id`/`series_id`，单集结果保留 `episodeId` |
+| `id` | 小说/漫画使用内容 ID |
 | `kind` | `book`/`video`/`manju`/`manga`/`audio`；合法显式类型优先，缺失时按结构化标识推断，否则为小说 |
 | `title` | 高亮标题 → 外层标题 → 嵌套标题/书名 → `cell_name` |
 | `cover` | `thumb_url` → `cover`/`cover_url`/`poster` |
@@ -843,26 +802,23 @@ App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `
 ## 页面说明
 
 ### 首页（`home_page.dart`）
-- 提供推荐、小说、短剧、漫剧、漫画、听书和短篇分类；搜索行与分类条固定在顶部，只有下方内容参与横滑切类、竖向滚动和下拉刷新
+- 提供推荐（全部）、小说、漫画和短篇分类；搜索行与分类条固定在顶部，只有下方内容参与横滑切类、竖向滚动和下拉刷新
 - 分类选中项使用浅背景与短下划线；各项预留选中字号的宽度，切换时不挤动相邻标签，墨水屏改用描边
 - 切分类只把内容区复位到顶部；横滑时预览相邻分类最近显示的内容，未访问的分类显示骨架，窗口宽度或字号变化后重新生成预览；首次进入后再切分类使用轻量加载态
 - 优先调用真实 `/api/v1/recommend/homepage`，推荐接口不可用时回退搜索结果
-- 底部加载的新作品按去重顺序追加在全部首屏作品之后，原始排行榜与卡片区块保持顺序；多个卡片流共用一个分页尾块。首页网格（包括短剧分类）冷启动先显示快照，再以最新首屏替换；只有独立短剧播放页使用续播点追加首屏，滑动位置在两秒防抖后保存。旧版错序区块快照回退到已有作品列表，联网后重写正确布局，不需要清空应用数据
+- 底部加载的新作品按去重顺序追加在全部首屏作品之后，原始排行榜与卡片区块保持顺序；多个卡片流共用一个分页尾块。首页网格冷启动先显示快照，再以最新首屏替换，滑动位置在两秒防抖后保存。旧版错序区块快照回退到已有作品列表，联网后重写正确布局，不需要清空应用数据
 - 短篇使用独立 UGC 推荐流，按响应的 `next_offset` / `session_id` 分页并按帖子 ID 去重；追加失败重试保留原游标，刷新失败保留已有内容并重试首屏。连续三页没有新增内容时停止自动追页，显示“继续加载短篇”；切走取消请求，已加载内容保留。点击先确认可读范围，截断内容明确提示试读及未返回字数，再进入现有的关联书籍详情或官方阅读；摘要与截断正文不写入标准章节缓存
-- 推荐页的漫剧与小说都取各自的专属推荐流（`tab_type=24` / `2`），短剧、漫画、听书取搜索结果；
-  漫剧的推荐流没有翻页游标，后续页仍由漫剧搜索承接
-- 漫剧首屏使用专属推荐，后续按视频搜索的实际游标加载；筛选后空页或重复页仍可继续，来源耗尽后停止请求
+- 「全部」只取小说推荐流（`tab_type=2`）；推荐流不可用及翻页时用漫画搜索补充，不再请求短剧、漫剧、听书
 - 封面左上角显示上游角标（`上新`／`爆款`／`热门`），文字与渐变配色均取自上游，支持明暗两套；
   仅带配色的标签作为角标渲染，无配色的类型标签由卡片自身的类型徽章承担。
-  实测上游只在漫剧推荐流上放角标（12 项中 10 项），推荐页因此以漫剧流为主力
 - 3 列封面网格，下拉刷新
 
 ### 搜索（`search_page.dart`）
 - 顶部搜索框（回车/图标触发）
 - 输入 15 至 20 位纯数字自动按作品 ID 查找；`id:作品ID` 可显式查询较短的 ID，`1984` 等短数字默认作为关键词
-- ID 查询支持小说、短剧、漫剧、漫画和听书；结果按真实类型归类，可点击“按关键词搜索”切换方式
+- ID 查询支持小说和漫画（解析到短剧、漫剧、听书的 ID 不显示结果）；结果按真实类型归类，可点击“按关键词搜索”切换方式
 - 结果按 tab 用 ChoiceChip 切换
-- 分类固定依次为综合、短剧、漫剧、漫画、听书，综合中保留小说等作品结果
+- 分类固定依次为综合、小说、漫画
 - 首次选择分类时请求对应来源，再次切换复用该分类的结果；重新搜索重置各分类，忽略旧请求的迟到响应
 - 接近列表底部时按实际游标自动分页，按类型和作品 ID 去重；空页或重复页保留手动加载入口，避免连续空转请求
 - 首屏和分页失败均可重试；接口明确结束、游标缺失或不再前进时停止分页
@@ -879,7 +835,7 @@ App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `
 
 ### 排行榜（`rank_page.dart`）
 - 从首页 hero 的奖杯按钮进入
-- 榜单：推荐榜 / 完本榜 / 巅峰榜 / 新书榜 / 漫剧榜 / 短剧榜（`rank_algo` → `algo_type`）
+- 榜单：推荐榜 / 完本榜 / 巅峰榜 / 新书榜（短剧榜、漫剧榜、听书榜已隐藏；`rank_algo` → `algo_type`）
 - 分类：全部 / 穿越 / 系统 / 都市…（`info_id` → `rank_sub_info_id`）
 - 条目含名次、封面、标题、`作者 · 分类 · 状态` 与简介摘要，前三名名次用主题色
 - 触底自动翻页，续页名次连续（第二页从 31 开始）
@@ -889,7 +845,7 @@ App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `
 - 左上封面（3:4）+ 右侧标题、`分类 · 完结状态 · 字数`、「原创」徽章，标题始终完整换行不截断
 - 作者行：头像、笔名、等级徽章（上游 `user_title_infos` 的「作家Lv.5」）与关注按钮
 - 数据三栏：榜单、正在阅读人数、评分（含五星），按可用字段自适应列数
-- 作品 ID 行：显示当前加载所用的 ID（短剧／漫剧为系列 ID），可选中并一键复制；
+- 作品 ID 行：显示当前加载所用的 ID，可选中并一键复制；
   复制出的值可直接粘贴到搜索框以 `id:作品ID` 重新打开同一作品
 - 书名、作者与简介长按弹出系统选择菜单（#477）：长按后选区直接落在整段，由系统提供
   「复制 / 全选」菜单与选择手柄，复制走平台剪贴板，应用不再自带提示条。默认整段选中
@@ -897,20 +853,18 @@ App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `
   全选就只剩一个字可复制。桌面端同一套控件，鼠标拖选与 Ctrl+C 照旧。除详情页的书名、
   作者、简介外，书评正文与回复、剧评正文也走同一套控件；带表情的评论仍由
   `CommentEmojiText` 渲染，表情是内嵌图片，选区只覆盖文字部分，复制结果不含
-  `[微笑]` 这类占位符。短剧／漫剧系列详情（剧名与简介）与书旗详情同样适用。
+  `[微笑]` 这类占位符。书旗详情同样适用。
   小米传送门这类系统识屏依赖无障碍取词，客户端侧只能保证文本进入 semantics，
   不能承诺触发
-- 演员表：短剧／漫剧显示横向演员卡片（头像、姓名、饰演角色）。数据来自 `/api/v1/series/{id}`；
-  该接口失败或没有演员时不显示该区块，不影响播放。头像上游为 HEIC，解码失败时降级为姓名首字
 - 书籍简介三行折叠可展开，题材标签，`查看目录` 行与 3 章目录预览
 - 目录预览每章附正文开头数行（一次请求覆盖 3 章）；上游字段名虽为 `summary`，实际内容是正文开头，故按试读呈现
 - 书评区：评分卡 + 评论列表（0-10 分转五星、相对时间、在读时长、点赞与回复数）
 - 书评的「回复 N」可展开回复（点击时懒加载，失败只在该条下提示，不影响列表）
 - 作者行整行可点进入作者主页（核心无关注端点，因此不提供假的关注按钮）
-- 底部：听书 / 下载 / 阅读（播放、续看）三键；听书与下载仅小说显示
-- 听书直接进入听书页并接续已保存的进度；下载一次点击即缓存整本（从目录开头检查缺章，复用已有缓存，进度显示在底栏，缓存中再点一次停止）。下载的章节不受缓存上限约束，也不会被自动清理
-- 按内容类型打开小说阅读器、短剧/漫剧播放器、听书播放器或漫画阅读器
-- 续读/续听优先按已保存的章节 ID 定位，目录更新后仍能找到原章节
+- 底部：下载 / 阅读两键；下载仅小说显示
+- 下载一次点击即缓存整本（从目录开头检查缺章，复用已有缓存，进度显示在底栏，缓存中再点一次停止）。下载的章节不受缓存上限约束，也不会被自动清理
+- 按内容类型打开小说阅读器或漫画阅读器
+- 续读优先按已保存的章节 ID 定位，目录更新后仍能找到原章节
 - 富元数据直接取自同一份详情响应，不额外发请求；书评请求失败只隐藏该区块，不影响整页
 
 ### 阅读器（`reader_page.dart`）
@@ -918,27 +872,14 @@ App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `
 - 插图保持原比例，分页时整张显示，点击进入全屏并可双指缩放；加载失败可重试，加载完成不会重新分页
 - 正文首行缩进两字、续行顶格，两端对齐；段距与行距独立，开头重复的章节标题只显示一次
 - 默认收起菜单，点击正文中央滑出上下菜单；菜单叠在正文上，不改变正文高度或滚动位置。返回键先收起菜单，再退出阅读
-- 菜单上方借用全局听书胶囊，音频、系统朗读和有效的历史续听共用同一套控制路径；无会话且无续听记录时不显示，也不占位。跨书阅读仍控制正在听的书，暂停时保留胶囊，关闭后移除但不收起阅读菜单
-- 听书胶囊复用全局播放器的封面、播放/暂停、关闭三块控件和关闭动画；阅读菜单内的音频胶囊额外提供 `⋯` 原地音色切换，系统朗读与历史续听卡不显示该入口。切真人讲书前提示并二次确认，切换期间防止重复提交，失败不提示成功，重选当前音色不提示切换。正文加载状态不禁用另一会话的播放控制；正文底部播放/同步小按钮仍按本书的听读状态独立显示
-- 阅读菜单右侧的圆形“听”使用官方 `f7s` 的 56dp 主题图，右边距 16dp、菜单上方下边距 20dp，与上方“看”间隔 11dp。同书的有效音频或系统朗读会话存在时隐藏（包含暂停、加载和真人有声的原著映射）；只剩历史续听卡不隐藏，听 A 读 B 时也保留入口
-- 点击“听”直接沿用当前页/段落定位及已存音色后台起播，本地书使用系统朗读。底栏不再重复提供耳机入口；设置 → 更多设置 → 听书方式保留原来源选择和系统朗读。`/tones` 明确无可用资源时提示而不启动上游播放，请求失败保持未知、后续菜单打开重试；不仿造官方远程隐藏/实验配置，本轮不包含展开式听读引导
-- 后台听书的返回值只表示请求已接收，不再据此提示“已开始播放”；加载、实际播放和错误由全局胶囊的会话状态显示。菜单显隐统一同步音量键翻页开关。系统朗读起播保留阅读菜单的当前状态，已展开的菜单和胶囊不自动收起，也不重新打开用户已收起的菜单；在线听书起播保持原有规则
-- 当前阅读页也显示本书的播放错误提示，包括未安装系统 TTS 引擎；全局浮窗隐藏不再吞掉这些错误。提示沿用会话级去重，页面被遮挡、离开或当前会话已切到别书时不借阅读页弹出
 - 阅读设置 → 更多设置 → 显示提供独立的“系统状态栏”和“底部导航栏”开关。底部导航栏默认关闭，保持旧版沉浸效果；开启后由 Android 显示当前系统导航方式的小白条或导航键，不切换系统导航模式。偏好经 `reader_show_system_navigation_bar` 保存，随阅读会话在恢复焦点时重应用；离开阅读或会话结束时仍还原进入前的系统栏状态（#258）
-- 从 #223 仅迁移非正文页隐藏播放/同步按钮、上游时间点优先高亮和后台起播异常返回失败；时间点的原文偏移经正文替换映射转换后再高亮。保留字幕兜底、双击跳读、高亮颜色/下划线与手动翻页不停播。#224 的别名复用、音色切换、阅读菜单内原地音色面板和重复打开保护沿用当前实现，不恢复旧胶囊或旧测试
-- 字幕与时间点的瞬态请求失败保留错误，由播放控制器有限重试；真人时间点缺少原著章节映射时回落到关联时间点，明确无轨道直接结束，换章或关闭会话取消旧请求。轨道与就绪状态同步发布，一集音频跨原著多章时按当前时间点更新章节映射，恢复数据不重新开启用户已关闭的跟随
-- “看”的关联查询与点击后的打开请求分别持有取消句柄；收起菜单、离开当前阅读路由、切章、进入后台或修改相关设置会使旧打开请求失效，旧请求的清理不会覆盖新请求。关联查询不因收起菜单丢失
-- 阅读菜单右侧的“看”入口通过 `/api/v1/books/{id}/video-match` 查询本书关联剧，后端按官方 V2 的 `VideoTimePointReqType.MatchMotionComic=2` 调用只读 `/reading/reader/video/timepoint/`。无关联、本地书或用户关闭展示时不显示；请求失败不打断正文，下次打开菜单可重试
-- “看”按钮使用官方 `g6h` 的 56dp 主题图；有效封面加载后可展开一次引导，墨水屏和系统减少动画模式不展开。设置 → 更多设置 → 改编剧可分别关闭入口和阅读章节同步；按真实 `NovelToVideoMap` 的剧/集 ID 定位，缺失映射则使用已有观看记录或首集，不伪造进度
-- “看”的引导只在菜单可见、阅读路由位于最前且应用在前台时计时；完成可见的展开动画后才记为已展示。设置遮挡、菜单淡出和后台状态会取消引导，尚未完成展示时保留后续展示机会
-- 短剧/漫剧播放页接受可选 `startPosition`：阅读章节同步从对应集开头播放，普通入口仍按原规则续播。这里不仿造官方远程实验分组，也不新增全局短剧音频挂件
 - 默认左右分页，可点击或滑动翻页；翻过章节末页进入下一章首页，返回上一章进入末页。排版面板可切换为上下滚动，滚动模式保留点击滚动一屏
 - 分页跨章回翻以章末文字位置为锚点；段评气泡异步到达并增加页数后仍停在末页，不沿用首次排版的末页起点。用户实际翻页后恢复普通页首锚点，显式「上一章」按钮仍进入章首
 - 滑动/覆盖翻页按起手以来的手指位移推进，页面从屏幕边沿进入，不因触点位置瞬间跳动；反向拖动退回起手位置，单次手势最多推进一页，接手未结束的翻页动画时保留当前页面位移。章节边界沿用原有翻章路径
 - 分页按当前字体、字号、留白与窗口尺寸计算，保留完整文本行；页脚显示本章真实页码，排版变化和横竖屏切换后重新计算
 - 页眉显示书名与章节，页脚显示章节序号、全书进度、时间和电量；可在排版面板关闭阅读信息。全书百分比按章节与章内位置估算
 - 字号、字重、字距、行距、段距、标题大小与对齐、上下左右留白和四种阅读背景实时预览并保存
-- 设置 → 更多设置 → 显示提供「正文对话高亮」，默认关闭，独立于听书的「朗读句高亮」；样式可选自动、背景、下划线，自动在墨水屏使用下划线
+- 设置 → 更多设置 → 显示提供「正文对话高亮」，默认关闭；样式可选自动、背景、下划线，自动在墨水屏使用下划线
 - 对话按成对的 `“”`、`‘’`、`「」`、`『』` 和英文双引号识别，可跨段落；未闭合引号不延伸高亮到章末。标记使用替换后的显示文本与已有字形坐标，不改正文、复制内容、段评和播放定位，也不因开关或样式变化重新分页；分页、滚动及连续阅读的相邻章节共用这一路径
 - 支持通过 Android 系统文件选择器导入 TTF、OTF、TTC 字体（单文件不超过 32 MB），也可切回系统字体
 - 亮度可手动调整或跟随系统，只影响当前阅读窗口；切到后台、退出和 Activity 重建时恢复原窗口亮度
@@ -965,411 +906,6 @@ App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `
 - 章节缓存保存图片地址和尺寸；插图文件首次显示时联网加载并自动缓存。过期签名在打开章节或恢复前台时刷新，离线时保留已有图文
 - 自动缓存上限为 500 章或 80 MB，超出后清理较久未读的章节；「下载」的章节在这个预算之外，会一直保留到你手动删除
 
-### 播放器（`player_page.dart`）
-- 短剧与漫剧共享播放器；漫剧保留独立历史类型，并兼容以前按短剧保存的系列和播放位置
-- 原生 Media3 播放器播放后端返回的流地址（客户端自动补全 URL）
-- MT6895 / 天玑 8100 设备在 Flutter 引擎启动前关闭 Impeller，使用 Skia/OpenGL ES 兼容视频纹理；其他芯片保留默认渲染策略。此策略不关闭 Media3 硬件解码，也不更换 SurfaceProducer。冷启动 logcat 中 `FqRenderer` 的 `policy=skia-opengles` 表示已应用启动参数，实际花屏是否消失仍需设备验收。实现入口为 `MainActivity.getFlutterShellArgs()` 和 `RendererCompatibility.kt`。
-- 自动连播（播完自动下一集）
-- 控制栏三秒后自动隐藏；单击显示或隐藏，双击播放或暂停
-- 支持搜索选集、上下集、快进快退 10 秒和全屏
-- 加载期不铺封面：只留黑底与加载圈，首帧到达后按解码尺寸出画（封面是竖图，铺进横版盒会被裁成一条）
-- 全屏方向按视频比例决定：横屏剧集横屏、竖屏剧集竖屏；**尺寸未知时不发方向请求**，
-  因此横屏连播不会被掰回竖屏；尺寸到达后也**不补发**，本次全屏的方向就此确定
-  例外是 feed 卡片的「横屏钮」（`openFullScreen`）：入场那一次强制横屏，用户之后
-  自己切全屏不再沿用（`_entryLandscape`）
-- 锁定后方向不再变化（连播也不改），解锁时才按视频比例调整
-- 0.75～2 倍速可持久保存，长按临时 2 倍速，松手恢复
-- 暂停时拖动进度保持暂停，切到后台暂停播放
-- 播放秒数、集数和封面定时写入历史，支持续看
-
-### 播放页布局与手势
-
-播放页的布局、右缘浮层与手势在近几轮重构中形成了固定约定，改动前请先读这一节。
-
-**布局三档**（`PlayerLayoutMode`，持久化在 `services/player_layout_preferences.dart`，
-设置页「播放页布局」可切换）：
-
-| 档位 | 行为 |
-|---|---|
-| 沉浸式 | 单画面，方向跟视频比例走 |
-| 横屏片源自动分屏 | **竖屏设备**上遇到横版片源才自动分屏（只走上下轴）；换集沿用上一集判定，首次进入尺寸未知时按竖版兜底；其余同沉浸 |
-| 始终分屏 | 一律分屏，分屏比例由用户拖动分隔条决定 |
-
-- 画面几何统一走 `widgets/player/player_video_layout.dart`：**横屏按整窗宽度居中**，
-  不再从画面里挖掉挖孔那一侧的安全区；纵向仍让开上下 `insets`。
-- 分屏有上下、左右两轴，但**只记当前轴的比例**（`_splitRatio` + `_splitRatioSideBySide`）：
-  换轴时旧轴比例作废、回落该轴自己的默认值（竖屏约 0.28、横屏约 0.64）。
-- 分屏视频盒（`compact`）不复用竖屏底栏：紧凑条上直接显示当前倍速（`compact-rate`）。
-
-**右缘浮层**（`widgets/player/player_side_panel.dart`）：视频设置、弹幕设置、
-字体大小、选集抽屉、同系列共用同一份几何——贴右缘、铺满高、宽 = `(窗宽/3).clamp(240,420)`、
-左圆角 12、200ms 滑入。**面板贴右缘时 `SafeArea` 必须 `left: false`**：左边那条安全区
-属于屏幕另一侧的挖孔，让开会把整列内容右推。宽度用 `LayoutBuilder(constraints.maxWidth)`
-量，不要用 `MediaQuery.size`（页面嵌在别处时两者不等）。
-
-**倍速 / 清晰度的入口**：**底栏（或分屏紧凑条）已经显示当前档时**，这两项不出现在
-「视频设置」里——点当前档直接开档位弹层：竖屏是底部弹层（`widgets/player/playlet_option_sheet.dart`，
-键 `player-rate-sheet` / `player-quality-sheet`），横屏是右侧面板
-（`player-side-rates` / `player-side-quality`）。反过来，**底栏没有当前档可点**时
-（`catalog` 形态竖屏、feed 卡片、通用播放器）视频设置里保留一行入口（行尾当前档，
-点开同一个弹层）；分屏紧凑条已有当前档，不再重复给入口。
-
-取流响应的 `variants[].width` / `height` 是原始像素尺寸，
-`variants[].quality_height` 是画质短边，播放选档、下载上限与自动缓存共用后者。
-竖屏 `720×1280` 对应 `720P`，下载上限 `720` 会选择这一档。缺少短边元数据时
-保持画质未知；默认流的画质可在解码宽、高都已知后取短边，不能单凭像素高度推断。
-旧下载偏好一次迁到 `drama_download_max_quality_height`，成功写入后移除旧键；
-已有缓存与断点记录保留文件、原始高度和流身份，并优先从原档位名称恢复短边。
-
-后端短剧取址依次使用 v5、官方单集 `video_model` 的 a/c 两个 host 与签名 GET
-`video_tab` 门，
-POST 以最终 gzip 字节同时生成签名和请求体；stream 与整集下载共用最终选定模型。
-HTTP 401/403 仍按设备鉴权失败处理（预取不轮换），429/5xx、传输错误在同设备上
-做最多两次有限退避并受调用方总超时约束。HTTP 200 解压后空响应体只返回一次，
-由端点控制同身份换门、每请求一次同门重探与至多一次恢复轮换，不因此退休设备。
-原始空实体与有效 gzip 解出空内容都属于空响应体；非空模型、业务拒绝不当作空实体。
-非空但不可播时先尝试其他门，再替换实际应答身份重取；替换轮包含已冷却门，
-总门尝试上限为 8（包含一次同门重探，预算耗尽时替换轮尾部门可能不再尝试）。
-模型自己的列表会与同次请求可用的 `fallback_api`
-响应合并，清晰度短边与 `bytevc2` 拒绝门保持不变。规范化响应的
-`source_trace_id` 可关联 Rust 的 `stream trace` 与 Dart 的 `player-quality`
-日志；旧格式原始响应仍完整透传，诊断不记录播放地址或内容密钥。
-同一播放地址只展示一档，拒绝的别名不占用后续真实流的档位名称。
-补充:上面那句「`bytevc2` 拒绝门保持不变」的前提是请求没带 `transcode=1`。带了这个
-参数即声明调用方自带 `bytevc2` 转码器,此时只放宽**选流**:原生可解码的档仍然永远
-排在前面,只有主列表与 H.265 `fallback_api` 门都被编码门拒掉之后,才用同一次请求
-已经取到的正文再扫一遍,把 `bytevc2` 档的地址交回去,并在响应里用 `codec` 字段标出
-`bytevc2`(直接可播的流该字段为空串)。这条兜底不再发请求;没有 `transcode=1` 的请求
-拿到 `CodecRejected` 与「该视频暂不支持播放」的行为一字未变。转码器、构建方式与它的
-边界见 `third_party/bytevc2/`。
-客户端侧:带转码器的安装取流时声明 `transcode=1`,拿到 `codec=bytevc2` 的档之后由
-`lib/services/bytevc2_transcode.dart` 先落盘、再用随包 ffmpeg(`third_party/bytevc2/`,
-以 `libbvc2transcode.so` 放进 jniLibs)转成明文 H.264 文件回放,播放器侧按「明文本地
-文件」处理。执行这个二进制要求安装期解包原生库(`android/app/build.gradle.kts` 的
-`packaging.jniLibs.useLegacyPackaging`),执行桥在
-`Bytevc2TranscodePlugin.kt`;没有该 `.so` 的安装(缺转码器、桌面端、旧包)不发这个
-参数,行为与之前完全一致。
-
-gzip 解压读取全部成员并保持输出上限；空首成员不会再遮住后续正文。损坏、
-截断或超过上限的后续成员不能被静默丢弃。HTTP 解压失败时仍保留损坏原文供
-解析器拒绝，不当作有效空 gzip 重试；密文解压路径仍报错，不以部分正文当成功响应。
-
-取流用途通过本地参数 `_playback_purpose` 传给 Rust，只接受 `foreground`、
-`prefetch`、`other`，缺省或未知值归为 `other`。地址缓存的真实发起调用显式
-传入预取标记；下载器归为 `other`。ApiClient 在请求合并键形成之后才给实际
-发送 URI 添加用途，因此同一集的前台与预取仍能共享请求，Rust 用途代表发送
-发起者，加入者可由 Dart 的 `queue=shared` 区分。该参数不进入上游 URL、
-gzip 请求体或签名，也不增加逐调用唯一参数。
-
-V5 诊断沿用 `source_trace_id` 作为 `request`，逐次记录用途、尝试序号、同次
-运行可比较的匿名设备代号和取流并发数（包含设备等待及重试退避，取消时释放）。
-HTTP 日志记录最终状态、版本、重定向次数及方法、编码类别、Content-Length、
-原始实体字节／块数、解压后字节数、收头／收体／解压耗时及解压结果；发送体
-只记长度与签名 stub 匹配布尔值。重定向仍由默认 `limited(10)` 策略决定。
-日志不含地址、查询、正文、签名或真实设备身份，可以区分空实体、有效空 gzip
-及损坏 gzip；仍需真实请求证据才能判定现网原因。
-
-推荐流内联播放器失败时，在清除当前集身份之前作废该集的地址缓存与当前档位
-快照，点击重试会重新取流，不再重开两分钟缓存内的失败地址。新播放器仍等旧
-解码器释放完成；未出首帧的失败不覆盖已有续播记录。定向回归覆盖空响应恢复、
-重试耗尽、网络/空响应共用预算、非空 JSON 和普通接口不受影响，以及失效地址
-重取、释放等待与续播点保留。
-
-2026-11-19 在独立播放修复工作区（基线 `18161a89`）验证：6 个受影响 Flutter
-测试文件共 103 项、Rust `upstream_retry` 10 项和 `video_codec_gate` 9 项通过，
-Flutter 静态分析与针对这些 Rust 目标的 clippy 通过。新增空响应及失败地址缓存
-回归在修改前实际失败，修改后通过。应用版本保持基线的 `1.0.205+210`，未改
-Rust 签名算法、生成绑定或依赖锁。
-
-首次恢复逻辑验证使用 MuMu 6.8.8.0 / Android 12 / 实例 `1`，x86_64 经 ARM
-转译，实际界面 1600×900 横屏；保留数据安装 arm64 split release
-（versionCode `2210`）。该恢复逻辑包 SHA-256 为
-`9bb58d6b8c8e2e44db52b8e8f6a156c1eac5637b8a3947719a211c6e8860d37c`，
-签名、ABI、ELF/ZIP 16 KiB 对齐及安装后哈希检查通过。原 `1.0.204` 包在推荐
-流复现空模型取流失败；最新基线 CI 包已采用 v5，但也观察到零字节响应，手动
-重试后能播放。因此本次只补充恢复逻辑，不把旧包问题统称为解码失败。
-
-修复包实际观察到《弃爱从商：我功成名就不负少年时》的推荐播放、选集 2/3、
-后续自动连播及后台返回；《重生1988，从做倒爷开始起家》的推荐播放也有连续
-视频画面。安装时间之后的 5 条全页加载诊断都以首帧结束，其中分别包含在线、
-预热与离线来源，不能把这些全算成在线成功。日志中仍有上游持续零字节响应在
-三次尝试后耗尽；当前观察页面仍正常播放，但未证明所有失败请求都是后台预取，
-也未证明所有作品和网络条件都稳定。未观察到应用崩溃或原生 Playback error。
-本轮未验证实际听感、硬件解码、16 KiB 页设备、所有窗口尺寸或长时间压力场景。
-
-验证结束返回首页，保留修复包与应用数据，显示/字体/旋转设置与测试前一致；
-未清空日志、缓存或设备池。原始截图、日志、包校验和导出证据保留在仓库外。
-这次设备证据不归属日志 PR 或主工作区其他未提交修改。
-
-2026-11-19 晚间在同一独立工作区补充多成员 gzip 修复和 V5 安全诊断后，
-重建 Android Rust 双 ABI 与 arm64 split release，版本仍为 `1.0.205+210`
-（versionCode `2210`）。本轮留存于仓库外证据目录的验证包 SHA-256 为
-`766fed10f3441bb2730b335390f1233d1a942aa028793f2bd64eed36dd027134`，
-签名、ABI、ELF/ZIP 16 KiB 对齐及安装后哈希核对通过。修改的是既有 gzip、
-恢复与本地用途断言；本轮没有新增测试文件或测试函数。受影响 Flutter 用例、
-Rust gzip/重试/视频契约用例和静态检查通过；没有运行完整本地套件或本轮 CI。
-
-MuMuManager 本轮查得实例 `1` / Android 12 / `127.0.0.1:16416`，仍为
-x86_64 经 ARM 转译。实际路径为首页短剧推荐 →《退役归来，这个保镖不好惹》
-详情 → 开始观看 → 第 1 集。前台请求 `request=1` 在线取得 24,904 字节模型、
-5 档可播放画质；同次 `player-quality trace=1` 记录与第 1 集加载记录的时序、
-attempt 一致。持久化 `player-load` 显示 `source=network`、`outcome=firstFrame`，
-取址 5,260ms、首帧总耗时 8,014ms、发出播放后到首帧 2,481ms。
-相隔 5 秒的截图显示视频内容继续变化；采样窗口未见 FATAL EXCEPTION 或原生
-Playback error。该在线首帧样本不能与早前预热、离线样本合并计算在线成功率。
-
-本轮最终采样为 12 次逻辑 V5 调用、26 次 HTTP 尝试，其中 21 次空实体尝试，
-7 次逻辑调用耗尽同设备的三次尝试。26 次均为 HTTP/1.1 200、无 Content-Encoding、
-无重定向、最终方法 POST，且发送体 `stub_matches=true`。空尝试明确记录
-`content_len=0 raw_bytes=0 raw_chunks=0 body_len=0 gzip=false`，因此这份实际
-样本的失败是远端响应链返回的空 HTTP 实体；多成员 gzip 遗漏和 POST 重定向
-改写均不能解释这些样本。尚不能判断空实体来自业务服务、网关或其他中间层。
-
-按逻辑调用计，foreground 1 次成功、prefetch 1 次失败、other 10 次（4 成功、
-6 失败）。本次 7 个空失败均来自后台用途，但前台只有 1 次样本，不能外推为
-前台不受影响。匿名设备代号 D1/D5 共 5 次尝试均非空，D2/D3/D4 共 21 次尝试
-均为空；这是运行内关联，同设备重试不是独立样本，不能据此判定鉴权失败或
-永久退休设备。源码存在旧设备空 `cdid` 使用兼容值的路径，但安全日志没有
-对应标记，尚未证明该路径与失败相关。共享版本/UA 常量及其与服务端设备
-历史的交互仍缺对照证据，不根据这次关联改动签名身份或设备轮换契约。
-
-原计划最多旁观 6 次逻辑取流，播放期间既有自动缓存/下载任务额外发起请求，
-实测达到 12 次后已立即停止应用，阻止继续采样。随后只重启应用导出已有
-应用 + 核心持久日志，重启进程没有 V5 HTTP 请求；未清空应用数据、日志、缓存
-或设备池。结束返回首页，保留本轮包，字体/显示/旋转与开始前一致，移除本轮
-临时 UI dump，并将原先关闭的 MuMu 实例恢复关闭。
-
-本轮证据位于仓库外
-`%TEMP%\fqapp-v5-gzip-device-62009432559c4093a2549134d0bfa2d2`，安全汇总见
-`stopped-final-safe-traces.txt`、`exported-app-core-safe-metrics.json` 与 `report.md`；
-原始导出和 logcat 仅本机保留。现网空响应根因、长时间稳定性、实际听感、
-硬件解码和实体手机仍未验证，本轮不能交付为“V5 空响应已完全修复”。
-
-2026-11-20 使用应用已启动的本地只读 API 单独验证前台取流，不打开播放器界面：
-一次 `mode=stream` 请求返回本地 HTTP 500，内部连续三次收到上游 HTTP/1.1 200
-空实体（`content_len=0 raw_bytes=0 body_len=0`），三次均为同一匿名设备，签名
-stub 与发送体匹配；第三次后按预算停止，没有 fallback、下载、设备替换或注册。
-这确认空响应重试路径在真实上游链路按预期执行，但该请求仍未取得非空模型，不能
-据此判定空响应根因。实例结束时恢复关闭并移除临时端口转发。安全日志与报告
-保留在仓库外 `%TEMP%\fqapp-direct-api-20261120`。
-
-2026-11-20 播放门兜底(移植 `N3urda/hongguoTV` 的 `streamLadderWithCompatibility`):
-v5 空实体不再在同一身份上重试,改为按播放门顺序切换。`rust/src/upstream/playback_routes.rs`
-维护 4 条门的进程级健康度:v5 玩家门加 3 个 `video_tab` 域名(签名 GET,与 v5 同一
-身份、同一设备 pin,响应按 `data.video_model_data.<id>.video_model` 重写成取流器已
-支持的 `data.<id>.video_model` 形状);空实体停 30 秒,其他失败停 5 秒,成功清零并
-优先。所有门都被空实体停用时,前台请求可做一次身份轮换:先用池内其他已注册设备
-(`get_excluding`),池里只剩失败设备时再走 `replace_failed` 重注册;轮换受 30 秒
-冷却(注册失败 5 秒)、连续 2 轮全空门槛、单请求一次上限约束,剩余预算不足 1.5 秒
-不轮换。预取不探冷却门、不轮换、不注册。单请求最多 6 次尝试。
-
-与参考实现的差异(有意保留):我们的匿名身份来自上限 20 台的共享设备池,不像参考
-实现可以无限重注册,所以「空就换身份」降级为「带冷却的一次轮换」,不让空响应
-啃光设备池;参考实现的单集播放协议 route(不同签名栈、我们从未验证)没有搬;
-`hl`/`lf` 两个域名只在主打空后兜底,失败只计冷却不再重试。诊断沿用不带内容的
-格式,新增 `event=door route=v5|tab-b|tab-hl|tab-lf result=ok|empty|failed`、
-`event=rotate result=ok|unavailable|deadline`、`event=final result=empty attempts=
-empty_rounds= rotations=`,仍不记录地址、查询、正文、签名或真实设备身份。
-
-定向验证:Rust `playback_recovery` 6 项(兜底同身份、非空 v5 不兜底、业务拒绝不算
-可播、全空一次轮换且有界、预取不探冷却门、冷却门下次被跳过),`upstream_retry` 8 项
-(空实体单次返回且带设备身份,503 仍同设备重试),`video_codec_gate` 9 项、
-`mock_upstream_contract` 9 项、`playback_routes` 单元 7 项通过;`flutter analyze` 与
-针对这些目标的 clippy 通过。未跑完整本地套件与 CI,未改版本、FRB 生成、Dart 与
-签名算法。**尚未验证**:现网是否接受我们用通用签名打的 `video_tab` GET、`hl`/`lf`
-域名是否可达、空实体是否真的按身份相关——这三项必须靠设备采样,不能由单元测试
-或本次改动声称解决。
-
-2026-11-20 同一包的设备采样(8 次 UI 切集、18 次逻辑请求、22 次门尝试)把上述三项
-测出了结果:`video_tab` 三域名 **6/6 均为 HTTP 200 + 0 字节且耗时 72–139 ms**,
-属验签阶段短路(我们用的是通用请求签名 argus/ladon 的 aid 1967 档,而这扇门属于
-播放器族),因此该门现状不可用;v5 正常时返回 24,308–24,632 B、五档,空实体仅 81/86 ms。
-同时发现空实体是**单次请求级**而非身份级:同一次轮换后的身份在 15.1 s 与 20–34 s
-都拿到模型,39.87 s 却是空实体——两次空实体之后约 250–300 ms v5 就自行恢复。
-据此增加同门重探:空实体后等 250 ms 用**同一身份**再打一次同一扇门,仅前台、每请求
-一次、且剩余预算不足 1 s 时不做;重探仍空才让该门进入 30 秒冷却。已被冷却钉住的
-门被主动探测时不再重探,避免把一次探测变成两次。定向回归新增同门重探成功(两次
-请求、同一身份、不换门)、后台空实体不重探、预取零请求与冷却期不二次轮换。
-
-据此把 `video_tab` 门改成播放器族签名的 GET 形态:与 v5 同一套 Medusa/Helios/Khronos
-信封(`sign/v5.rs::sign_playback_v5_get`),同一身份包(aid 8662 / novelread / 74332),
-空 body 的摘要参与分支选择,不带 `Content-Type`/`Content-Encoding`/`x-ss-stub` ——
-带 body 头却没有 body 正是通用签名那版被判 200+0 的形态。`hl`/`lf` 两个域名一并删除
-(采样里毫无收益,只增加延迟),兜底门只剩 `api5-normal-sinfonlineb` 一个域名,
-诊断代号统一为 `tab-b`。该门是否真的可用仍需下一轮设备采样验证:只有出现
-`event=door route=tab-b result=ok` 才算这扇门成立。
-
-2026-11-21 信封对齐 + 官方单集门(基线 `f1e6d9ad`,并入 PR #457 的整套换身份重取):
-
-`rust/src/sign/v5.rs::playback_query` 按官方客户端 2026-11-21 抓包
-(`log0-applog-lf.fqnovel.com_*.har`)补齐取流请求信封:新增 `ac/os/ssmix/device_brand/
-language/os_api/manifest_version_code/resolution/dpi/host_abi/dragon_device_type/
-pv_player/compliance_status/need_personal_recommend/player_so_load/is_android_pad_screen`
-共 16 个字段,沿用既有播放器 PGT-AN10 / Android 12 档案,品牌与 Medusa 内值一致为
-HONOR,`os_api=31`,分辨率按同机型规格取 `1312*2848`,DPI 按 HAR 回退为 480。
-版本代码派生字段统一用本地 `VERSION_CODE`,`version_name` 保持配套的 `7.4.3.32`;
-字段顺序进入查询哈希与 `_rticket`
-分支选择,`_rticket` branch-12 不变式与「身份不足即拒绝签名」保持。对照抓包:官方
-单集门查询串共 31 个字段,我们发送 29 个,只差 `klink_egdi` 与 `rom_version`(身份/ROM
-派生,不臆造,故本批不发);请求体逐字对齐(`content_type:1004`、`device_level:3`、
-`video_platform:3`、`source:9`、`video_id` 为字符串;抓包里另有不带 `source` 的变体),
-抓包含六个不同集的成功单集请求,解码后正文为 16106–22576 字节,每集五档。
-其中一集五档全 `bytevc2`,四集全 `bytevc1`,另有一集混合两类;非空与五档不等于可播。
-
-新增官方单集门 `Door::VideoModel`(`POST /novel/player/video_model/v1/`,标签 `model-a`/`model-c`),
-请求体按抓包逐字构造(`biz_param{device_level:3, video_platform:3, source:9, ...}` +
-`content_type:1004` + `video_id`)并 gzip,复用同一套 Medusa/Helios/Khronos 信封与同一
-身份。门顺序:v5 → `model-a` → `model-c` → `tab-b` 兜底;批量门 `multi_video_model/v1`
-本轮不接。按计划先用与 v5 同族的 `api5-normal-sinfonlinea`,MuMu B 组单集门 20 次
-均为 200+0 后,再追加抓包 host `api5-normal-sinfonlinec` 独立跟踪健康度并复测。
-
-失败语义:门返回非空 body 后,若解析结果只有不可播档位(全 `bytevc2`/缺宽高/无地址),
-不再直接终结——用请求内 `skip_routes` 跳过该门继续下一条门,用尽门后才做一次身份
-轮换取回(命中 `Found` 才改用新响应,`CODEC_RETRY_BUDGET` 2.5 s、受 `work_deadline`
-约束,轮换阶段预留至少 1 s 给重取,只做一次);替换身份后按原顺序重问所有门,不受
-上一身份空实体造成的门冷却影响,但不突破总尝试上限。整请求共享总尝试计数与单次重探
-标记,不嵌套第二次轮换;四门初轮加一次重探后仅剩三次替换尝试,因此替换轮的 `tab-b`
-可能因预算耗尽而不再重问。
-不可播判定只写请求级集合,不污染门健康度。门与身份都试尽仍不可播时保留「该视频暂不支持
-播放」。
-
-冷却窗口:前台请求在所有门都被冷却钉住时,`plan()` 返回**全部**门(按 `blocked_until`
-升序)而不是只探最早恢复的一条;同门重探由「仅 v5」放宽到「任意门、每请求一次」;预取
-保持不探冷却门、不轮换、不注册。`MAX_PLAYBACK_ATTEMPTS` 仍为 8。
-
-可观测:`stream trace`/`v5 trace` 既有门尝试行新增 `route/http_status/body_len/
-elapsed_ms/result/envelope=full|legacy`,`event=final` 的 `selected_source` 改为实际应答
-门代号,用于把「空实体」归因到信封形态;仍不记录地址、查询、正文、签名或真实身份。
-
-定向验证:Rust `playback_recovery` 18 项(新增 bytevc2 换门换身份命中 h265、全门不可播
-仍有界终结、冷却期前台探全门/预取零请求)、`video_codec_gate` 10 项(新增单集门
-`data.video_model` 对象/字符串两形态与 `device_level/video_platform` 断言)、
-`upstream_retry` 9 项、`mock_upstream_contract` 8 项、`playback_routes` 单元 10 项、
-`playback_trace` 单元 2 项、`endpoints::video` 单元 34 项、`sign::v5` 单元 4 项
-(完整字段集与顺序 golden、branch-12、身份拒绝)、`crypto_vectors` 13 项已执行。
-四门最终版本的 `cargo clippy --locked --all-targets -- -D warnings`、聚焦 rustfmt 检查、
-`git diff --check` 与 `flutter analyze --no-pub` 已执行且无问题。未跑完整本地套件与 CI,
-未改版本、依赖、FRB 生成或 Dart 契约;这些检查只验证回归边界,不代替真实播放验收。
-
-2026-11-22 MuMu 真实上游采样（Android 12 / API 32,应用 ARM 转译）:
-
-在独立临时目录拷贝相同加密设备池,每次初始化重置请求状态,从真实本地只读 HTTP
-`mode=stream` API 调用当前核心。A 使用基线 `f1e6d9ad` 信封重新签名,B 使用本次完整信封,
-其余恢复逻辑相同;同一集每组 20 次,所有请求初始身份一致。临时转发器保留每门原始
-scheme/host/path/query 与 gzip body,`fallback_api` 按服务端原地址无签名透传,不伪造响应。
-主取流路径 A/B 各 20/20 返回 HTTP 200 与五档 `bytevc1`,首 v5 门 200 空体均为 0/20;
-端到端 p50 为 464/463 ms,p95 为 590/591 ms。完整信封在这个真实路径中可用,但基线没有
-复现偶发空体,**无法证明空实体率下降 ≥50%,信封缺字段的根因假设尚未成立**。
-
-主取流已从 v5 + `fallback_api` 恢复地址,不会自然触发后面的门。因此另以同一集、同一
-身份、同一 gzip body 对单集 a/c 两个 host 分别直接签名采样,A/B 各 host 各 20 次,
-全部为 HTTP 200 + 0 字节。a/c 门在本次 `aid=8662/novelread` 身份与版本下仍未成立,
-不把域名追加或自动化测试通过写成现网恢复证据。HAR 中五档全 `bytevc2` 的另一集也做了
-一对真实取流,本次 v5 返回五档 `bytevc1` 且成功;它未触发不可播换门/换身份路径,该路径的
-真实恢复效果仍待偶发样本验证。
-
-脱敏采样记录保留在本地忽略目录 `build/validation/playback/samples-stream.json` 与
-`samples-single-doors.json`,只含状态、字节数、耗时、档数、codec 和身份一致布尔值。
-首轮转发器漏转 `fallback_api` 造成的本地 500 是采样工具缺陷,其结果不纳入产品失败统计。
-设备原应用池仅只读拷贝,采样后原池 SHA-256 保持不变;临时密钥、含身份的控制文件与设备
-探针已清理。本机删除临时二进制/目录的命令被执行策略拒绝,忽略目录仍保留无密钥的加密
-`seed.pool` 副本与构建材料,未纳入源码改动,不应分发。
-Windows 桌面首帧**未验证**:本机 `flutter doctor -v` 确认缺 Visual Studio C++ 桌面工具链,
-且没有可运行的现有 Windows 构建。MuMu 核心取流成功不证明 Android/Windows 播放器出首帧,
-也不证明偶发黑屏已经完全解决。
-
-2026-11-22 MuMu 产品播放页验证推进（未完成首帧验收）:
-
-从当前默认 `lib/main.dart` 构建独立 `com.fqapp.fqapp.debug`，不覆盖原包、不拷贝
-其设备池/Keystore，不使用上次转发 probe。仅本地 ignored Gradle init-script 给
-插件 buildscript 使用项目已有 Maven 镜像、设置独立包后缀和 debug 签名，并在 generated
-assets 将 loopback listener 改为 `18922`，避免与原包 `18921` 冲突；源配置不变，
-上游门、签名和播放器产品代码不变。该包仅用于验证，不是正式发布构建。
-
-profile 与精简 release 包均已构建；release 包为 46256713 字节，SHA-256
-`5cef0f40b65ffd45203b46f002376d4bdedbb19df0f2a35b4bfb06111156b754`，aapt 核对独立包、
-`1.0.205+2210` 与单 ABI，apksigner v2 验证成功。APK 内 Rust 库与当前源码的
-release → merged → stripped 构建逐段哈希匹配，内置配置差异仅 loopback port。
-记录在 `build/validation/playback-ui/artifact-release.json` 与 `verification.md`。
-
-profile 安装被设备空间拒绝，`pm install-create` 明确报告
-`Requested internal only, but not enough space`。构建期间 MuMu 实例停止，原因未确认；
-同一实例正常重启后，精简 release 包仍返回 `INSTALL_FAILED_INSUFFICIENT_STORAGE`。
-设备 `/data` 仅约 194 MiB 可用，独立包未安装，原包未卸载或覆盖，也未主动清其数据/缓存、
-改系统存储水位或终止其他任务进程。原包对照截图出现非本轮输入，观察窗口受到污染，
-不计为播放证据。因此本轮未验证 Android 首帧、换集、重试，未捕获偶发播放失败；
-当时待实例扩容或用户明确授权清理指定资源后，用现有独立包继续真实页面验收。
-
-同日 22:33–22:35，用户明确选择清理、不扩容。只读盘点旧实例时，安装目录合计约
-926 MiB，原产品与官方应用私有数据合计约 813 MiB，设备临时目录约 21 MiB；
-未细分的应用数据不能全部称作可删缓存。盘点期间实例 0 与对应目录消失，
-MuMuManager 仅列出实例 1；变更方式和执行者未核实，本轮没有删除、卸载、清数据或扩容。
-实例 1 / `127.0.0.1:16416` 可用约 118 GiB，已有其他测试包，未删除或覆盖。
-原空间阻塞不应直接沿用到这个新目标，但接管实例与当前包真实播放验证仍未完成。
-
-2026-11-23 独立包真实播放验收(Android 首帧成立,空实体仍在):
-
-在用户授权的现有 MuMu 实例 1(Android 12 / API 32,`127.0.0.1:16416`,ARM 转译,无 root)
-安装独立 `com.fqapp.fqapp.debug` release 验证包;不新建、克隆或导入实例,不动其他测试包。
-首轮启动崩溃属验证构建缺陷而非产品故障:直接 Gradle 打包绕过了 Flutter 的 Java 注册生成,
-APK 缺 `io.flutter.plugins.GeneratedPluginRegistrant`,启动即类缺失后 SIGSEGV
-(`JNI is not initialized`)。按 owning source 改用标准 `flutter build apk --release
---config-only` 生成 registrant(lockfile 与依赖未变),重新打包后启动正常;APK SHA-256
-`fead78104b8c361dc7aac678084b15ae05ddc03f73a3716ce591a59894b2bc46`,46371401 字节,
-单 ABI,包内 Rust 库哈希与当前构建一致。
-
-真实播放成立:进入短剧产品播放页,实际渲染首帧,第 1→10→20 集切换与暂停/续播均观察到
-画面和进度推进,档位显示 1080P。空实体在真实路径复现:一次前台取流的 `stream trace` 为
-`route=v5|model-a|model-c http_status=200 body_len=0 result=empty envelope=full`,同一请求
-随后 `route=tab-b body_len=22019 result=ok`;门冷却后后续请求直接走 `tab-b`,命中五档
-(1080P/720P/540P/480P/360P)或单档 `bytevc1`,`bytevc2` 档位被丢弃。
-
-结论边界:补齐信封的请求仍返回 200 空体,信封缺字段的根因假设**未被证实**;用户可见失败
-未复现是因为 `tab-b` 兜底成功,不能据此宣称偶发黑屏已修复。20 次取样与失败分类
-(空实体/非空不可播/解码失败)尚未汇总,Windows 桌面首帧仍未验证。脱敏 trace 与截图
-保存于忽略目录 `build/validation/playback-ui/`,不落播放地址、查询、正文、签名或真实身份。
-
-2026-11-23 媒体层 DNS 失败与脱敏诊断:
-
-当前 CI APK 在现有实例 1 上复现独立失败:`tab-b` 已返回 200 且 body 非空,但
-`CryptoNative` 的 `httpSize`/`streamConnect` 连续报 `UnknownHostException`,ExoPlayer
-最终以 `Cannot determine a valid MP4 file length` 或 `MP4 payload read failed` 结束;
-点击重试仍失败。重启应用并重新取流后,同一集正常出画面,下一部剧也正常,说明这是
-瞬时媒体 CDN/DNS 失败,不是取流 200 空实体,也不是整机断网。失败细节只保存在
-`build/validation/playback-ui/`,未记录 URL、查询、签名或真实身份。
-
-为定位此类问题,`HttpRangeClient` 的失败日志改为结构化脱敏字段:
-`phase=size|range|prepare|connect|read`、`host=<host SHA-256 前 16 hex>`、
-`error=<异常类名>`、`attempt`、`status`;不记录完整 URL、查询、正文或签名。
-`HttpRangeDiagnosticsTest` 增加 DNS 失败与 403 脱敏断言。本批只增加可观测性,
-不改变重试、取流或播放行为;媒体 DNS 的恢复策略需在 host 指纹分布确认后另做。
-
-2026-11-15 在 MuMu 6.8.8 / Android 12 / 实例 0 的实际上游路径中，横屏和竖屏
-样本均显示 1080P、720P、540P、480P、360P，Rust 与 Dart 同次请求记录的档位数一致。
-下载上限 720 的文件实际为横屏 1280×720、竖屏 720×1280，重开均从离线文件出首帧；
-旧偏好 1280 迁为 720，已有 68 个缓存文件逐文件哈希保持一致。实际 dispatcher 的
-本地响应对照确认已返回模型在取消后保留、成功 fallback 只请求一次，以及同 URL
-不同档位只保留一行。MuMu 使用 ARM 转译，这些结果不证明真机解码性能。
-
-**横屏「下一集」卡**（`video_player_chrome.dart` 的 `_nextEpisodeCard`）：
-
-- **16:9 为理想比例**；封面按「3 倍卡高」铺进去并上移一个卡高，窗口里只露出封面中间 **1/3**。
-- 锁定按钮在场时排在它**正下方**（锁仍钉在右缘中点，不动），高度取「锁底 → 进度条上沿」
-  的剩余空间，48–72dp；没接锁功能时在顶栏与底条之间居中。
-- 卡片整体右移半宽，**右半溢出屏幕**，只留左半可见；可见宽度下限 48dp（因此卡宽 ≥96dp，
-  高度 48–53dp 时卡片会比 16:9 略方），右缘再让开 `insets.right` 的挖孔。可用高度连
-  48dp 都放不下时**整卡不画**（不做迷你热区）。卡内文字只排在可见左半、集数用
-  `FittedBox` 缩排，避免被屏幕边缘硬切或省略。
-- 读屏语义是「下一集，第N集」，`onTap` 挂在 `Semantics` 上（`excludeSemantics` 会丢掉
-  子树的 tap action）；最后一集不摆。
-
-**手势通道**（`services/playback_gesture_levels.dart` ↔ `NativePlayerPlugin.kt`）：
-左半屏上下滑调亮度、右半屏调音量，经 `MethodChannel('fqapp/native_player')` 调用
-`gestureLevels` / `setScreenBrightness` / `resetScreenBrightness` / `setMediaVolume`。
-亮度下限固定 0.02（Dart 与 Kotlin 两侧同值），只在「被覆盖过」时才在退出播放页时还原
-窗口亮度；`NativeGestureLevels.kt` 负责把 255/1023/2047/4095 四种 OEM 量程归一。这些
-调用都不需要额外权限（窗口亮度覆盖 + `AudioManager.setStreamVolume`）。
-
 ### 书架（`library_page.dart`）
 - 阅读历史：支持列表或封面网格（含进度、集数）
 - 清空功能
@@ -1377,69 +913,13 @@ APK 缺 `io.flutter.plugins.GeneratedPluginRegistrant`,启动即类缺失后 SIG
 - 设置 → 数据 → 章节缓存，可查看占用、删除单本或清空全部缓存；阅读历史保留
 - 本地服务启动期间也可从“离线阅读”入口打开缓存
 
-### 听书（`audio_page.dart`）
-- 移动端智能朗读与真人讲书共用紧凑书籍行、逐句字幕、操作行、进度与播放控制、边听边读及声音入口，不再按模式切换大封面和小封面版式；桌面保留原有布局
-- 48×64 封面框按原图比例完整显示，不裁掉封面上下内容；书籍行右侧打开简介弹层，关联作品仍可跳转详情
-- 顶部模式切换始终占据同一位置，暂无可用音色或切源期间禁用对应项；切源保持页面身份与当前作品的背景色相，不因音频书 ID 或暂时为空的附加信息重建整页。播放仍切换真实目标书和章节 ID，已知的真人／智能类型不依赖附加信息加载完成
-- 字幕、加载、错误重试和连播倒计时共用固定槽位，字幕与槽位随系统字号等比例增大，状态变化不推移进度与控制行；小屏可竖向滚动。当前句高亮并显示上下文，真人模式保留有时间轴时展开原著全文的入口
-- 边听边读入口在两种模式下保持位置；智能朗读打开字幕，真人讲书按时间轴打开原著对应章节，无字幕或原著映射时禁用并说明原因
-- 字幕和时间点的瞬态失败先有限重试三次；耗尽后只在实际播放中每 30 秒尝试恢复当前章，合法空轨与确定性错误结束重试。暂停、章末、换章、挂起或关闭取消恢复请求；成功同步更新原著章节映射，保留用户关闭的跟随，非空服务端字幕替换本地估算字幕
-- 操作行：语速 / 加入书架 / 下载 / 书评 / 更多
-- `-15s` 进度条 `+15s` 与 `时:分/总时长`；控制行：目录 / 上一章 / 播放暂停 / 下一章 / 定时
-- 两种模式通过同一紧凑声音行打开音色面板，保留多角色对话、智能音色与真人版本；同书切换音色保留播放位置，跨书版本沿用目标目录的章节匹配与历史恢复
-- 阅读页起播遵循默认播放引擎，本地书固定使用系统朗读；菜单胶囊暂停时可选择引擎并接续，系统朗读中打开朗读设置。系统朗读胶囊封面返回书页，阅读菜单内则收起菜单；缺少阅读页上下文而无法切到系统朗读时保留偏好并明确提示，不把保存偏好当作起播成功
-- 定时关闭（15/30/60 分钟），到时自动暂停
-- 使用已有 Media3 播放器，提供播放/暂停、进度拖动、前后 15 秒和 0.5～2 倍速
-- 目录可搜索，支持上一章、下一章及自动连续播放
-- 后端提供多个音色时可切换，并记住音色、倍速、自动下一章与书架状态
-- 播放秒数与章节定时保存，暂停、切章和退出时立即保存；重新进入可续听
-- 后台播放：听书支持后台 keepalive（用户可在设置中开关）与通知栏媒体控制；
-  断开耳机或蓝牙（becoming noisy）时自动暂停
-- 倍速变速引擎（#129）：默认走**移植自 FFmpeg `af_atempo` 的 WSOLA**
-  （`native/audio_tempo/sp_atempo.c` + kissfft，编进 `libshortplay_tempo.so`）。
-  番茄官方听书倍速就是这条路——`libttmplayer.so` 里
-  `avfilter_get_by_name("atempo")`、参数 `tempo=%1.2f`，
-  `aformat -> atempo -> abuffersink`；窗口 `sample_rate/24`、Hann 窗重叠
-  相加、FFT 互相关对齐。本仓库的参数与官方逐项一致，所以听感对齐。
-  Media3 自带的 SonicAudioProcessor 是另一套实现（AMDF 基频搜索），
-  高倍速下发毛/电音，只作为「兼容」回退档保留。
-
-  设置 → 听书 → 听书变速引擎 三档：**对齐官方（WSOLA，默认）** /
-  系统（AudioTrack/APM，`setEnableAudioTrackPlaybackParams`）/
-  兼容（Media3 Sonic）。插入方式是自定义
-  `DefaultAudioSink.AudioProcessorChain`（`WsolaProcessorChain`），
-  只替换「谁来做时伸缩」，SilenceSkipping 的位置与默认编排一致。
-  视频/短剧播放器永远走 Media3 内建变速，否则音频处理与视频渲染不再
-  步进同一套计时。三档都在新建播放器时生效。
-
-  **变速前置重采样**：与官方 `FFSampleFilter`/`aformat` 对齐——进 atempo
-  之前把 PCM 统一到**设备原生输出采样率**（`AudioTrack.getNativeOutputSampleRate`，
-  见 `NativePlayerPlugin.nativeOutputSampleRate()`），不是写死 48 kHz，
-  否则原生 44.1 kHz 的设备上 AudioTrack 会再隐式重采样一次。相位是 64 位
-  Q16 定点（32 位在长块上会回绕）。本项目实测音源均为 48 kHz，这一级
-  当前是空操作，保留给原生率不同的机型。
-
-  **响度压缩未做**：官方还有一层 `LoudnessAudioProcessor`（SAMICore →
-  `mammon::LoudnessProcess`），但它依赖服务端下发的
-  `volumeBalanceSrcLoudness`，且目标 LUFS 在 stripped 二进制里取不到。
-  直接打包官方 `.so` 不可行（4 KiB 对齐不满足 16 KiB 页、私有许可、
-  +15 MB/ABI）。要做应按 BS.1770 单遍流式归一，目标 -16 LUFS。
-
-  算法回归：`NATIVE_CC=gcc node --test test/native_atempo_test.cjs`
-  （时长比例、幅度、纯音保真度、拼接无爆音、窗口推导、重采样比例/音高/幅度）。
-
-> **听书页的「书评」与章评**：官方听书页的操作项是「章评」（章末讨论），但章评属于
-> 章节而不是正在收听的书；该面板展示的是整本书评，所以按实际内容标注为「书评」。
-> 章评与段评已由后端提供：`/api/v1/chapters/{id}/reviews` 走 item-ideas 服务，
-> 返回按段号索引的数量与评论 ID；正文需要再用评论列表端点按段落懒加载。
-
 ### 漫画（`comic_reader_page.dart`）
 - 按接口顺序竖向阅读图片，支持章节目录和上下章
 - 请求为 `/api/v1/manga/<itemId>?book_id=<bookId>`，阅读器传入已知书籍 ID，避免降级再次依赖失败的主接口。未提供 `book_id` 的调用仍从章节元数据解析；主路径和 `full` 降级都按章节取图，失败时返回错误，不再用书籍级 `book_detail` 图片代替目标章节。
 - 图片按需加载并限制解码尺寸；单张失败可重试，点图可放大查看
 - 用“图片序号 + 图片内位置”记录进度，图片加载改变高度后仍保持阅读位置
 - 空章、章节请求失败和未显示成功的图片不会覆盖已有阅读进度
-- 漫画和听书使用独立历史键，和同 ID 小说的阅读位置分别保存；书架与统计入口使用原作品 ID
+- 漫画使用独立历史键，和同 ID 小说的阅读位置分别保存；书架与统计入口使用原作品 ID
 
 ### 我的（`mine_page.dart`）
 - 服务状态（健康检查）
@@ -1459,13 +939,12 @@ APK 缺 `io.flutter.plugins.GeneratedPluginRegistrant`,启动即类缺失后 SIG
 
 「加载中」表示 loader 尚未结束，成功空列表会变为「暂无回复」，异常会清掉加载态。既有段评回退按组/命名空间串行尝试，每次请求预算 20 秒，没有总操作 deadline；18 秒录屏不足以区分慢请求与不返回。取证应保留点击到最终状态变化期间的应用和核心日志，本次不据此推定根因或更改超时行为。
 
-书评与阅读器段评/章末评论共用 API 诊断；听书页当前展示整本书评，没有单独的章评回复链路。诊断日志本身不代表已定位或修复 #560，仍需报告人在新预览版复现或确认恢复。
+书评与阅读器段评/章末评论共用 API 诊断。诊断日志本身不代表已定位或修复 #560，仍需报告人在新预览版复现或确认恢复。
 
 ### 1. 原生库与设备验证
 
 - 预编译核心随 APK 打包并在进程内加载。Android Gradle 按当前 App 版本直接复制仓内成品，不需要额外校验清单。
-- 加密播放使用 `native/` 中的 C 源码，Gradle/CMake 自动生成 `libshortplay_crypto.so`。
-- 直接构建 arm64 APK，默认用 MuMu 验证 `/health`、搜索、阅读和加密视频播放；硬件相关行为仍需另行真机验证。Android 的纯 JVM 测试不会加载这两份库。
+- 直接构建 arm64 APK，验证 `/health`、搜索和阅读；MuMu 等 x86_64 模拟器靠 ARM 转译运行 arm64 包，硬件相关行为仍需另行真机验证。Android 的纯 JVM 测试不会加载核心库。
 
 ### 2. 调试技巧
 
@@ -1486,55 +965,6 @@ APK 缺 `io.flutter.plugins.GeneratedPluginRegistrant`,启动即类缺失后 SIG
 共用状态。日志格式、文件路径和清空当前视图的语义不变，不删除已有日志文件。
 历史回读不重复写入，历史及核心条目在显示/导出前脱敏；不改写旧文件，也不改变
 Rust 日志生产端的格式或平台启用范围。
-
-#### 听书加载与播放失败
-
-听书页通过 `/api/v1/audio/books/{bookId}/chapters/{chapterId}` 获取
-`playinfo`；旧 `/audio/play` 的重试策略不能用于解释这条播放路径。
-HTTP 状态、响应体业务码、CDN 读取和原生解码失败要分别取证；单个 403
-或通用“播放出错”提示不足以认定风控，章末附近的位置也可能来自历史恢复。
-
-手动“重试”保留章节、当前音色和历史进度，重新获取在线播放模型，失效范围
-为当前章节的所有音色缓存键（包含默认音色回退别名）。完整离线下载仍优先使用。
-旧播放代次的在途请求不能回填在线缓存；页面关闭、换章或再次重试后，旧结果
-不能接管新播放器。沿用现有有限网络重试策略，不新增自动切章或通用重试循环。
-
-应用日志的 `audio` 来源记录 `source`（local/cache/network）、`seek`、
-`started`、`failed` 和 `completed`。失败记录错误类型、HTTP/业务/原生数字码、
-位置和时长；完成记录片尾跳过标记。日志不记录签名 URL、内容密钥或设备标识。
-明确的 Dart/后端超时、HTTP 408 和 Media3 网络超时 2002 显示“加载超时”；
-取消和其他未知错误保留通用提示，不能只按错误文字推断超时。
-
-真实使用中再次失败时，按以下顺序保留现场：
-
-1. 截图并记下发生时间、应用版本和设备，以及书名、章节、音色、倍速、
-   自动连播/片尾设置和网络类型。说明失败前是自然播放、历史续播还是拖动定位；
-   离线下载及缓存状态不确定时标为未知。注明所用版本是否包含本轮诊断改动。
-2. 保持音色和网络条件，点击一次“重试”，记录点击时间、是否恢复、恢复位置
-   及音色是否保留。若提示限流或等待时间，按提示等待，不连续点击制造请求。
-3. 在重启或清理缓存前，及时进入“设置 → 服务 → 运行日志 → 日志操作 →
-   导出应用 + 核心”，保留导出的 TXT。若提示核心日志未获取，仍保留应用日志
-   并记录该提示；不附原始 playinfo 响应、完整签名 URL 或设备池文件。
-4. 将截图、两次时间和操作结果与 TXT 一起核对：取源查看 `source` 的
-   `origin` 和 `refresh`，播放查看同一 `generation` 的 `seek/started/failed/completed`，
-   再分别分析 HTTP、业务和原生错误码。在线重试应出现网络取源 `refresh=true`；
-   完整离线下载仍可能走 local。旧版缺少这些事件时注明字段缺失，不能据此
-   判定没有发生错误，也不能仅凭 403 或章末位置判定风控或完成。
-
-2026-11-22 至 23 日使用现有 MuMu Android 12 实例 1、独立包名验证产品
-`main.dart`，后端核心从当前工作区重建，使用真实 LibraryStore 和线上音频。
-升级版 1.9 倍速下，第 2 章从 0 秒自然完成后自动进入第 3 章；暂停并正常退出
-后重启进程，第 3 章的 146.038 秒进度准确恢复。应用内“导出应用 + 核心”
-包含 source/seek/started/completed 时间线。该记录补充先前诊断入口的证据，
-不代表原截图的间歇故障已复现。临时断网时模拟器 ADB shell 失去响应，
-重启现有实例并恢复 Wi-Fi 后收尾；完整产品包的失败重试仍未验证，不能用
-诊断包的受控 403 恢复结果代替。未验证实体设备或实际听感，未运行 CI。
-
-定向回归：
-
-```bash
-flutter test --no-pub test/app_log_test.dart test/log_file_store_test.dart test/log_codec_test.dart test/log_viewer_controller_test.dart test/log_viewer_page_test.dart test/log_viewer_eink_test.dart
-```
 
 2026-11-19 使用 MuMu 6.8.8.0 / Android 12 实例 `1` 验证 arm64 release，
 x86_64 经 ARM 转译，实际界面为 1600×900 横屏。测试包为原开发工作区的
@@ -1590,39 +1020,13 @@ curl http://127.0.0.1:18080/health
 
 - [x] **Rust 原生核心**：`fqapi_core` → `libfqapi_core.so` → flutter_rust_bridge 进程内调用（替代 Go/Kotlin JNI）
 - [x] 小说搜索、目录、正文、章节/滚动位置续读
-- [x] 短剧目录归一化、自动连播、播放进度续看
 - [x] 首页真实推荐接口（`/api/v1/recommend/homepage`）
-- [ ] Android arm64 真机 smoke test（启动、搜索、阅读、播放）
-- [x] 短剧流式播放（Media3 + JNI CENC 解密与 HTTP Range）
-- [x] 可重建的 C 短剧流式解密与 16 KB ELF 链接配置（见 [C 库说明](native/README.md)）
-- [ ] 16 KB 页 Android 设备上的加密播放与生命周期验证
+- [ ] Android arm64 真机 smoke test（启动、搜索、阅读）
 - [x] 漫画原生阅读页、章节目录、单图重试与进度恢复
-- [x] 听书前台播放、目录、倍速和进度恢复
 - [x] 小说章节下载/离线缓存（最多预取 3 章正文，按目录顺序发布和写盘；复用可读缓存，在写盘前重查驱逐及阅读器刷新结果，停止后丢弃在途返回）
 - [x] 发现类入口：搜索联想词与热搜、作者主页、排行榜、书评回复、章节试读预览
 - [x] Release 签名配置与 R8 混淆
 - [x] 整本 TXT 导出（离线缓存页每行「导出 TXT」→ 系统「下载」；重取最新目录，复用所属来源的可读缓存，仅补取缺章，最多预取 3 章并按目录顺序组装。每章只保留一个首标题，段落换行归一化，丢弃仅由空白、零宽空格和 BOM 组成的段落，章节间保留一个空行；正文后续引用同名标题仍保留。缓存可读判断与导出正文使用同一规则，只有标题和不可见空白的缓存会补取正文。取文时可取消且不写文件；进入「正在保存文件」后等待系统回报成功或失败，期间不能取消或返回。旧 Web UI 的 `/api/download` 已删除）
-- [ ] **按职责整理 `lib/widgets/video_player_chrome.dart`**（实测 5004 行，其中
-      `_VideoPlayerChromeState` 一个类占 4580 行（311–4890），`part` 只切出一份 22 行的横屏进度条）。
-      拆的是**职责**不是行数：每一块都改成「传值 + 回调」的无状态 widget，留在同一个 State
-      里的只有播放器接线。按「改动收益 ÷ 风险」排序，一次只搬一块，搬完跑相关套件。
-
-      下表的行数是**定义体的实测跨度**（从声明行到方法体结束，命名参数列表与嵌套
-      括号不计入），可用 `python` 扫一遍括号配平复核：
-
-      | 顺序 | 目标文件 | 搬什么（实测方法体行数） | 依赖 |
-      |---|---|---|---|
-      | 1 | `lib/widgets/player/next_episode_card.dart` | `_nextEpisodeCard`（152） | 只读 `widget.*` 与已算好的尺寸 |
-      | 2 | `lib/widgets/player/split_layout.dart` | `_buildSplit`（195）、`_splitDivider`（53） | 布局几何，不含播放状态；`_splitCollapsed` 是一对 1 行 getter / 7 行 setter，跟着布局走 |
-      | 3 | `lib/widgets/player/side_panels.dart` | `_showSideSettings`（38）、`_sheetSwitch`（21） | 面板选择/档位，需回调上抛；`_rateChipLabel` 只是 1 行的顶层文案函数 |
-      | 4 | `lib/widgets/player/gesture_hud.dart` | `_gestureHudOverlay`（72）、`_applyGestureLevel`（35）、`_GestureHudState`/`_GestureKind` | 亮度/音量归一化，纯展示 + 回调 |
-      | 5 | `lib/widgets/player/landscape_bar.dart` | `_landscapeBar`（132）、`_topBar`（75）、`_lockButton`（56）、`_landscapeTitle`（38）、`_landText`（25） | 顶/底栏与锁定钮，读多写少 |
-      | 6 | `lib/widgets/player/info_panels.dart` | `_information`（75）、`_catalogBar`（69）、`_originalBookCard`（60） | 剧集信息与原著卡，纯展示 |
-      | 7（最后） | 原地保留 | `_scheduleHide`（38）、`_positionVideo`（36）、`_listenToPosition`（17）、`_ensurePagerOnCurrent`（14） | 播放器接线：位置流、分页、自动隐藏定时器，跨块共享状态，收益最低 |
-
-      判定标准：搬完后 **该类不再直接读被搬块的私有字段**，且对应测试（`player_*`、
-      `video_player_chrome_test`、`playlet_*`）不改断言即通过。达不到就是没降耦合，应回退。
-
 
 ## 正文替换（#120）
 
@@ -1649,162 +1053,3 @@ ChapterContent 原文、legacyText、缓存和导入文件保持原语义。Read
 用户行为提示词优先于去屏蔽词等可选功能；JSON Schema 字段说明与 JSON 文本协议共用契约。
 「更多工具 → JSON 校验」可离线检查原文与模型响应，或带入已完成请求的原文和响应。
 WebDAV 配置与诊断由数据同步功能负责。
-
-## Linux / Arch x86_64（实验性运行基础）
-
-支持 Linux runner、bundle 内 Rust 核心、阅读/书架及 TXT/EPUB 本地导入。
-听书播放和系统朗读/桌面集成分别见下方第二、三批说明；备份导出与恢复文件选择复用桌面 JSON 文件选择器，取消不会保存或导入；
-备份格式、16 MB 校验、预览及只补缺失数据的合并规则沿用现有实现。
-小说缓存 TXT 与日志导出使用同一桌面保存对话框，按用户选择的位置保存 UTF-8 文本；
-取消或写入失败不报告成功。
-短剧视频、Android 系统栏等未实现通道明确报告暂不支持。
-第四批提供实验性 Arch 打包脚本与 Linux CI artifact，不提供正式 Release。
-构建溯源、安装/卸载、升级回退边界与依赖见 [LINUX.md](LINUX.md)。
-
-Arch 构建依赖：Flutter stable（目标工具链 3.50.0 / Dart 3.14.0）、
-Node.js、clang、cmake、ninja、pkgconf、gtk3、libsecret；核心直接使用仓内 Linux x86_64 成品。
-运行需要 GTK3、libsecret、glibc（含 iconv）、xdg-user-dirs 和图形会话，
-以及已启动且已解锁的 Secret Service（如 GNOME Keyring）。不要用 sudo 运行应用。
-媒体构建及运行还需要系统 libmpv（Arch 的 mpv 包），第三批另需 Speech Dispatcher，详见下文。
-
-```bash
-flutter pub get
-flutter analyze --no-pub
-flutter build linux --release --no-pub
-./build/linux/x64/release/bundle/fqapp
-```
-
-请运行完整 bundle，保留同目录的 data/、lib/；Rust 只从可执行文件旁的
-lib/libfqapi_core.so 加载，不依赖启动时的工作目录。不需要手改 FRB 生成文件。
-CMake 调用 Cargo --locked 构建 release 核心，首次构建需可用的 pub/Cargo 缓存或网络。
-
-本地资料沿用 path_provider/Hive 的上游目录：Hive 在用户 Documents，
-导入书籍和后端在 application support 目录。不要将日常资料目录指向测试目录。
-Linux 每个 HOME 只允许一个写者（锁位于 ~/.local/share/fqapp/.writer.lock），
-第二个进程返回 23；锁随进程退出释放，不要删除正在使用的锁文件。
-密钥服务失败不回落为明文；密钥损坏或现有加密资料无法解密时拒绝替换资料。
-请恢复原 keyring 后重试，勿通过删除密钥或资料来解决启动错误。
-Linux 密钥操作等待真实完成，避免超时后迟到写与重试产生两个不同密钥；
-若 Secret Service 卡住，需要先修复服务，再关闭并重新启动应用。
-
-隔离启动检查应同时设置新的 HOME、XDG_CONFIG_HOME、XDG_DATA_HOME、
-XDG_CACHE_HOME、XDG_RUNTIME_DIR，并使用私有 D-Bus 与临时 keyring；仅改 HOME
-仍可能连接日常会话的密钥服务。虚拟显示器的启动结果不能替代实际 GPU、
-Wayland/X11 桌面、媒体或音频验收。
-
-### Linux 实验性媒体（第二批，依赖 Linux runtime base）
-
-Linux 复用桌面 media_kit 播放器，增加锁定的 media_kit_libs_linux 1.2.1。
-需系统 libmpv（Arch 的 mpv 包）；构建时检查库存在，不下载另一套 allocator。
-Rust/C CENC 使用 PIC 并与 core 一起构建。FRB 与媒体 FFI 从可执行文件相邻的
-绝对 lib/libfqapi_core.so 加载，不依赖启动 cwd。Windows/Android 加载与代理
-策略保留；Linux 沿用 reqwest 环境路由，不新增应用代理设置语义。
-
-听书支持普通 URI 与 CENC loopback Range、暂停、seek、倍速和销毁。
-关闭窗口在首批刷盘/后端关闭后释放全部播放器；创建期间销毁会关闭迟到会话。
-Linux 视频入口仍为 unavailable，等待真实图形播放验证再开放。
-TTS、MPRIS、portal、锁屏/挂起恢复与 idle inhibition 不在本批；播放器通知和
-保亮请求无系统集成效果。合成媒体 null 输出不证明物理声卡、GPU、Wayland。
-
-离线验证：构建 core 后，以 FQAPP_MEDIA_LIBRARY 指向 bundle 中绝对 core 路径，
-运行 python3 scripts/verify_windows_media.py；它复用 Windows 实际 FFI 合成媒体
-验证，覆盖本地/HTTP CENC、导出明文字节的音视频帧一致性、随机 Range、安全
-边界及会话撤销，只写 build/。然后设置 FQAPP_TEST_MEDIA 为生成的
-build/validation/windows-media/decoded.mp4 绝对路径，运行
-flutter test --no-pub --concurrency=1 test/desktop_media_playback_test.dart，
-验证实际 libmpv 播放、暂停、seek、倍速、完成及释放。
-
-上游完整检查使用 CI；本地运行 flutter analyze --no-pub、上述定向媒体检查及
-相关构建，不运行完整 Flutter/Rust 套件。资源受限机器串行执行，
-使用 systemd scope 限制 CPU/内存及 CARGO_BUILD_JOBS=2、
-CMAKE_BUILD_PARALLEL_LEVEL=2。隔离 HOME/keyring，不读取真实账号/媒体缓存。
-
-真实 Linux engine 接线回归入口：
-`flutter build linux --release --no-pub -t test/support/linux_media_runtime.dart`。
-在私有 HOME/XDG、D-Bus、Xvfb 和虚拟音频会话内运行生成的 bundle，设置
-`FQAPP_RUNTIME_ORIGIN=http://127.0.0.1:<port>`。该本地 HTTP 服务需提供支持 Range 的
-8 秒合成 `audio.wav` 和 `encrypted.mp4`（AAC/CENC，测试 key 为
-`00112233445566778899aabbccddeeff`）。入口使用真实 LinuxPlatform、NativePlayer、
-media_kit 原生纹理插件和 bundle 内 Rust/C 核心，检查创建、实际进度、暂停、seek、
-释放后 CENC listener 撤销，再在活跃 CENC 播放中正常关窗；监督进程须检查退出码 0。
-它是独立测试 target，不由产品 main 引用。此 bundle 不是产品包；交付前重新构建默认 target。
-该测试不证明物理声卡/GPU、完整产品存储关窗链或 Windows/Android 运行通过。
-
-### Linux 系统朗读与桌面集成（第三批）
-
-在前两批上增加 Speech Dispatcher（构建必需 `speech-dispatcher` pkg-config 和 libspeechd 头文件；
-Arch 运行包 `libspeechd`、`speech-dispatcher`、中文音源如 `espeak-ng`）。
-应用只连接现有 daemon，不自动启动、安装或重配置用户服务。设置页列出真实输出
-模块；初始化选择 zh/cmn 语音，无中文语音、连接/设置失败会返回 TTS_ERROR。
-rate 以 log2 映射到 Speech Dispatcher 的 -100..100；这不是实测倍速保证。
-可选 volume 为 0..1，未设置保留 daemon 默认。pause 取消本客户端队列，
-恢复由现有朗读状态机重发当前句；start/done/cancel 按 daemon 消息 ID 映射，
-取消后旧回调不得推进正文。SSIP 操作在专用 worker，Flutter 回复/释放回主线程。
-
-Linux 听书、系统朗读使用 owner 标识更新 MPRIS，旧 owner 的清理不能移除新会话；
-D-Bus 名已被其他实例持有时报告 MPRIS_OWNER_BUSY，不替换它。
-媒体键支持显式 Play/Pause、PlayPause、上下章；有实际 timed seek handler 时才声明
-CanSeek。位置来自播放器/朗读状态，不导出封面或含凭据媒体 URL。
-Linux 视频入口仍关闭。Android 专用登录、系统栏等能力不假报成功；
-Linux reader brightness 尚不可用，返回 unsupported_platform，不伪造硬件亮度。
-
-阅读和播放的常亮需求合并为一个 GTK idle inhibitor；GTK 返回 0 时报告
-INHIBIT_UNAVAILABLE，关闭/停止释放 cookie。GTK 通过当前桌面可用后端实现；
-不保证每个 compositor 提供 portal/inhibitor。logind LockedHint 仅为提示，
-capabilities.lockEvents 恒 false；subscription 不证明锁屏可靠性。
-隐藏按现有后台播放偏好处理，suspend 即使允许后台也暂停；仅自动暂停且 owner
-未替换、用户未手动暂停的会话可恢复。服务消失不伪造 unlock/resume。
-D-Bus 连接关闭后定时重连，logind 名恢复后重订阅；缺服务可诊断。
-关闭仍先等待本地初始化和上游刷盘/后端退出，再停止媒体/TTS/idle/session，
-保留单写者锁。失去响应的第三方 daemon 仍可能延迟 SSIP 操作和关闭，需修复服务。
-
-单元门：`flutter analyze --no-pub`、`flutter test --no-pub --concurrency=1`。
-本批不改 Rust，无需重复 cargo test。native 严格编译示例：
-
-```bash
-cmake -S native/linux -B build/native-strict \
-  -DFLUTTER_LINUX_DIR="$FLUTTER_ROOT/bin/cache/artifacts/engine/linux-x64" \
-  -DCMAKE_CXX_FLAGS="-Wall -Wextra -Werror"
-cmake --build build/native-strict -j2
-flutter build linux --release --no-pub -t test/support/linux_desktop_runtime.dart
-```
-
-独立 runtime target 需私有 HOME/XDG、D-Bus、Xvfb、ALSA null 和 task-owned
-Speech Dispatcher，设置 FQAPP_DESKTOP_TEST_ROOT。监督器按该 target 的文件握手：
-初始持有 org.mpris.MediaPlayer2.fqapp，disconnect 时仅终止测试 daemon，
-reconnect 时重启并写 restarted；release-name 时释放竞争名并写 name-released；
-mpris 时查询 metadata/status/position，依次发送 Pause、Play、PlayPause、Seek
-(1000000us)、SetPosition(track/1,5000000us) 后写 controls-done；
-stale-stop 时确认 Playing 后写 stale-checked；released 时确认无 owner 后写
-released-checked。检查 PASS 标记、活跃朗读关窗退出码 0。它验证真实 channel、
-SSIP 和 D-Bus，但 null 音频/Xvfb 不证明物理音质、GPU、实际锁屏或挂起。
-测试入口不引用产品资料，不是产品包；交付前重新构建默认 target。
-
-仓库内监督器可直接复验真实 D-Bus Rate/Volume 写入、后端确认/失败回复和
-PropertiesChanged（Arch 测试依赖另需 `xorg-server-xvfb`、`dbus`、`speech-dispatcher`、`espeak-ng`）：
-
-```bash
-python test/linux_desktop_runtime_test.py
-# 需 FLUTTER_ROOT 指向同一 SDK；实际 tts.cc 在途回调与析构的 ASan 压力回归：
-python test/linux_tts_lifetime_test.py
-flutter build linux --release --no-pub -t lib/main.dart
-```
-
-GDBusInterfaceVTable 的空 set_property 是 GLib 2.38 起支持的异步属性分发方式，
-Properties.Set 会进入 method_call；不能改为同步等待 Dart 而阻塞 GTK 主线程。
-官方合同：https://docs.gtk.org/gio/struct.DBusInterfaceVTable.html 。
-TTS 回调取 active 指针并入队与析构撤销指针使用同一锁；关闭 libspeechd 前释放此锁，
-避免 spd_close 等待其回调线程时死锁。ASan 回归仅在外置编译副本插入调度钩子，
-不增加产品测试开关；它不模拟真实 daemon，须与上面的真实协议复验分别报告。
-
-第三批审查修复补充：SSIP 拒绝 CANCEL 时 pause/stop/initialize 报 TTS_ERROR 并关闭连接，
-无连接 stop 保持幂等。常亮请求串行提交，失败回滚 reader/player 意图。
-MPRIS Volume/Rate 经当前 owner 的实际播放器或 SpeechDispatcher 确认后回复 Set 并发布
-PropertiesChanged；读取来自后端设置，不使用独立音量模型。TTS 速率范围 .25..4，
-听书页 .75..2，完整音频 controller .5..3，均包含 1；SSIP 整数速率会量化。
-Rate=0 复用 Pause 路由，不向后端提交零速率，也不把 Rate 属性写成 0。
-非零速率修改先按旧速率结算位置并刷新时间锚点，避免 Position 与相对 Seek 基准跳变。
-Seek 越尾按 Next（受 CanGoNext 控制），SetPosition 越尾忽略；旧章节 seek 完成不发新章 Seeked。
-runner 在窗口子类 dispose 调用父类前释放 bridge，保留 worker join，不关闭退出诊断。
-真实协议回归目标仍为 test/support/linux_desktop_runtime.dart；拒绝 CANCEL 注入由
-私有 SSIP 代理执行，ALSA null/Xvfb 的结果不代表物理声音、compositor、锁屏或挂起验收。

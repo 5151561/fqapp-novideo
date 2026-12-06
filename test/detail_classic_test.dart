@@ -8,7 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/ai_reading/settings/ai_book_settings_page.dart';
-import 'package:fqapp/pages/audio_page.dart';
 import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/app_theme.dart';
@@ -210,7 +209,6 @@ void main() {
               label: '继续阅读 · 第23章',
               opening: false,
               onRead: () {},
-              onListen: () {},
               onDownload: () {},
               download: (completed: 3, total: 12),
             ),
@@ -294,34 +292,8 @@ void main() {
 
   group('classic detail kinds', () {
     for (final media in [
-      (
-        kind: 'book',
-        label: '开始阅读',
-        listen: true,
-        download: true,
-        action: '开始阅读',
-      ),
-      (
-        kind: 'manga',
-        label: '开始阅读',
-        listen: false,
-        download: false,
-        action: '开始阅读',
-      ),
-      (
-        kind: 'audio',
-        label: '开始收听',
-        listen: false,
-        download: false,
-        action: '开始收听',
-      ),
-      (
-        kind: 'video',
-        label: '开始观看',
-        listen: false,
-        download: false,
-        action: '开始观看',
-      ),
+      (kind: 'book', label: '开始阅读', download: true, action: '开始阅读'),
+      (kind: 'manga', label: '开始阅读', download: false, action: '开始阅读'),
     ]) {
       testWidgets('${media.kind} keeps its own primary label and entries', (
         tester,
@@ -330,44 +302,19 @@ void main() {
         addTearDown(store.dispose);
 
         expect(find.text(media.label), findsOneWidget);
-        expect(
-          find.byKey(const Key('detail_action_听书')),
-          media.listen ? findsOneWidget : findsNothing,
-        );
+        // 听书入口已随朗读功能移除。
+        expect(find.byKey(const Key('detail_action_听书')), findsNothing);
         expect(
           find.byKey(const Key('detail_action_下载')),
           media.download ? findsOneWidget : findsNothing,
         );
-        // 漫画/听书/短剧 must not fake a 目录 preview progress bar.
+        // 漫画 must not fake a 目录 preview progress bar.
         expect(
           find.byKey(const Key('detail_preview_chapters')),
           findsOneWidget,
         );
         expect(find.text('全部目录 ›'), findsOneWidget);
         expect(find.text('查看现有章节 ›'), findsNothing);
-        if (media.kind == 'video') {
-          await tester.pumpWidget(const SizedBox.shrink());
-          final partialStore = await _pumpClassic(
-            tester,
-            item: _item(media.kind),
-            chapters: 1,
-            catalogueComplete: false,
-          );
-          addTearDown(partialStore.dispose);
-          expect(find.text('完整目录暂不可用'), findsOneWidget);
-          expect(find.text('查看现有章节 ›'), findsOneWidget);
-          expect(find.text('全部目录 ›'), findsNothing);
-          final action = find.byKey(const Key('detail_directory_button'));
-          expect(tester.widget<HomePressable>(action).semanticLabel, '查看现有章节');
-          await tester.ensureVisible(action);
-          await tester.tap(action);
-          await tester.pumpAndSettle();
-          expect(
-            find.byKey(const Key('detail_directory_search')),
-            findsOneWidget,
-          );
-          expect(find.text('完整目录暂不可用'), findsWidgets);
-        }
       });
     }
   });
@@ -698,24 +645,6 @@ void main() {
         'chapter-3',
         'chapter-4',
       });
-      await tester.pumpWidget(const SizedBox.shrink());
-    });
-
-    testWidgets('听书 opens the audio page from the read bar', (tester) async {
-      final observer = _RouteObserver();
-      final store = await _pumpClassic(tester, observer: observer);
-      addTearDown(store.dispose);
-      final context = tester.element(find.byType(DetailPage));
-
-      await tester.tap(find.byKey(const Key('detail_action_听书')));
-      // Flush the pending open (audio history) without building the player,
-      // whose retry timers would outlive the teardown.
-      await tester.idle();
-      final route = observer.lastRoute;
-      expect(route, isA<MaterialPageRoute>());
-      final page = (route! as MaterialPageRoute).builder(context);
-      expect(page, isA<AudioPage>());
-      expect((page as AudioPage).bookId, 'book');
       await tester.pumpWidget(const SizedBox.shrink());
     });
 

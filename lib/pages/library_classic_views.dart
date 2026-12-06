@@ -237,27 +237,6 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
         headerHeight: headerHeight,
       );
     }
-    if (tab == 2 &&
-        (_collection.isEmpty ||
-            (_activeFiltersForTab(tab) == 0 &&
-                _categoryForTab(tab) == ShelfCategory.all))) {
-      return _ClassicEmptyNotice(
-        icon: LucideIcons.clapperboard,
-        title: switch (_collectionFilter) {
-          'video' => '暂无短剧',
-          'manju' => '暂无漫剧',
-          _ => '暂无收藏内容',
-        },
-        actionLabel: widget.onFindDrama == null
-            ? null
-            : _collectionFilter == 'manju'
-            ? '找漫剧'
-            : '找短剧',
-        actionKey: const Key('collection-find-drama-button'),
-        onAction: widget.onFindDrama,
-        headerHeight: headerHeight,
-      );
-    }
     final filtered = _classicHasFiltersForTab(tab);
     final groupEmptyTitle = groupEmpty
         ? '「${ShelfGroupStore.instance.nameOf(category)}」暂无书籍'
@@ -268,11 +247,9 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
           groupEmptyTitle ??
           (!filtered
               ? '未找到相关内容'
-              : switch (tab) {
-                  0 => '没有符合筛选的书籍',
-                  2 => '没有符合筛选的收藏',
-                  _ => '没有符合筛选的记录',
-                }),
+              : tab == 0
+              ? '没有符合筛选的书籍'
+              : '没有符合筛选的记录'),
       actionLabel: filtered ? '清除筛选' : null,
       actionKey: const Key('shelf-clear-filters'),
       onAction: _clearFilters,
@@ -285,9 +262,6 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
   /// platforms retain the root dock. Edit mode also has its own bottom bar.
   double get _classicEmptyBottomClearance {
     if (_editing || TabletLayout.activeOf(context)) return 0;
-    final hasRootDock =
-        kIsWeb || defaultTargetPlatform != TargetPlatform.windows;
-    if (!hasRootDock) return 0;
     return _classicRootDockHeight +
         _classicRootDockBottomGap +
         MediaQuery.viewPaddingOf(context).bottom +
@@ -296,7 +270,7 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
 
   Widget _classicGrid(List<_ShelfEntry> entries, int tab) => LayoutBuilder(
     builder: (context, constraints) {
-      final columns = isWindowsDesktop || TabletLayout.activeOf(context)
+      final columns = TabletLayout.activeOf(context)
           ? ((constraints.maxWidth - ShelfTokens.screenPadding * 2) / 168)
                 .floor()
                 .clamp(ShelfTokens.gridColumns, 8)
@@ -308,7 +282,7 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
           ShelfTokens.screenPadding,
           ShelfTokens.spaceXS,
           ShelfTokens.screenPadding,
-          isWindowsDesktop || TabletLayout.activeOf(context)
+          TabletLayout.activeOf(context)
               ? MediaQuery.paddingOf(context).bottom + 24
               : ShelfTokens.contentBottomInset,
         ),
@@ -343,7 +317,7 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
   Widget _classicDoubleGrid(List<_ShelfEntry> entries, int tab) =>
       LayoutBuilder(
         builder: (context, constraints) {
-          final columns = isWindowsDesktop || TabletLayout.activeOf(context)
+          final columns = TabletLayout.activeOf(context)
               ? ((constraints.maxWidth - ShelfTokens.screenPadding * 2) / 340)
                     .floor()
                     .clamp(2, 4)
@@ -355,7 +329,7 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
               ShelfTokens.screenPadding,
               ShelfTokens.spaceXS,
               ShelfTokens.screenPadding,
-              isWindowsDesktop || TabletLayout.activeOf(context)
+              TabletLayout.activeOf(context)
                   ? MediaQuery.paddingOf(context).bottom + 24
                   : ShelfTokens.contentBottomInset,
             ),
@@ -392,10 +366,10 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
       physics: const AlwaysScrollableScrollPhysics(),
       key: PageStorageKey('classic-shelf-list-$tab'),
       padding: EdgeInsets.only(
-        left: isWindowsDesktop ? 16 : 0,
-        right: isWindowsDesktop ? 16 : 0,
+        left: 0,
+        right: 0,
         top: ShelfTokens.spaceXS,
-        bottom: isWindowsDesktop || TabletLayout.activeOf(context)
+        bottom: TabletLayout.activeOf(context)
             ? MediaQuery.paddingOf(context).bottom + 24
             : ShelfTokens.contentBottomInset,
       ),
@@ -420,7 +394,7 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
         );
       },
     );
-    if (!isWindowsDesktop && !TabletLayout.activeOf(context)) return list;
+    if (!TabletLayout.activeOf(context)) return list;
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(

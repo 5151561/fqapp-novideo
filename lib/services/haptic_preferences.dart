@@ -10,8 +10,7 @@ class HapticPreferences extends ValueNotifier<bool> {
   static const storageKey = 'haptics_enabled';
   static const _channel = MethodChannel('fqapp/haptics');
 
-  static bool get supported =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  static bool get supported => defaultTargetPlatform == TargetPlatform.android;
 
   Future<void>? _loading;
   Future<void> _writes = Future<void>.value();

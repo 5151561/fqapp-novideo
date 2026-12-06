@@ -9,18 +9,6 @@
 # The Rust core (libfqapi_core.so) has NO Java JNI surface: Flutter reaches it
 # through flutter_rust_bridge over dart:ffi, so no keep rule is needed for it.
 
-# --- libshortplay_crypto.so (native/android/jni_bridge.c) ----------------
-# Exports Java_com_example_shortplay_CryptoNative_*. The package name is part
-# of the exported symbol, so it must survive obfuscation.
--keep class com.example.shortplay.CryptoNative { *; }
-
-# jni_bridge.c resolves these five static methods on the class handed to
-# nativeInit() through GetStaticMethodID, i.e. by the literal strings
-# "httpSize", "streamPrepare", "streamConnect", "streamRead", "streamClose".
-# Renaming or changing any signature makes nativeInit fail with
-# "HttpBridge does not implement the native streaming I/O contract".
--keep class com.example.shortplay.HttpBridge { *; }
-
 # --- generic JNI safety net ---------------------------------------------
 # Keeps the class and method name of every native method, which is what the
 # JNI naming convention depends on.
@@ -33,13 +21,8 @@
 # handlers are wired at runtime. Keeping the names makes stack traces and
 # channel diagnostics readable after obfuscation.
 -keep class com.fqapp.fqapp.MainActivity { *; }
--keep class com.fqapp.fqapp.NativePlayerPlugin { *; }
 -keep class com.fqapp.fqapp.ReaderDevicePlugin { *; }
--keep class com.fqapp.fqapp.NativeVideoOutput { *; }
 -keep class com.fqapp.fqapp.ReaderBrightnessSession { *; }
-
-# Issue #551: exported audio logs must identify WSOLA EOS checks without a mapping file.
--keep class com.fqapp.fqapp.SpeechTempoProcessor { *; }
 
 # --- Flutter embedding ---------------------------------------------------
 # The embedding is reached from the generated registrant and from native code
@@ -70,8 +53,7 @@
 -dontwarn com.google.android.play.core.**
 
 # --- attributes ----------------------------------------------------------
-# Signature/annotations are needed by reflection in the AndroidX and Media3
-# stack; EnclosingMethod/InnerClasses keep Kotlin lambdas and nested types
+# Signature/annotations are needed by reflection in the AndroidX stack; EnclosingMethod/InnerClasses keep Kotlin lambdas and nested types
 # consistent in crash reports.
 -keepattributes Signature, InnerClasses, EnclosingMethod, *Annotation*, SourceFile, LineNumberTable
 

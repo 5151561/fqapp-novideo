@@ -8,11 +8,11 @@ import 'detail_style.dart';
 /// page (fqapp-backup@f329399 `widgets/detail/detail_read_bar.dart`).
 ///
 /// Display only. Every entry calls a `_DetailPageState` handler, so 经典 and
-/// 档案 share the same 续读/听书/整本下载 business: nothing here loads, saves or
+/// 档案 share the same 续读/整本下载 business: nothing here loads, saves or
 /// opens a page by itself.
 ///
-/// Layout: secondary actions (听书 / 下载) on the left and the primary read /
-/// play call to action as a filled pill on the right. Surface fill with a 1px
+/// Layout: the secondary action (下载) on the left and the primary read
+/// call to action as a filled pill on the right. Surface fill with a 1px
 /// top line, two 54dp icon+label items (20dp icon, 10dp muted label) and a
 /// 48dp-minimum accent pill; both grow with the text scale instead of clipping.
 /// The bar is always mounted — while loading it renders disabled instead of
@@ -24,14 +24,11 @@ class ClassicDetailReadBar extends StatelessWidget {
   /// False while the catalogue is loading, empty or failed.
   final bool enabled;
 
-  /// Secondary entries (听书 / 下载) can stay tappable while the catalogue
+  /// The secondary entry (下载) can stay tappable while the catalogue
   /// loads: 下载 opens the download sheet, which also offers the cached copy.
   final bool actionsEnabled;
 
   final VoidCallback onRead;
-
-  /// Opens the listening page. Hidden when the work has no audio version.
-  final VoidCallback? onListen;
 
   /// Opens the download sheet (整本下载 / 离线缓存).
   final VoidCallback? onDownload;
@@ -46,7 +43,6 @@ class ClassicDetailReadBar extends StatelessWidget {
     required this.onRead,
     this.enabled = true,
     this.actionsEnabled = true,
-    this.onListen,
     this.onDownload,
     this.download,
   });
@@ -57,14 +53,6 @@ class ClassicDetailReadBar extends StatelessWidget {
     final largeType = MediaQuery.textScalerOf(context).scale(16) > 24;
     final active = enabled && !opening;
     final secondary = <_Secondary>[
-      if (onListen != null)
-        (
-          icon: LucideIcons.headset,
-          label: '听书',
-          keyName: '听书',
-          onTap: onListen!,
-          progress: null,
-        ),
       if (onDownload != null)
         (
           icon: LucideIcons.download,

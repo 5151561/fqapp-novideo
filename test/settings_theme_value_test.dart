@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -64,33 +63,5 @@ void main() {
     );
     expect(row.subtitle, '经典主题、档案主题');
     expect(row.value, '经典主题');
-  });
-
-  testWidgets('Windows 双栏也在右侧显示当前主题', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    try {
-      tester.view.physicalSize = const Size(1280, 800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      AppThemeStyleStore.instance.value = AppThemeStyle.archive;
-      final store = AppThemeStyleStore()..value = AppThemeStyle.archive;
-      addTearDown(store.dispose);
-      await tester.pumpWidget(
-        AppUiHost(store: store, home: const SettingsPage()),
-      );
-      await tester.pumpAndSettle();
-
-      final rowFinder = find.byWidgetPredicate(
-        (w) => w is SettingsRow && w.title == '主题',
-      );
-      expect(rowFinder, findsOneWidget);
-      expect(tester.widget<SettingsRow>(rowFinder).subtitle, '经典主题、档案主题');
-      expect(
-        find.descendant(of: rowFinder, matching: find.text('档案主题')),
-        findsOneWidget,
-      );
-    } finally {
-      debugDefaultTargetPlatformOverride = null;
-    }
   });
 }

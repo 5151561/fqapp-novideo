@@ -4,27 +4,6 @@ part of '../reader_page.dart';
 extension _ReaderPagePreferences on _ReaderPageState {
   bool get _paged => _preferences.pageMode == ReaderPageMode.paged;
 
-  bool get _ownsDesktopShell =>
-      isWindowsDesktop &&
-      mounted &&
-      widget.chapters.isNotEmpty &&
-      (_routeCurrent || _ideasSheetOpen || _readerPanelOpen);
-
-  void _setDesktopSidebarOpen(bool open) {
-    if (_preferences.desktopSidebarOpen == open) return;
-    _preferencesDirty = true;
-    _setState(() {
-      _preferences = _preferences.copyWith(desktopSidebarOpen: open);
-    });
-    _syncDesktopShell();
-    if (_preferencesReady) {
-      unawaited(_savePreferences());
-    }
-  }
-
-  void _toggleDesktopSidebar() =>
-      _setDesktopSidebarOpen(!_preferences.desktopSidebarOpen);
-
   /// 阅读器自己的书架条目（issue #103）：详情页传了原 item 就用它，否则按本页
   /// 已有的书籍字段兜底。书架 key 是 `kind:id`，这里固定 'book'——漫画走自己的
   /// 阅读器（kind 'manga'），两者在书架上本就是两条。
@@ -99,7 +78,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
         !_paged) {
       return;
     }
-    _takeOverListening();
     _stopAutoTurn();
     unawaited(_turnPage(direction));
   }
@@ -167,8 +145,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
         _dayTheme = preferences.themePreset;
       }
     });
-    _syncDesktopShell();
-    if (_controlsVisible) _loadReaderMenuData();
     _syncSystemBars();
     _syncVolumeKeyEnabled();
     await _loadFont(preferences.fontPath);
@@ -275,12 +251,7 @@ extension _ReaderPagePreferences on _ReaderPageState {
       });
       return;
     }
-    final capsule = _readerCapsuleKey.currentContext?.findRenderObject();
-    final hasCapsule =
-        capsule is RenderBox && capsule.hasSize && capsule.size.height > 0;
-    final controls = (hasCapsule ? _bottomControlsKey : _classicControlsKey)
-        .currentContext
-        ?.findRenderObject();
+    final controls = _classicControlsKey.currentContext?.findRenderObject();
     final clearance =
         classic && _controlsVisible && controls is RenderBox && controls.hasSize
         ? math
@@ -296,7 +267,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
       SnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
-        // Keep the notice centered even when it overlaps the listen button.
         margin: EdgeInsets.fromLTRB(16, 0, 16, clearance),
       ),
     );
@@ -356,13 +326,11 @@ extension _ReaderPagePreferences on _ReaderPageState {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
     }
     _setControlsVisible(!_controlsVisible);
-    if (_controlsVisible) _loadReaderMenuData();
   }
 
   void _setControlsVisible(bool visible) {
     if (visible != _controlsVisible) _dismissReaderNotice();
     if (!visible) {
-      _cancelVideoOpen();
       _finishChapterPreview();
     }
     _setState(() => _controlsVisibility.value = visible);
@@ -391,10 +359,8 @@ extension _ReaderPagePreferences on _ReaderPageState {
       case ReaderTapZoneAction.menu:
         _toggleControls();
       case ReaderTapZoneAction.prevPage:
-        _takeOverListening();
         unawaited(_turnPage(-1));
       case ReaderTapZoneAction.nextPage:
-        _takeOverListening();
         unawaited(_turnPage(1));
       case ReaderTapZoneAction.prevChapter:
         unawaited(_prev());
@@ -406,10 +372,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
   }
 
   void _previewPreferences(ReaderPreferences preferences) {
-    if (!preferences.showVideoButton ||
-        preferences.videoChapterSync != _preferences.videoChapterSync) {
-      _cancelVideoOpen();
-    }
     if (!_settingsPreviewActive) {
       _captureScrollProgress(updateTextOffset: true);
     } else if (_settingsPreviewSourceOffset case final source?) {
@@ -431,17 +393,14 @@ extension _ReaderPagePreferences on _ReaderPageState {
       // 刷新间隔改变时清零计数，避免沿用旧阈值导致久不刷新或立刻刷新。
       if (intervalChanged) _einkPageCounter = 0;
     });
-    _syncDesktopShell();
     _syncSystemBars();
     _syncVolumeKeyEnabled();
     unawaited(_device.keepScreenOn(_preferences.keepScreenOn));
     if (fontChanged) unawaited(_loadFont(preferences.fontPath));
-    if (_controlsVisible) unawaited(_loadVideoMatch());
   }
 
   Future<void> _showTextReplacement() async {
     _readerPanelOpen = false;
-    _syncDesktopShell();
     _syncSystemBars();
     await Navigator.push<void>(
       context,
@@ -476,9 +435,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
         einkOverride: einkModeNotifier.value,
         oledOverride: oledActive(),
         onTextReplacement: _showTextReplacement,
-        onListeningSource: _supportsReaderListening
-            ? () => unawaited(_openListening())
-            : null,
         initialSection: section,
         onPreviewChanged: _setSettingsPreview,
         onMarks: AppUiScope.isClassic(context)

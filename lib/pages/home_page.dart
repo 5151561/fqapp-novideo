@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/home_cell.dart';
@@ -13,8 +12,7 @@ import '../services/app_style_tokens.dart';
 import '../services/app_theme_style.dart';
 import '../services/book_open_preferences.dart';
 import '../services/chapter_cache_store.dart';
-import '../services/desktop_platform.dart';
-import '../services/drama_feature_preferences.dart';
+import '../services/supported_media.dart';
 import '../services/frame_stats.dart';
 import '../services/shell_visibility.dart';
 import '../services/home_continue_preferences.dart';
@@ -30,14 +28,12 @@ import '../widgets/home/home_cell_renderers.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/home/home_feed_states.dart';
 import '../widgets/home/home_masthead.dart';
-import '../widgets/home/home_theme_button.dart';
 import '../widgets/home/home_media_card.dart';
 import '../widgets/home/home_reading_row.dart';
 import '../widgets/home/home_shelf.dart';
 import '../widgets/home/home_skeleton.dart';
 import '../widgets/home/home_tab_bar.dart';
 import '../widgets/home/ugc_story_feed.dart';
-import '../widgets/desktop_shell_scope.dart';
 import '../widgets/tab_swipe_area.dart';
 import 'cached_book_reader.dart';
 import 'category_page.dart';
@@ -194,7 +190,6 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   void initState() {
     super.initState();
-    DramaFeaturePreferences.instance.enabled.addListener(_onDramaChanged);
     final store = LibraryStore.instance;
     if (store.isInitialized) {
       _historyListenable = store.historyListenable
@@ -209,17 +204,6 @@ class _HomePageState extends ConsumerState<HomePage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(homeProvider.notifier).load();
     });
-  }
-
-  void _onDramaChanged() {
-    _tabProgress.value = 0;
-    _blocksBody = null;
-    _onLocalDataChanged();
-    final index = ref.read(homeProvider).tabIndex;
-    if (index < homeCategories.length &&
-        !DramaFeaturePreferences.allowsLabel(homeCategories[index].label)) {
-      _selectTab(0);
-    }
   }
 
   void _onLocalDataChanged() {
@@ -295,7 +279,6 @@ class _HomePageState extends ConsumerState<HomePage> {
     for (final controller in _tabScrolls.values) {
       controller.dispose();
     }
-    DramaFeaturePreferences.instance.enabled.removeListener(_onDramaChanged);
     _tabProgress.dispose();
     super.dispose();
   }
@@ -391,7 +374,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final allCategories = _categoriesOf(state);
     final visibleTabs = [
       for (var i = 0; i < allCategories.length; i++)
-        if (DramaFeaturePreferences.allowsLabel(allCategories[i].label)) i,
+        if (SupportedMedia.allowsLabel(allCategories[i].label)) i,
     ];
     final categories = [for (final index in visibleTabs) allCategories[index]];
     final selected = visibleTabs
@@ -416,8 +399,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         // 窗口再宽只把卡片放大，不会往格子里塞更多小封面。
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxWidth:
-                isWindowsDesktop || MediaQuery.sizeOf(context).width >= 840
+            maxWidth: MediaQuery.sizeOf(context).width >= 840
                 ? double.infinity
                 : 840,
           ),
@@ -425,65 +407,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             bottom: false,
             child: Column(
               children: [
-                if (isWindowsDesktop && DesktopShellScope.hasFrameOf(context))
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: palette.canvas,
-                      border: Border(bottom: BorderSide(color: palette.line)),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: homeGutter),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: ValueListenableBuilder<double>(
-                              valueListenable: _tabProgress,
-                              builder: (context, progress, _) => HomeTabBar(
-                                selectedIndex: selected,
-                                onSelect: selectVisible,
-                                categories: categories,
-                                progress: progress,
-                                showBottomBorder: false,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          const HomeThemeButton(),
-                          const SizedBox(width: 8),
-                          OutlinedButton.icon(
-                            key: const Key('home_category_button'),
-                            onPressed: _openCategory,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: palette.ink,
-                              backgroundColor: palette.surface,
-                              side: BorderSide(color: palette.line),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              minimumSize: const Size(0, 32),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            icon: Icon(
-                              LucideIcons.layout_grid,
-                              size: 15,
-                              color: palette.ink,
-                            ),
-                            label: const Text(
-                              '分类',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                else ...[
+                ...[
                   if (AppStyleTokens.of(context).isClassic)
                     HomeHero(
                       onSearch: _openSearch,
@@ -1020,10 +944,9 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   HomeCell? _visibleCell(HomeCell cell) {
-    if (DramaFeaturePreferences.visible) return cell;
-    if (!DramaFeaturePreferences.allowsLabel(cell.name)) return null;
+    if (!SupportedMedia.allowsLabel(cell.name)) return null;
     final items = cell.items
-        .where((item) => DramaFeaturePreferences.allowsKind(item.kind))
+        .where((item) => SupportedMedia.allowsKind(item.kind))
         .toList();
     final children = [for (final child in cell.children) ?_visibleCell(child)];
     if (cell.showType != kHomeCellRank &&
@@ -1045,7 +968,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   void _openItem(MediaItem item) {
-    if (!DramaFeaturePreferences.allowsKind(item.kind)) return;
+    if (!SupportedMedia.allowsKind(item.kind)) return;
     openBookDetail(context, item);
   }
 

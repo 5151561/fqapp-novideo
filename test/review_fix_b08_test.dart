@@ -7,7 +7,6 @@ import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/chapter_ideas.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
-import 'package:fqapp/services/listening_session.dart';
 
 import 'support/fakes.dart';
 
@@ -53,12 +52,9 @@ void main() {
     TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(
       AppLifecycleState.resumed,
     );
-    ListeningSession.instance.clear();
   });
 
-  tearDown(() {
-    ListeningSession.instance.clear();
-  });
+  tearDown(() {});
 
   testWidgets('chapter-end entry opens the ideas end bucket', (tester) async {
     setSingleChapterPrefs({'reader_page_mode': 'scroll'});

@@ -1,36 +1,18 @@
 import 'package:flutter/foundation.dart';
 
-import 'linux_libsecret_key_store.dart';
 import 'migrating_secure_key_storage.dart';
 import 'platform_channel.dart';
 import 'secure_key_storage.dart';
-import 'windows_dpapi_key_store.dart';
 
 /// Platform-dispatching implementation of [SecureKeyStorage]:
-///
-/// | platform | backend |
-/// |---|---|
-/// | Android | `fqapp/secure_keys` → `SecureKeyPlugin` (AndroidKeyStore AES-GCM) |
-/// | iOS | `fqapp/secure_keys` → Keychain (`SecureKeyPlugin.swift`) |
-/// | Windows | DPAPI file, [WindowsDpapiKeyStore] |
-/// | Linux | libsecret, [LinuxLibsecretKeyStore] |
-///
-/// This replaced `flutter_secure_storage` so the `win32` 5.x pin from
-/// `flutter_secure_storage_windows 3.1.2` could leave the dependency graph
-/// (#205). Key material never leaves the OS-protected store: nothing here
+/// Android only: `fqapp/secure_keys` → `SecureKeyPlugin` (AndroidKeyStore
+/// AES-GCM). Key material never leaves the OS-protected store: nothing here
 /// writes plaintext keys to preferences or to the app support directory.
 class NativeSecureKeyStorage implements SecureKeyStorage {
-  NativeSecureKeyStorage({
-    SecureKeyStorage? mobile,
-    SecureKeyStorage? windows,
-    SecureKeyStorage? linux,
-  }) : _backends = {
-         TargetPlatform.android:
-             mobile ?? const MethodChannelSecureKeyStorage(),
-         TargetPlatform.iOS: mobile ?? const MethodChannelSecureKeyStorage(),
-         TargetPlatform.windows: windows ?? WindowsDpapiKeyStore(),
-         TargetPlatform.linux: linux ?? LinuxLibsecretKeyStore(),
-       };
+  NativeSecureKeyStorage({SecureKeyStorage? mobile})
+    : _backends = {
+        TargetPlatform.android: mobile ?? const MethodChannelSecureKeyStorage(),
+      };
 
   final Map<TargetPlatform, SecureKeyStorage> _backends;
 

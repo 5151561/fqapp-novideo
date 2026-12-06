@@ -3,11 +3,9 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../models/category_front.dart';
 import '../services/api_client.dart';
-import '../services/desktop_platform.dart';
-import '../services/drama_feature_preferences.dart';
+import '../services/supported_media.dart';
 import '../services/user_facing_error.dart';
 import '../widgets/category/category_dim_rail.dart';
-import '../widgets/desktop_shell_scope.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/home/home_feed_states.dart';
 import 'search_page.dart';
@@ -96,14 +94,12 @@ class _CategoryPageState extends State<CategoryPage> {
   @override
   void initState() {
     super.initState();
-    DramaFeaturePreferences.instance.enabled.addListener(_onDramaChanged);
     _scroll.addListener(_onScroll);
     _load();
   }
 
   @override
   void dispose() {
-    DramaFeaturePreferences.instance.enabled.removeListener(_onDramaChanged);
     _scroll.dispose();
     super.dispose();
   }
@@ -112,24 +108,13 @@ class _CategoryPageState extends State<CategoryPage> {
       widget.loader?.call(tab: tab) ??
       ApiClient.instance.categoryFront(tab: tab);
 
-  void _onDramaChanged() {
-    final tabs = _front?.tabs ?? const <CategoryTab>[];
-    final fallback = _visibleChannel(tabs, _tabValue);
-    if (fallback != null && fallback != _tabValue) {
-      _load(tab: fallback);
-    } else {
-      setState(() {});
-    }
-  }
-
   int? _visibleChannel(List<CategoryTab> tabs, int target) {
     final selected = tabs.where((tab) => int.tryParse(tab.value) == target);
-    if (selected.isEmpty ||
-        DramaFeaturePreferences.allowsLabel(selected.first.name)) {
+    if (selected.isEmpty || SupportedMedia.allowsLabel(selected.first.name)) {
       return target;
     }
     return tabs
-        .where((tab) => DramaFeaturePreferences.allowsLabel(tab.name))
+        .where((tab) => SupportedMedia.allowsLabel(tab.name))
         .map((tab) => int.tryParse(tab.value))
         .nonNulls
         .firstOrNull;
@@ -248,9 +233,7 @@ class _CategoryPageState extends State<CategoryPage> {
 
   void _openSearch({String? query, String? tag}) {
     final category = switch (_tabValue) {
-      3 => SearchCategory.audio,
       5 => SearchCategory.manga,
-      6 => SearchCategory.video,
       _ => SearchCategory.book,
     };
     Navigator.of(context).push(
@@ -278,7 +261,7 @@ class _CategoryPageState extends State<CategoryPage> {
             _TopBar(
               tabs: [
                 for (final tab in front?.tabs ?? const <CategoryTab>[])
-                  if (DramaFeaturePreferences.allowsLabel(tab.name)) tab,
+                  if (SupportedMedia.allowsLabel(tab.name)) tab,
               ],
               selected: _tabValue,
               onSelect: (v) => _load(tab: int.tryParse(v) ?? 1),
@@ -357,32 +340,18 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
-    final inDesktopFrame =
-        isWindowsDesktop && DesktopShellScope.hasFrameOf(context);
     return Container(
       height: 48,
-      decoration: isWindowsDesktop
-          ? BoxDecoration(
-              color: palette.canvas,
-              border: Border(bottom: BorderSide(color: palette.line)),
-            )
-          : null,
+      decoration: null,
       child: Row(
         children: [
           // 桌面壳层顶栏已经有「← 什锦铺」，这里再放一个返回键就是两个
           // 箭头上下叠着。手机上保留官方形态。
-          if (isWindowsDesktop)
-            const SizedBox(width: 16)
-          else
-            IconButton(
-              key: const Key('category_back'),
-              icon: Icon(
-                LucideIcons.chevron_left,
-                size: 24,
-                color: palette.ink,
-              ),
-              onPressed: () => Navigator.maybePop(context),
-            ),
+          IconButton(
+            key: const Key('category_back'),
+            icon: Icon(LucideIcons.chevron_left, size: 24, color: palette.ink),
+            onPressed: () => Navigator.maybePop(context),
+          ),
           Expanded(
             child: tabs.isEmpty
                 ? const SizedBox.shrink()
@@ -418,13 +387,12 @@ class _TopBar extends StatelessWidget {
                     },
                   ),
           ),
-          if (!inDesktopFrame)
-            IconButton(
-              key: const Key('category_search'),
-              icon: Icon(LucideIcons.search, size: 20, color: palette.ink),
-              tooltip: '搜索',
-              onPressed: onSearch,
-            ),
+          IconButton(
+            key: const Key('category_search'),
+            icon: Icon(LucideIcons.search, size: 20, color: palette.ink),
+            tooltip: '搜索',
+            onPressed: onSearch,
+          ),
         ],
       ),
     );

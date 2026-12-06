@@ -21,8 +21,7 @@ bool hasCommentMention(String text) => commentMentionPattern.hasMatch(text);
 /// Token to bundled asset, extracted from the official client.
 ///
 /// The asset numbers follow `emoji_config.json`; the images are the official
-/// `drawable-xxhdpi` webp files, copied as-is like `assets/images/bubble/` and
-/// `assets/images/drama/`.
+/// `drawable-xxhdpi` webp files, copied as-is like `assets/images/bubble/`.
 const Map<String, String> commentEmojiAssets = {
   '[微笑]': 'assets/images/emoji/emoji_01.webp',
   '[偷笑]': 'assets/images/emoji/emoji_02.webp',

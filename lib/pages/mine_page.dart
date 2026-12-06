@@ -9,11 +9,9 @@ import '../models/media_item.dart';
 import '../models/reading_stats.dart';
 import '../services/app_style_tokens.dart';
 import '../services/book_open_preferences.dart';
-import '../services/desktop_platform.dart';
-import '../services/drama_feature_preferences.dart';
+import '../services/supported_media.dart';
 import '../services/library_store.dart';
 import '../services/media_history_store.dart';
-import '../widgets/desktop_shell_scope.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/home/home_shelf.dart';
 import '../widgets/mine/classic_mine_entries.dart';
@@ -47,10 +45,7 @@ class _MinePageState extends State<MinePage> {
   @override
   void initState() {
     super.initState();
-    DramaFeaturePreferences.instance.enabled.addListener(_onDramaChanged);
   }
-
-  void _onDramaChanged() => setState(() {});
 
   void _bindStore() {
     final store = LibraryStore.instance;
@@ -102,7 +97,6 @@ class _MinePageState extends State<MinePage> {
 
   @override
   void dispose() {
-    DramaFeaturePreferences.instance.enabled.removeListener(_onDramaChanged);
     _reloadTimer?.cancel();
     _historyChanges?.removeListener(_scheduleReload);
     _readTimeChanges?.removeListener(_scheduleReload);
@@ -131,80 +125,40 @@ class _MinePageState extends State<MinePage> {
   @override
   Widget build(BuildContext context) {
     final style = AppStyleTokens.of(context);
-    final inDesktopFrame =
-        isWindowsDesktop && DesktopShellScope.hasFrameOf(context);
     if (style.isClassic) {
       final palette = HomePalette.of(context);
       final today = DateUtils.dateOnly(DateTime.now());
       final rank = _stats.rank
           .where(
-            (item) => DramaFeaturePreferences.allowsKind(
-              item.entry['kind']?.toString(),
-            ),
+            (item) => SupportedMedia.allowsKind(item.entry['kind']?.toString()),
           )
           .toList();
-      if (isWindowsDesktop || TabletLayout.activeOf(context)) {
+      if (TabletLayout.activeOf(context)) {
         return Scaffold(
           backgroundColor: palette.canvas,
-          appBar: inDesktopFrame
-              ? null
-              : AppBar(
-                  title: const Text('我的'),
-                  centerTitle: false,
-                  backgroundColor: palette.canvas,
-                  surfaceTintColor: Colors.transparent,
-                  scrolledUnderElevation: 0,
-                  actions: [
-                    IconButton(
-                      key: const ValueKey('classic-mine-settings'),
-                      tooltip: '应用设置',
-                      icon: const Icon(LucideIcons.settings, size: 21),
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => const SettingsPage(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                  ],
+          appBar: AppBar(
+            title: const Text('我的'),
+            centerTitle: false,
+            backgroundColor: palette.canvas,
+            surfaceTintColor: Colors.transparent,
+            scrolledUnderElevation: 0,
+            actions: [
+              IconButton(
+                key: const ValueKey('classic-mine-settings'),
+                tooltip: '应用设置',
+                icon: const Icon(LucideIcons.settings, size: 21),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
                 ),
+              ),
+              const SizedBox(width: 4),
+            ],
+          ),
           body: LayoutBuilder(
             builder: (context, constraints) {
               final wide = constraints.maxWidth >= 960;
-              final desktopTopBar = inDesktopFrame
-                  ? Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Row(
-                        children: [
-                          Text(
-                            '我的',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              color: palette.ink,
-                            ),
-                          ),
-                          const Spacer(),
-                          IconButton(
-                            key: const ValueKey('classic-mine-settings'),
-                            tooltip: '应用设置',
-                            icon: Icon(
-                              LucideIcons.settings,
-                              size: 20,
-                              color: palette.ink,
-                            ),
-                            onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder: (_) => const SettingsPage(),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : const SizedBox.shrink();
+              final desktopTopBar = const SizedBox.shrink();
               if (wide) {
                 return ListView(
                   key: const PageStorageKey('my-page-classic'),
@@ -262,7 +216,7 @@ class _MinePageState extends State<MinePage> {
                 key: const PageStorageKey('my-page-classic'),
                 padding: EdgeInsets.fromLTRB(
                   16,
-                  inDesktopFrame ? 16 : 0,
+                  0,
                   16,
                   homeBottomClearance(context),
                 ),
@@ -338,8 +292,7 @@ class _MinePageState extends State<MinePage> {
         ),
       );
     }
-    if (isWindowsDesktop || TabletLayout.activeOf(context)) {
-      final palette = HomePalette.of(context);
+    if (TabletLayout.activeOf(context)) {
       final statsEntry = FeatureEntry(
         key: const ValueKey('mine-statistics'),
         title: '统计',
@@ -366,13 +319,6 @@ class _MinePageState extends State<MinePage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (inDesktopFrame) ...[
-                          const ArchiveMasthead(
-                            title: '我的',
-                            code: '04 / PERSONAL ARCHIVE',
-                          ),
-                          const SizedBox(height: 16),
-                        ],
                         Row(
                           key: const Key('windows-mine-two-column'),
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -407,13 +353,6 @@ class _MinePageState extends State<MinePage> {
                 key: const PageStorageKey('my-page'),
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                 children: [
-                  if (inDesktopFrame) ...[
-                    const ArchiveMasthead(
-                      title: '我的',
-                      code: '04 / PERSONAL ARCHIVE',
-                    ),
-                    const SizedBox(height: 16),
-                  ],
                   const _ArchiveIdentity(),
                   SizedBox(height: style.sectionGap),
                   statsEntry,
@@ -425,12 +364,6 @@ class _MinePageState extends State<MinePage> {
           );
         },
       );
-      if (inDesktopFrame) {
-        return Scaffold(
-          backgroundColor: palette.canvas,
-          body: buildDesktopBody(),
-        );
-      }
       return WenkuPage(
         header: const Align(
           alignment: Alignment.centerLeft,
@@ -524,7 +457,7 @@ class _LocalIdentityPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 7),
                 Text(
-                  '本地阅读档案 · 小说、短剧、漫画与听书',
+                  '本地阅读档案 · 小说、短篇与漫画',
                   style: TextStyle(
                     fontSize: 12,
                     height: 1.6,

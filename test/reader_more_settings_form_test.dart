@@ -8,7 +8,6 @@ import 'package:fqapp/widgets/app_ui/app_ui_scope.dart';
 import 'package:fqapp/widgets/reader/reader_theme.dart';
 import 'package:fqapp/widgets/reader/reader_value_slider.dart';
 import 'package:fqapp/widgets/reader/settings/reader_more_settings_sheet.dart';
-import 'package:fqapp/widgets/reader/settings/reader_settings_widgets.dart';
 
 void main() {
   for (final layout in const [
@@ -101,8 +100,6 @@ void main() {
       'reader-title-alignment-center',
       'reader-auto-turn-3',
       'reader-info-detailed',
-      'reader-narration-style-auto',
-      'reader-narration-color-auto',
     ]) {
       final target = find.byKey(ValueKey(key));
       await tester.ensureVisible(target);
@@ -165,12 +162,6 @@ void main() {
         'reader-info-detailed',
         (p) => p.readingInfoMode == ReaderInfoMode.detailed,
       ),
-      (
-        'reader-narration-style-${ReaderPreferences.narrationHighlightStyleUnderline}',
-        (p) =>
-            p.narrationHighlightStyle ==
-            ReaderPreferences.narrationHighlightStyleUnderline,
-      ),
     ]) {
       final target = find.byKey(ValueKey(key));
       await tester.ensureVisible(target);
@@ -180,24 +171,6 @@ void main() {
       expect(verify(changes.last), isTrue, reason: key);
       expect(changes.last.fontSize, preview, reason: 'prior values survive');
     }
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('archive and embedded listening keep their existing layout', (
-    tester,
-  ) async {
-    await _pumpForm(tester, style: AppThemeStyle.archive);
-    expect(tester.widget<ReaderValueSlider>(_slider('字号')).inline, isFalse);
-    expect(find.text('文字与标题'), findsNothing);
-    expect(find.text('排版'), findsOneWidget);
-
-    await _pumpForm(tester, embeddedListening: true);
-    expect(find.byType(ReaderSettingsFormLayout), findsNothing);
-    expect(find.byType(ReaderValueSlider), findsNothing);
-    expect(find.text('跟随翻页'), findsOneWidget);
-    expect(find.text('朗读句高亮'), findsOneWidget);
-    final style = find.byKey(const ValueKey('reader-narration-style-auto'));
-    expect(tester.getSize(style).height, lessThan(48));
     expect(tester.takeException(), isNull);
   });
 
@@ -232,7 +205,6 @@ Future<void> _pumpForm(
   ReaderPreferences initial = const ReaderPreferences(),
   AppThemeStyle style = AppThemeStyle.classic,
   ValueChanged<ReaderPreferences>? onChanged,
-  bool embeddedListening = false,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -243,10 +215,7 @@ Future<void> _pumpForm(
   final sheet = ReaderMoreSettingsSheet(
     initialValue: initial,
     onChanged: onChanged ?? (_) {},
-    embedded: embeddedListening,
-    category: embeddedListening
-        ? ReaderBehaviorCategory.listening
-        : ReaderBehaviorCategory.all,
+    category: ReaderBehaviorCategory.all,
   );
   await tester.pumpWidget(
     MaterialApp(
@@ -266,12 +235,7 @@ Future<void> _pumpForm(
         ),
       ),
       home: Scaffold(
-        body: Align(
-          alignment: Alignment.bottomCenter,
-          child: embeddedListening
-              ? SingleChildScrollView(child: sheet)
-              : sheet,
-        ),
+        body: Align(alignment: Alignment.bottomCenter, child: sheet),
       ),
     ),
   );

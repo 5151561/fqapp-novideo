@@ -31,7 +31,6 @@ import 'package:fqapp/widgets/reader/reader_directory_sheet.dart';
 import 'package:fqapp/widgets/reader/reader_find_panel.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
-import 'package:fqapp/widgets/reader/reader_paragraph_menu.dart';
 import 'package:fqapp/widgets/reader/reader_theme.dart';
 import 'package:fqapp/widgets/reader/settings/reader_settings_widgets.dart';
 
@@ -1681,185 +1680,7 @@ void main() {
     });
   });
 
-  group('选区工具条', () {
-    testWidgets('classic bar is the flat dark arrow bar with all actions', (
-      tester,
-    ) async {
-      final store = await _style(AppThemeStyle.classic);
-      final fired = <ReaderParagraphAction>[];
-      tester.view.physicalSize = const Size(320, 640);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(
-        AppUiHost(
-          store: store,
-          home: Builder(
-            builder: (context) => MediaQuery(
-              data: MediaQuery.of(
-                context,
-              ).copyWith(textScaler: const TextScaler.linear(3)),
-              child: Scaffold(
-                body: Center(
-                  child: ReaderParagraphMenu(
-                    underlined: false,
-                    paragraphScoped: true,
-                    showListening: true,
-                    showBookmark: true,
-                    showAi: true,
-                    onAction: fired.add,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byKey(const ValueKey('reader-selection-classic-bar')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('reader-selection-glass-bar')),
-        findsNothing,
-      );
-      for (final key in const [
-        'reader-action-listen',
-        'reader-action-copy',
-        'reader-action-underline',
-        'reader-action-bookmark',
-        'reader-action-missed',
-      ]) {
-        expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
-      }
-      // Narrow + large text: the row scrolls instead of clipping a handle.
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('reader-selection-classic-bar')),
-          matching: find.byType(SingleChildScrollView),
-        ),
-        findsOneWidget,
-      );
-      await tester.tap(find.byKey(const ValueKey('reader-action-copy')));
-      expect(fired, [ReaderParagraphAction.copy]);
-      expect(tester.takeException(), isNull);
-    });
-
-    test('classic geometry uses the 60x48 item and the arrow allowance', () {
-      const view = Size(320, 640);
-      const safe = EdgeInsets.zero;
-      // Five actions, below the anchor: width clamped to the viewport and the
-      // top is the anchor plus the arrow tip.
-      final (below, isBelow) = ReaderParagraphMenu.resolvePosition(
-        anchor: const Offset(160, 400),
-        topAnchor: const Offset(0, 300),
-        paragraphScoped: true,
-        view: view,
-        safeArea: safe,
-        underlined: false,
-        showListening: true,
-        showBookmark: true,
-        showAi: true,
-        classic: true,
-      );
-      expect(isBelow, isTrue);
-      expect(below.dx, 10);
-      expect(below.dy, 408);
-
-      // Flipped above a tall selection: 64dp bar + 8dp arrow + clearance.
-      final (above, isAbove) = ReaderParagraphMenu.resolvePosition(
-        anchor: const Offset(160, 560),
-        topAnchor: const Offset(0, 500),
-        paragraphScoped: true,
-        view: view,
-        safeArea: safe,
-        underlined: false,
-        showListening: true,
-        showBookmark: true,
-        showAi: true,
-        classic: true,
-      );
-      expect(isAbove, isFalse);
-      expect(above.dy, 418);
-
-      // Archive maths are untouched (52dp bar, no layout arrow).
-      final (archive, archiveBelow) = ReaderParagraphMenu.resolvePosition(
-        anchor: const Offset(160, 400),
-        paragraphScoped: true,
-        view: view,
-        safeArea: safe,
-        underlined: false,
-        showBookmark: true,
-        showAi: true,
-      );
-      expect(archiveBelow, isTrue);
-      expect(archive.dy, 408);
-    });
-  });
-
-  testWidgets(
-    'classic bar honours the caller maxWidth and scrolls to the last action',
-    (tester) async {
-      final store = await _style(AppThemeStyle.classic);
-      final fired = <ReaderParagraphAction>[];
-      tester.view.physicalSize = const Size(400, 700);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(
-        AppUiHost(
-          store: store,
-          home: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: 160,
-                child: ReaderParagraphMenu(
-                  maxWidth: 160,
-                  showListening: true,
-                  showBookmark: true,
-                  showAi: true,
-                  onAction: fired.add,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final bar = find.byKey(const ValueKey('reader-selection-classic-bar'));
-      // MediaQuery is 400 wide, the local overlay slot only 160: the renderer
-      // must clamp to the caller's width, not the window.
-      expect(tester.getSize(bar).width, lessThanOrEqualTo(160));
-      final row = find.descendant(
-        of: bar,
-        matching: find.byType(SingleChildScrollView),
-      );
-      await tester.drag(row, const Offset(-260, 0));
-      await tester.pumpAndSettle();
-      final last = find.byKey(const ValueKey('reader-action-missed'));
-      expect(last.hitTestable(), findsOneWidget);
-      await tester.tap(last);
-      expect(fired, [ReaderParagraphAction.missedChange]);
-
-      // resolvePosition keeps the same clamped width for the local view.
-      final (position, _) = ReaderParagraphMenu.resolvePosition(
-        anchor: const Offset(80, 300),
-        paragraphScoped: true,
-        view: const Size(180, 600),
-        safeArea: EdgeInsets.zero,
-        underlined: false,
-        showListening: true,
-        showBookmark: true,
-        showAi: true,
-        classic: true,
-      );
-      expect(position.dx, 10);
-      expect(tester.takeException(), isNull);
-    },
-  );
+  group('选区工具条', () {});
 
   testWidgets('经典主题长按段落：窄屏大字号下用 classic 工具条复制', (tester) async {
     final store = await _style(AppThemeStyle.classic);
@@ -1904,7 +1725,6 @@ void main() {
       findsNothing,
     );
     for (final key in const [
-      'reader-action-listen',
       'reader-action-copy',
       'reader-action-underline',
       'reader-action-bookmark',

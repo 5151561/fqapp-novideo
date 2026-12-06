@@ -1,7 +1,6 @@
-import '../services/drama_feature_preferences.dart';
+import '../services/supported_media.dart';
 import '../widgets/tablet_layout.dart';
 import '../widgets/desktop_chapter_sidebar.dart';
-import '../services/desktop_platform.dart';
 import '../services/fanqie_sync_service.dart';
 import 'dart:async';
 
@@ -14,11 +13,9 @@ import '../models/book_comment.dart';
 import '../models/book_detail.dart';
 import '../models/media_item.dart';
 import '../models/media_description.dart';
-import '../models/series_detail.dart';
 import '../models/shuqi_book.dart';
 import '../services/api_client.dart';
 import '../services/app_theme_style.dart';
-import '../services/audio_history.dart';
 import '../services/book_open_preferences.dart';
 import '../services/catalogue_order_preferences.dart';
 import '../services/chapter_cache_store.dart';
@@ -27,11 +24,9 @@ import '../services/connectivity_status.dart';
 import '../services/library_store.dart';
 import '../services/media_history_store.dart';
 import '../services/player_history.dart';
-import '../services/platform_capabilities.dart';
 import '../services/reader_history.dart';
 import '../services/shelf_store.dart';
 import '../services/user_facing_error.dart';
-import '../services/video_catalogue.dart';
 import '../widgets/app_ui/app_ui_scope.dart';
 import '../widgets/app_ui/content_anchor.dart';
 import '../widgets/detail/classic_detail_directory_section.dart';
@@ -44,7 +39,6 @@ import '../widgets/detail/detail_hero.dart';
 import '../widgets/detail/detail_id_row.dart';
 import '../widgets/detail/detail_reviews.dart';
 import '../widgets/detail/detail_reviews_sheet.dart';
-import '../widgets/detail/detail_sections.dart';
 import '../widgets/detail/detail_states.dart';
 import '../widgets/detail/detail_style.dart';
 import '../widgets/home/home_design.dart';
@@ -52,11 +46,9 @@ import '../widgets/home/home_media_card.dart';
 import '../widgets/home/home_shelf.dart';
 import '../widgets/media_card.dart';
 import '../widgets/wenku/wenku_ui.dart';
-import 'audio_page.dart';
 import 'author_page.dart';
 import 'cached_book_reader.dart';
 import 'comic_reader_page.dart';
-import 'player_page.dart';
 import 'reader_page.dart';
 import 'shuqi_detail_page.dart';
 import 'ai_reading/settings/ai_book_settings_page.dart';
@@ -107,9 +99,6 @@ class DetailPage extends StatefulWidget {
   directoryLoader;
   final DetailExtrasLoader? extrasLoader;
 
-  /// Series detail (cast list) for short dramas and manju. Only consulted for
-  /// video kinds; other content has no cast.
-  final Future<SeriesDetail> Function(String seriesId)? seriesLoader;
   final ReaderStore? readerStore;
 
   /// Offline chapter cache behind the download action. Injectable so tests can
@@ -129,7 +118,6 @@ class DetailPage extends StatefulWidget {
     this.detailLoader,
     this.directoryLoader,
     this.extrasLoader,
-    this.seriesLoader,
     this.readerStore,
     this.chapterCache,
     this.chapterLoader,
@@ -149,7 +137,6 @@ class DetailPage extends StatefulWidget {
 class _DetailPageState extends State<DetailPage> {
   Map<String, dynamic>? _detail;
   BookDetail? _bookDetail;
-  SeriesDetail _series = SeriesDetail.empty;
   BookCommentPage _comments = const BookCommentPage();
   bool _commentsLoadingMore = false;
   List<Chapter> _allChapters = [];
@@ -226,30 +213,20 @@ class _DetailPageState extends State<DetailPage> {
   }
 
   bool get _supported => kindLabels.containsKey(widget.item.kind);
-  bool get _isVideo => isVideoKind(widget.item.kind);
-  bool get _isAudio => widget.item.kind == 'audio';
   bool get _isManga => widget.item.kind == 'manga';
   bool get _isBook => widget.item.kind == 'book';
   String get _contentId => widget.item.seriesId ?? widget.item.id;
-  String get _chapterUnit => _isVideo
-      ? '集'
-      : _isManga
-      ? '话'
-      : '章';
+  String get _chapterUnit => _isManga ? '话' : '章';
 
   /// Archives header title per content kind; follows the kind labels (小说详情,
-  /// 短剧详情, etc.).
+  /// 漫画详情, etc.).
   String get _pageTitle => '${kindLabels[widget.item.kind] ?? '小说'}详情';
 
   /// Source label on the identity block: the fqapp catalogue is 番茄's, and
-  /// short dramas/manju/comics are not "小说".
+  /// comics are not "小说".
   String get _sourceLabel => '番茄${kindLabels[widget.item.kind] ?? '小说'}';
 
-  String get _readLabel => switch (widget.item.kind) {
-    'video' || 'manju' => _resumeIndex == null ? '开始观看' : '继续观看',
-    'audio' => _resumeIndex == null ? '开始收听' : '继续收听',
-    _ => _resumeIndex == null ? '开始阅读' : '继续阅读',
-  };
+  String get _readLabel => _resumeIndex == null ? '开始阅读' : '继续阅读';
 
   /// The primary pill names what it will open, e.g. `继续阅读 · 第205章`;
   /// without progress it keeps the plain CTA.
@@ -257,7 +234,6 @@ class _DetailPageState extends State<DetailPage> {
     final index = _resumeIndex;
     if (index == null || _allChapters.isEmpty) return _readLabel;
     final chapter = _allChapters[index.clamp(0, _allChapters.length - 1)];
-    if (_isVideo && !chapter.hasKnownIndex) return '$_readLabel · 当前视频';
     return '$_readLabel · ${_chapterNumber(chapter.title)}';
   }
 
@@ -276,9 +252,7 @@ class _DetailPageState extends State<DetailPage> {
     return () => _openAuthor(author.id, author.name);
   }
 
-  /// 是否已在本地书架。以 [ShelfStore] 为准，写入后由它的 listenable 触发重绘；
-  /// 短剧/漫剧官方用的是「追剧」，这里统一沿用「加入书架」，与听书页和书架页
-  /// 的文案保持一致。
+  /// 是否已在本地书架。以 [ShelfStore] 为准，写入后由它的 listenable 触发重绘。
   bool get _inShelf => ShelfStore.instance.containsItem(widget.item);
 
   Future<void> _toggleShelf() async {
@@ -322,8 +296,7 @@ class _DetailPageState extends State<DetailPage> {
   @override
   void initState() {
     super.initState();
-    DramaFeaturePreferences.instance.enabled.addListener(_onDramaChanged);
-    _tab = _isVideo ? '短剧' : kindLabels[widget.item.kind] ?? '小说';
+    _tab = kindLabels[widget.item.kind] ?? '小说';
     // A whole-book download outlives this page: coming back re-attaches to the
     // same batch instead of starting a second one.
     final active = WholeBookDownload.active;
@@ -335,7 +308,7 @@ class _DetailPageState extends State<DetailPage> {
         active.addListener(_onDownloadChanged);
       }
     }
-    if (DramaFeaturePreferences.allowsKind(widget.item.kind)) _load();
+    if (SupportedMedia.allowsKind(widget.item.kind)) _load();
     unawaited(_loadCatalogueOrder());
   }
 
@@ -367,7 +340,6 @@ class _DetailPageState extends State<DetailPage> {
 
   @override
   void dispose() {
-    DramaFeaturePreferences.instance.enabled.removeListener(_onDramaChanged);
     _anchors.detach();
     _scroll.dispose();
     final download = _download;
@@ -377,19 +349,6 @@ class _DetailPageState extends State<DetailPage> {
       WholeBookDownload.release(download);
     }
     super.dispose();
-  }
-
-  void _onDramaChanged() {
-    if (!_isVideo) return;
-    if (DramaFeaturePreferences.visible) {
-      unawaited(_load());
-    } else {
-      ++_loadGeneration;
-      ++_directoryRetryGeneration;
-      ++_openGeneration;
-      ++_historyGeneration;
-      setState(() {});
-    }
   }
 
   Future<void> _load() async {
@@ -406,7 +365,6 @@ class _DetailPageState extends State<DetailPage> {
         _reviewsError = null;
         _detail = null;
         _bookDetail = null;
-        _series = SeriesDetail.empty;
         _comments = const BookCommentPage();
         _commentsLoadingMore = false;
         _allChapters = const [];
@@ -430,54 +388,21 @@ class _DetailPageState extends State<DetailPage> {
     // 对着骨架屏等到目录请求超时。联网时直接返回，在线路径一次缓存都不查。
     unawaited(_resolveCachedCatalogue(generation));
 
-    final offlineVideo =
-        _isVideo &&
-        widget.detailLoader == null &&
-        widget.directoryLoader == null &&
-        await videoNetworkIsOffline(probe: widget.connectivity);
-    if (!mounted || generation != _loadGeneration) return;
-
-    // Detail and directory are independent. Short-drama IDs sometimes do
-    // not have a legacy book-detail record, but their episode list is still
-    // perfectly playable. Start both before awaiting either so the page waits
-    // for the slower request, not the sum of both request times.
+    // Detail and directory are independent. Start both before awaiting either
+    // so the page waits for the slower request, not the sum of both request
+    // times.
     final detailFuture = _capture(
-      offlineVideo
-          ? Future<Map<String, dynamic>>.error(
-              const ApiException('当前离线，详情暂不可用'),
-            )
-          : (widget.detailLoader ?? ApiClient.instance.detail)(
-              _contentId,
-              tab: _tab,
-            ),
+      (widget.detailLoader ?? ApiClient.instance.detail)(_contentId, tab: _tab),
     );
     final directoryFuture = _capture(
-      _isVideo
-          ? loadVideoCatalogue(
-              seriesId: _contentId,
-              tab: _tab,
-              episodeId: widget.item.episodeId,
-              title: widget.item.title,
-              loader: widget.directoryLoader == null
-                  ? null
-                  : () => widget.directoryLoader!(_contentId, tab: _tab),
-            ).then((episodes) => [episodes])
-          : (widget.directoryLoader ?? ApiClient.instance.directoryChapters)(
-              _contentId,
-              tab: _tab,
-            ),
+      (widget.directoryLoader ?? ApiClient.instance.directoryChapters)(
+        _contentId,
+        tab: _tab,
+      ),
     );
-    // Reviews and cast are cosmetic: they load alongside and never gate the
-    // page. Each keeps its own inline error so a failure is visible and
-    // retryable in its own section.
-    final extrasFuture = _capture(
-      offlineVideo
-          ? Future.value(const DetailExtras())
-          : _loadExtras(_contentId),
-    );
-    final seriesFuture = _isVideo && !offlineVideo
-        ? _capture((widget.seriesLoader ?? _defaultSeries)(_contentId))
-        : null;
+    // Reviews are cosmetic: they load alongside and never gate the page. They
+    // keep their own inline error so a failure is visible and retryable.
+    final extrasFuture = _capture(_loadExtras(_contentId));
     final detailResult = await detailFuture;
     final directoryResult = await directoryFuture;
     if (!mounted || generation != _loadGeneration) return;
@@ -530,14 +455,6 @@ class _DetailPageState extends State<DetailPage> {
     unawaited(_maybeAutoOpenReader());
 
     await _applyExtras(extrasFuture, generation);
-    if (!mounted || generation != _loadGeneration) return;
-
-    if (seriesFuture == null) return;
-    final series = await seriesFuture;
-    if (!mounted || generation != _loadGeneration) return;
-    if (series.value case final SeriesDetail loaded) {
-      setState(() => _series = loaded);
-    }
   }
 
   /// Applies the review payload or records its own section error.
@@ -679,30 +596,19 @@ class _DetailPageState extends State<DetailPage> {
     }
   }
 
-  /// Same offline rule as [_loadExtras]: an injected loader means the caller
-  /// drives its own data.
-  Future<SeriesDetail> _defaultSeries(String seriesId) {
-    if (widget.detailLoader != null || widget.directoryLoader != null) {
-      return Future.value(SeriesDetail.empty);
-    }
-    return ApiClient.instance.seriesDetail(seriesId);
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (!DramaFeaturePreferences.allowsKind(widget.item.kind)) {
+    if (!SupportedMedia.allowsKind(widget.item.kind)) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(child: Text('短剧功能已关闭')),
+        body: const Center(child: Text('暂不支持该类型内容')),
       );
     }
     final palette = HomePalette.of(context);
     final style = AppUiScope.of(context);
     _anchors.noteLayoutStyle(style);
     final classic = style == AppThemeStyle.classic;
-    final desktop =
-        (isWindowsDesktop && MediaQuery.sizeOf(context).width >= 700) ||
-        TabletLayout.activeOf(context, minWidth: 840);
+    final desktop = false || TabletLayout.activeOf(context, minWidth: 840);
     final overlay =
         (palette.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
             .copyWith(
@@ -717,9 +623,7 @@ class _DetailPageState extends State<DetailPage> {
         value: overlay,
         child: Scaffold(
           backgroundColor: palette.canvas,
-          appBar: isWindowsDesktop
-              ? null
-              : AppBar(title: Text(widget.item.title)),
+          appBar: AppBar(title: Text(widget.item.title)),
           body: _desktopBody(palette),
         ),
       );
@@ -740,7 +644,6 @@ class _DetailPageState extends State<DetailPage> {
   }
 
   /// Upstream `_header`: archive bar with the back action and the cache entry.
-  /// fqapp also keeps the audio entry here (its detail page owns 听书).
   Widget _archiveHeader(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) => ArchiveHeaderBar(
       leading: GlassIconButton(
@@ -776,13 +679,6 @@ class _DetailPageState extends State<DetailPage> {
                 ),
               ),
             ),
-          ),
-        if (_isBook)
-          GlassIconButton(
-            key: const Key('detail_action_听书'),
-            icon: CupertinoIcons.headphones,
-            label: '听书',
-            onPressed: _openListening,
           ),
         if (_isBook)
           GlassIconButton(
@@ -985,10 +881,6 @@ class _DetailPageState extends State<DetailPage> {
             const SizedBox(height: 24),
             DetailInlineError(message: _detailError!, onRetry: _load),
           ],
-          if (_series.cast.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            DetailCastRow(cast: _series.cast),
-          ],
           if (hasReviews || _reviewsError != null) ...[
             const SizedBox(height: 30),
             KeyedSubtree(
@@ -1033,9 +925,6 @@ class _DetailPageState extends State<DetailPage> {
 
   /// `5 卷 · 146 章` — the one place the catalogue count appears.
   String get _directoryCountLabel {
-    if (_isVideo && !hasCompleteEpisodeCatalogue(_allChapters)) {
-      return _allChapters.isEmpty ? '暂无目录' : '完整目录暂不可用';
-    }
     final volumes = _volumes.where((volume) => volume.title.isNotEmpty).length;
     return '${volumes > 0 ? '$volumes 卷 · ' : ''}${_allChapters.length} $_chapterUnit';
   }
@@ -1044,11 +933,7 @@ class _DetailPageState extends State<DetailPage> {
   /// ported heading; upstream's separate resume box would duplicate it.
   Widget? get _archiveProgress {
     final index = _resumeIndex;
-    if (index == null ||
-        _allChapters.isEmpty ||
-        (_isVideo && !hasCompleteEpisodeCatalogue(_allChapters))) {
-      return null;
-    }
+    if (index == null || _allChapters.isEmpty) return null;
     final number = (index + 1).clamp(1, _allChapters.length);
     final percent = (number / _allChapters.length * 100).round();
     final time = _resumeTimeLabel();
@@ -1232,18 +1117,6 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  Widget _desktopWorkspaceListenButton(HomePalette palette) =>
-      OutlinedButton.icon(
-        key: const Key('detail_listen_button_desktop'),
-        onPressed: _loading || _allChapters.isEmpty ? null : _openListening,
-        style: detailOutlineButtonStyle(
-          palette,
-          minimumSize: const Size(108, 44),
-        ),
-        icon: const Icon(LucideIcons.headphones, size: 16),
-        label: const Text('听书'),
-      );
-
   Widget _desktopWorkspaceDownloadButton(HomePalette palette) =>
       OutlinedButton.icon(
         key: const Key('detail_download_button_desktop'),
@@ -1283,13 +1156,7 @@ class _DetailPageState extends State<DetailPage> {
           primary,
           if (_isBook) ...[
             const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(child: _desktopWorkspaceListenButton(palette)),
-                const SizedBox(width: 8),
-                Expanded(child: _desktopWorkspaceDownloadButton(palette)),
-              ],
-            ),
+            _desktopWorkspaceDownloadButton(palette),
           ],
         ],
       );
@@ -1299,8 +1166,6 @@ class _DetailPageState extends State<DetailPage> {
       children: [
         SizedBox(width: 204, child: primary),
         if (_isBook) ...[
-          const SizedBox(width: 8),
-          _desktopWorkspaceListenButton(palette),
           const SizedBox(width: 8),
           _desktopWorkspaceDownloadButton(palette),
         ],
@@ -1371,11 +1236,6 @@ class _DetailPageState extends State<DetailPage> {
                     ),
                   ),
           ),
-          if (_series.cast.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(homeGutter, 18, homeGutter, 0),
-              child: DetailCastRow(cast: _series.cast),
-            ),
           const SizedBox(height: 18),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -1568,21 +1428,6 @@ class _DetailPageState extends State<DetailPage> {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      key: const Key('detail_listen_button_desktop'),
-                      onPressed: _loading || _allChapters.isEmpty
-                          ? null
-                          : _openListening,
-                      style: detailOutlineButtonStyle(
-                        palette,
-                        minimumSize: const Size.fromHeight(44),
-                      ),
-                      icon: const Icon(LucideIcons.headphones, size: 16),
-                      label: const Text('听书'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton.icon(
                       key: const Key('detail_download_button_desktop'),
@@ -1800,11 +1645,6 @@ class _DetailPageState extends State<DetailPage> {
             onExpandedChanged: _setSynopsisExpanded,
           ),
         ],
-        if (_series.cast.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(homeGutter, 18, homeGutter, 0),
-            child: DetailCastRow(cast: _series.cast),
-          ),
       ],
     );
     if (!desktop) return section;
@@ -2042,44 +1882,6 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  /// Opens the listening page for the same work, starting where the saved
-  /// audio progress left off.
-  Future<void> _openListening() async {
-    if (_allChapters.isEmpty || _opening) return;
-    final generation = ++_openGeneration;
-    setState(() => _opening = true);
-    try {
-      // Listening progress lives in the audio scope, even when the entry
-      // being browsed is the text edition of the same book.
-      final store = widget.readerStore ?? LibraryStore.instance;
-      Map<String, dynamic>? saved;
-      try {
-        saved = await AudioHistory(store).load(_contentId);
-      } catch (_) {
-        // History is optional. Its absence must not block opening a book.
-        saved = null;
-      }
-      if (!mounted || generation != _openGeneration || _allChapters.isEmpty) {
-        return;
-      }
-      final index = resumeAudioChapterIndex(saved, _allChapters) ?? 0;
-      await _push(
-        AudioPage(
-          bookId: _contentId,
-          title: widget.item.title,
-          cover: widget.item.cover,
-          historyStore: widget.readerStore,
-          chapters: _allChapters,
-          startIndex: index,
-        ),
-      );
-    } finally {
-      if (mounted && generation == _openGeneration) {
-        setState(() => _opening = false);
-      }
-    }
-  }
-
   /// Starts — or, while a batch runs, stops — the whole-book download.
   ///
   /// The range sheet stays with the reader, where picking a batch size still
@@ -2231,21 +2033,16 @@ class _DetailPageState extends State<DetailPage> {
   Future<Map<String, dynamic>?> _readSavedRecord() async {
     final store = widget.readerStore ?? LibraryStore.instance;
     try {
-      final saved = switch (widget.item.kind) {
-        'video' || 'manju' => await PlayerHistory(store).load(_contentId),
-        'audio' => await AudioHistory(store).load(_contentId),
-        'manga' => await ReaderHistory(
-          scopedHistoryStore(store, 'manga'),
-        ).load(_contentId),
-        _ => await ReaderHistory(store).load(_contentId),
-      };
-      if (saved?['kind'] != null &&
-          saved?['kind'] != widget.item.kind &&
-          !(_isVideo && isVideoKind(saved!['kind'].toString()))) {
+      final saved = _isManga
+          ? await ReaderHistory(
+              scopedHistoryStore(store, 'manga'),
+            ).load(_contentId)
+          : await ReaderHistory(store).load(_contentId);
+      if (saved?['kind'] != null && saved?['kind'] != widget.item.kind) {
         return null;
       }
       // Legacy text-reading records sometimes encode the chapter ID as a number.
-      return !_isVideo && saved != null
+      return saved != null
           ? {
               ...saved,
               if (saved['chapterId'] != null)
@@ -2258,9 +2055,8 @@ class _DetailPageState extends State<DetailPage> {
     }
   }
 
-  int? _savedIndex(Map<String, dynamic>? saved) => _isAudio
-      ? resumeAudioChapterIndex(saved, _allChapters)
-      : resumeEpisodeIndex(saved, _allChapters);
+  int? _savedIndex(Map<String, dynamic>? saved) =>
+      resumeEpisodeIndex(saved, _allChapters);
 
   Future<void> _refreshResume() async {
     final generation = ++_historyGeneration;
@@ -2397,42 +2193,14 @@ class _DetailPageState extends State<DetailPage> {
   }
 
   Future<void> _openChapter(Chapter chapter, {bool replace = false}) async {
-    if (!DramaFeaturePreferences.allowsKind(widget.item.kind)) return;
+    if (!SupportedMedia.allowsKind(widget.item.kind)) return;
     // An explicit chapter selection supersedes any pending resume lookup.
     ++_openGeneration;
     ++_historyGeneration;
     if (_opening) setState(() => _opening = false);
-    if (_isVideo && !supportsVideoPlayback) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('当前平台暂不支持视频播放')));
-      return;
-    }
     final index = _allChapters.indexWhere((c) => c.itemId == chapter.itemId);
     final startIndex = index < 0 ? 0 : index;
     final page = switch (widget.item.kind) {
-      'video' || 'manju' => PlayerPage(
-        bookId: _contentId,
-        kind: widget.item.kind,
-        title: widget.item.title,
-        cover: widget.item.cover,
-        historyStore: widget.readerStore,
-        eps: _allChapters,
-        startIndex: startIndex,
-        // 搜索→详情页→播放与短剧页同源（kind 已是 video/manju），不传
-        // shortSeries 会让长按面板/弹幕/剧评/已看标记/清晰度整组失效
-        // （它们都挂在 PlayerPage.shortSeries 门上）。
-        shortSeries: true,
-      ),
-      'audio' => AudioPage(
-        bookId: _contentId,
-        title: widget.item.title,
-        cover: widget.item.cover,
-        historyStore: widget.readerStore,
-        chapters: _allChapters,
-        startIndex: startIndex,
-        resumeSession: false,
-      ),
       'manga' => ComicReaderPage(
         bookId: _contentId,
         title: widget.item.title,
@@ -2518,7 +2286,7 @@ class _DetailPageState extends State<DetailPage> {
 
 /// 点书卡片的统一入口：默认进详情页；用户开了设置 → 阅读 →「点书直达阅读器」
 /// 时，详情页加载完目录后自动按上次进度进阅读器（小说/漫画），返回时回到点书
-/// 的页面。听书/短剧与加载失败时仍停留在详情页。
+/// 的页面。加载失败时仍停留在详情页。
 ///
 /// [entry] 决定用哪条偏好（issue #103）：书架、阅读历史这类「我的书」入口要显式
 /// 传 [BookOpenEntry.shelf]，发现入口用默认值即可。调用方不要再直接
@@ -2528,7 +2296,7 @@ Future<void> openBookDetail(
   MediaItem item, {
   BookOpenEntry entry = BookOpenEntry.discover,
 }) async {
-  if (!DramaFeaturePreferences.allowsKind(item.kind)) return;
+  if (!SupportedMedia.allowsKind(item.kind)) return;
   // 书旗条目走自己的详情页：它的 bookId 是另一套命名空间，番茄的 DetailPage
   // 会拿这个 id 去查番茄接口，必然查不到。
   if (isShuqiItem(item)) {
@@ -2546,7 +2314,7 @@ Future<void> openBookDetail(
   }
   final preferences = BookOpenPreferences.instance;
   await preferences.load();
-  if (!context.mounted || !DramaFeaturePreferences.allowsKind(item.kind)) {
+  if (!context.mounted || !SupportedMedia.allowsKind(item.kind)) {
     return;
   }
   await Navigator.push(

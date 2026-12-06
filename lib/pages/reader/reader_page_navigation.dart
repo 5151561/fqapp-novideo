@@ -31,7 +31,6 @@ extension _ReaderPageNavigation on _ReaderPageState {
     }
     if (_chapterLocalFraction == null) return;
     _stopAutoTurn();
-    _takeOverListening();
     _closeSelectionBar(clearSelection: true);
     _clearLocationHighlight();
     _saveTimer?.cancel();
@@ -317,7 +316,6 @@ extension _ReaderPageNavigation on _ReaderPageState {
       _showMessage('目录中已找不到这条书签的章节');
       return;
     }
-    _takeOverListening();
     if (target != _index) {
       await _jumpToChapter(target, navigationGeneration: generation);
     }
@@ -348,7 +346,6 @@ extension _ReaderPageNavigation on _ReaderPageState {
   Future<void> _landAtOffset(int offset, {int? end}) async {
     final layout = _chapterLayout;
     if (layout == null || !_progressReady || _loading) return;
-    _takeOverListening();
     _closeSelectionBar(clearSelection: true);
     final start = offset.clamp(0, layout.textLength);
     if (_paged) {

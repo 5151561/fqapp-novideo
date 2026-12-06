@@ -23,7 +23,7 @@ import '../services/app_log.dart';
 import '../services/logging/log_export.dart';
 import '../services/logging/log_viewer_controller.dart';
 import '../services/book_txt_export.dart';
-import '../services/playlet_share.dart';
+import '../services/system_share.dart';
 import '../widgets/app_ui/app_ui_scope.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/home/home_sheet.dart';
@@ -350,11 +350,6 @@ class _LogViewerPageState extends State<LogViewerPage>
     _jumpToLatest();
   }
 
-  void _togglePlayerOnly(bool selected) {
-    _logs.setPlayerOnly(selected);
-    _jumpToLatest();
-  }
-
   void _clearLevel() {
     _logs.setFilters(LogFilterSelection(timeWindow: _logs.filters.timeWindow));
     _jumpToLatest();
@@ -410,12 +405,10 @@ class _LogViewerPageState extends State<LogViewerPage>
                 controller: _searchController,
                 query: _logs.query,
                 source: _logs.source,
-                playerOnly: _logs.playerOnly,
                 filters: _logs.filters,
                 onQueryChanged: _changeQuery,
                 onPickFilters: _pickFilters,
                 onSelectSource: _selectSource,
-                onTogglePlayerOnly: _togglePlayerOnly,
                 onClearLevel: _clearLevel,
                 onClearTimeWindow: _clearTimeWindow,
               ),

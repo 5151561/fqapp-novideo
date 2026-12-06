@@ -170,20 +170,7 @@ class CoreLibraryManager {
         return false;
       }
     }
-    if (!(Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-      return false;
-    }
-    try {
-      await Process.start(
-        Platform.resolvedExecutable,
-        Platform.executableArguments,
-        mode: ProcessStartMode.detached,
-      );
-      await SystemNavigator.pop();
-      return true;
-    } catch (_) {
-      return false;
-    }
+    return false;
   }
 
   /// Copies, validates and stages a core without changing the active runtime.
@@ -492,21 +479,6 @@ class CoreLibraryManager {
         ),
       };
     }
-    if (Platform.isWindows && ffi.Abi.current() == ffi.Abi.windowsX64) {
-      return CoreLibraryTarget.windowsX64;
-    }
-    if (Platform.isLinux && ffi.Abi.current() == ffi.Abi.linuxX64) {
-      return CoreLibraryTarget.linuxX64;
-    }
-    if (Platform.isMacOS) {
-      return switch (ffi.Abi.current()) {
-        ffi.Abi.macosArm64 => CoreLibraryTarget.macOSArm64,
-        ffi.Abi.macosX64 => CoreLibraryTarget.macOSX64,
-        _ => throw const CoreLibraryImportException(
-          CoreLibraryImportFailure.unsupportedPlatform,
-        ),
-      };
-    }
     throw const CoreLibraryImportException(
       CoreLibraryImportFailure.unsupportedPlatform,
     );
@@ -532,18 +504,7 @@ class CoreLibraryManager {
     ffi.DynamicLibrary library;
     try {
       library = ffi.DynamicLibrary.open(path);
-    } catch (error) {
-      final message = error.toString().toLowerCase();
-      if (Platform.isMacOS &&
-          (message.contains('code signature') ||
-              message.contains('signature invalid') ||
-              message.contains('not valid for use') ||
-              message.contains('library validation') ||
-              message.contains('system policy'))) {
-        throw const CoreLibraryImportException(
-          CoreLibraryImportFailure.macOSPolicy,
-        );
-      }
+    } catch (_) {
       throw const CoreLibraryImportException(
         CoreLibraryImportFailure.loadRejected,
       );
@@ -554,16 +515,6 @@ class CoreLibraryManager {
         'frb_dart_fn_deliver_output',
       ];
       if (required.any((symbol) => !library.providesSymbol(symbol))) {
-        throw const CoreLibraryImportException(
-          CoreLibraryImportFailure.incompatible,
-        );
-      }
-      if ((Platform.isWindows || Platform.isLinux || Platform.isMacOS) &&
-          const [
-            'fq_desktop_media_open',
-            'fq_desktop_media_free',
-            'fq_desktop_media_close',
-          ].any((symbol) => !library.providesSymbol(symbol))) {
         throw const CoreLibraryImportException(
           CoreLibraryImportFailure.incompatible,
         );
@@ -584,18 +535,6 @@ class CoreLibraryManager {
     } on CoreLibraryImportException {
       rethrow;
     } catch (error) {
-      if (Platform.isMacOS) {
-        final message = error.toString().toLowerCase();
-        if (message.contains('code signature') ||
-            message.contains('signature invalid') ||
-            message.contains('not valid for use') ||
-            message.contains('library validation') ||
-            message.contains('system policy')) {
-          throw const CoreLibraryImportException(
-            CoreLibraryImportFailure.macOSPolicy,
-          );
-        }
-      }
       throw const CoreLibraryImportException(
         CoreLibraryImportFailure.incompatible,
       );
@@ -605,40 +544,8 @@ class CoreLibraryManager {
   }
 
   Future<void> _setReadOnly(File file, bool readOnly) async {
-    if (Platform.isWindows) {
-      final kernel32 = ffi.DynamicLibrary.open('kernel32.dll');
-      final getAttributes = kernel32
-          .lookupFunction<
-            ffi.Uint32 Function(ffi.Pointer<Utf16>),
-            int Function(ffi.Pointer<Utf16>)
-          >('GetFileAttributesW');
-      final setAttributes = kernel32
-          .lookupFunction<
-            ffi.Int32 Function(ffi.Pointer<Utf16>, ffi.Uint32),
-            int Function(ffi.Pointer<Utf16>, int)
-          >('SetFileAttributesW');
-      final path = file.path.toNativeUtf16();
-      try {
-        final attributes = getAttributes(path);
-        if (attributes == 0xffffffff) {
-          throw const FileSystemException('attributes');
-        }
-        final updated = readOnly ? attributes | 0x1 : attributes & ~0x1;
-        if (setAttributes(path, updated) == 0) {
-          throw const FileSystemException('attributes');
-        }
-      } finally {
-        calloc.free(path);
-        kernel32.close();
-      }
-      return;
-    }
     final chmodLibrary = ffi.DynamicLibrary.open(
-      Platform.isAndroid
-          ? 'libc.so'
-          : Platform.isLinux
-          ? 'libc.so.6'
-          : 'libSystem.B.dylib',
+      Platform.isAndroid ? 'libc.so' : 'libSystem.B.dylib',
     );
     final chmod = chmodLibrary
         .lookupFunction<

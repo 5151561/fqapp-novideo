@@ -31,17 +31,8 @@ import zlib
 REQUIRED_LIBRARIES_BY_ABI = {
     "arm64-v8a": {
         "lib/arm64-v8a/libfqapi_core.so",
-        "lib/arm64-v8a/libshortplay_crypto.so",
-        "lib/arm64-v8a/libbvc2transcode.so",
         "lib/arm64-v8a/libflutter.so",
         "lib/arm64-v8a/libapp.so",
-    },
-    "armeabi-v7a": {
-        "lib/armeabi-v7a/libfqapi_core.so",
-        "lib/armeabi-v7a/libshortplay_crypto.so",
-        "lib/armeabi-v7a/libbvc2transcode.so",
-        "lib/armeabi-v7a/libflutter.so",
-        "lib/armeabi-v7a/libapp.so",
     },
 }
 # The ARM64 set, kept for callers that predate the --abi option.
@@ -431,8 +422,8 @@ def main() -> int:
     parser.add_argument("--apk", required=True, help="Built APK to verify without modifying it")
     parser.add_argument("--abi", choices=sorted(REQUIRED_LIBRARIES_BY_ABI),
                         default="arm64-v8a",
-                        help="Native ABI the APK must contain (default: arm64-v8a). "
-                             "A split-per-ABI build is verified once per APK, each with its own ABI.")
+                        help="Native ABI the APK must contain; arm64-v8a is the only one shipped. "
+                             "Libraries under any other ABI directory fail verification.")
     parser.add_argument("--build-tools", required=True, help="Android SDK build-tools version directory")
     parser.add_argument("--report-dir", required=True, help="Directory for verification logs, JSON, and extracted libraries")
     parser.add_argument("--expected-signer-sha256", type=sha256_argument,

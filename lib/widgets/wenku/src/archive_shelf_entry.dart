@@ -129,10 +129,7 @@ String? archiveSourceLabel(MediaItem item, {required bool local}) {
   if (local) return '本地';
   if (item.source == 'shuqi') return '书旗';
   return switch (item.kind) {
-    'video' => '短剧',
-    'manju' => '漫剧',
     'manga' => '漫画',
-    'audio' => '听书',
     _ => '番茄',
   };
 }

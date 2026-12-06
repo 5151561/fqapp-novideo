@@ -12,10 +12,7 @@ import 'home_archive.dart';
 import 'home_design.dart';
 
 String homeKindLabel(String kind) => switch (kind) {
-  'video' => '短剧',
-  'manju' => '漫剧',
   'manga' => '漫画',
-  'audio' => '听书',
   _ => '小说',
 };
 

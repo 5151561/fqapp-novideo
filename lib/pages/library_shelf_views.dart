@@ -30,11 +30,11 @@ mixin _LibraryShelfViews on _LibraryShelfChrome {
         emptyBuilder: (context) => _emptyState(context),
         padding: EdgeInsets.fromLTRB(
           style.pageGutter,
-          isWindowsDesktop ? 12 : 0,
+          0,
           style.pageGutter,
-          isWindowsDesktop ? 24.0 : DockLayout.scrollPaddingOf(context),
+          DockLayout.scrollPaddingOf(context),
         ),
-        maxContentWidth: isWindowsDesktop || TabletLayout.activeOf(context)
+        maxContentWidth: TabletLayout.activeOf(context)
             ? (mode == BookCollectionMode.list ? 1080.0 : 1680.0)
             : null,
         storageKey: PageStorageKey('shelf-$_tab'),
@@ -121,27 +121,6 @@ mixin _LibraryShelfViews on _LibraryShelfChrome {
       }
       return ShelfFilteredEmptyState(
         text: '没有符合筛选的书籍',
-        onClearFilters: _clearFilters,
-      );
-    }
-    if (_tab == 2) {
-      // 只有类型筛选时沿用官方收藏空态文案（暂无短剧 / 暂无漫剧 / 暂无
-      // 收藏内容）；排序 / 阅读状态 / 来源 / 分类把结果筛空时才给
-      // 「清除筛选」出口。
-      final onlyTypeFilter =
-          _activeFilters == 0 && _category == ShelfCategory.all;
-      if (_collection.isEmpty || onlyTypeFilter) {
-        return ShelfCollectionEmptyState(
-          text: switch (_collectionFilter) {
-            'video' => '暂无短剧',
-            'manju' => '暂无漫剧',
-            _ => '暂无收藏内容',
-          },
-          onFindDrama: widget.onFindDrama,
-        );
-      }
-      return ShelfFilteredEmptyState(
-        text: '没有符合筛选的收藏',
         onClearFilters: _clearFilters,
       );
     }

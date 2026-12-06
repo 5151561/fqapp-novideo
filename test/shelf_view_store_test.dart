@@ -321,40 +321,6 @@ void main() {
     );
 
     test(
-      'category choices are per tab and only the shelf tab persists',
-      () async {
-        await store.load();
-        expect(store.categoryOf(ShelfTabScope.shelf), ShelfCategory.all);
-        expect(store.categoryOf(ShelfTabScope.history), ShelfCategory.all);
-        expect(store.categoryOf(ShelfTabScope.collection), ShelfCategory.all);
-
-        await store.setCategoryOf(ShelfTabScope.history, ShelfCategory.unfiled);
-        expect(store.categoryOf(ShelfTabScope.shelf), ShelfCategory.all);
-        expect(store.categoryOf(ShelfTabScope.history), ShelfCategory.unfiled);
-        expect(store.categoryOf(ShelfTabScope.collection), ShelfCategory.all);
-        expect(
-          (await SharedPreferences.getInstance()).getString(
-            ShelfViewStore.categoryKey,
-          ),
-          isNull,
-        );
-
-        final author = shelfAuthorCategory('张三');
-        await store.setCategoryOf(ShelfTabScope.shelf, author);
-        expect(
-          (await SharedPreferences.getInstance()).getString(
-            ShelfViewStore.categoryKey,
-          ),
-          author,
-        );
-        await expectLater(
-          store.setCategoryOf(ShelfTabScope.history, 'not a category'),
-          throwsFormatException,
-        );
-      },
-    );
-
-    test(
       'resetForTest restores defaults and forgets the loaded flag',
       () async {
         await store.setMode(BookCollectionMode.grid);

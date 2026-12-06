@@ -3,28 +3,17 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fqapp/models/audio_extra.dart';
 import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/book_detail.dart';
 import 'package:fqapp/models/chapter_ideas.dart';
-import 'package:fqapp/models/chapter_media.dart';
 import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/pages/audio_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
-import 'package:fqapp/widgets/audio/audio_sections.dart';
 import 'package:fqapp/widgets/detail/detail_reviews.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
 import 'package:fqapp/widgets/reader/reader_status_bar.dart';
 
-import 'support/controlled_player.dart';
 import 'support/fakes.dart';
 import 'support/reader_settings_nav.dart';
-
-const _track = SubtitleTrack([
-  SubtitleCue(startMs: 0, text: '第一句同步字幕'),
-  SubtitleCue(startMs: 8000, text: '第二句同步字幕'),
-]);
-const _nextTrack = SubtitleTrack([SubtitleCue(startMs: 0, text: '下一章同步字幕')]);
 
 void main() {
   setUp(() {
@@ -32,231 +21,6 @@ void main() {
     TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(
       AppLifecycleState.resumed,
     );
-  });
-
-  testWidgets('the audio cover voice button wins over the catalog tap target', (
-    tester,
-  ) async {
-    var voices = 0;
-    var catalog = 0;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: AudioBookCard(
-            bookTitle: '听书',
-            chapterTitle: '第一章',
-            onSwitch: () => voices++,
-            onOpenBook: () => catalog++,
-          ),
-        ),
-      ),
-    );
-    await tester.tapAt(
-      tester.getCenter(find.byKey(const Key('audio_cover_switch'))),
-    );
-    await tester.pump();
-    expect(voices, 1);
-    expect(catalog, 0);
-    await tester.tapAt(tester.getCenter(find.byType(AudioBookCard)));
-    await tester.pump();
-    expect(voices, 1);
-    expect(catalog, 1);
-    await tester.tap(find.byKey(const Key('audio_book_bar')));
-    await tester.pump();
-    expect(voices, 1);
-    expect(catalog, 2);
-  });
-
-  testWidgets('the audio book card keeps the portrait 3:4 cover ratio', (
-    tester,
-  ) async {
-    // Issue #85: the card feeds the novel's portrait cover (same image the
-    // detail page shows at 3:4). A near-square frame made BoxFit.cover crop
-    // the top/bottom of the cover, so the frame itself must be 3:4.
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: AudioBookCard(bookTitle: '听书', chapterTitle: '第一章'),
-        ),
-      ),
-    );
-    final ratio = tester.widget<AspectRatio>(
-      find.descendant(
-        of: find.byType(AudioBookCard),
-        matching: find.byType(AspectRatio),
-      ),
-    );
-    expect(ratio.aspectRatio, 3 / 4);
-    final cardSize = tester.getSize(
-      find.descendant(
-        of: find.byType(AudioBookCard),
-        matching: find.byType(ClipRRect),
-      ),
-    );
-    expect(cardSize.width, 293);
-    expect(cardSize.height, 293 * 4 / 3);
-  });
-
-  testWidgets('an open read-along sheet receives late subtitles', (
-    tester,
-  ) async {
-    final subtitles = Completer<SubtitleTrack>();
-    await _mount(tester, _AudioSession((_, _) => subtitles.future).app());
-    await _openReadAlong(tester);
-    expect(
-      find.byKey(const ValueKey('audio-read-along-empty')),
-      findsOneWidget,
-    );
-    subtitles.complete(_track);
-    await _flush(tester);
-    expect(_currentSubtitle(tester), '第一句同步字幕');
-    expect(find.byKey(const ValueKey('audio-read-along-empty')), findsNothing);
-  });
-
-  testWidgets(
-    'read-along follows playback and clears on automatic chapter change',
-    (tester) async {
-      final nextSubtitles = Completer<SubtitleTrack>();
-      final session = _AudioSession(
-        (id, _) async => id == 'c1' ? _track : nextSubtitles.future,
-      );
-      await _mount(tester, session.app());
-      await _openReadAlong(tester);
-      expect(_currentSubtitle(tester), '第一句同步字幕');
-      session.players.first.emitPosition(const Duration(seconds: 9));
-      await _flush(tester);
-      expect(_currentSubtitle(tester), '第二句同步字幕');
-      session.players.first.emitCompleted();
-      await _flush(tester);
-      expect(session.players, hasLength(2));
-      expect(find.text('第二句同步字幕'), findsNothing);
-      expect(
-        find.byKey(const ValueKey('audio-read-along-empty')),
-        findsOneWidget,
-      );
-      expect(
-        tester
-            .widget<Text>(
-              find.byKey(const ValueKey('audio-read-along-chapter')),
-            )
-            .data,
-        '第二章',
-      );
-      nextSubtitles.complete(_nextTrack);
-      await _flush(tester);
-      expect(_currentSubtitle(tester), '下一章同步字幕');
-      Navigator.of(
-        tester.element(find.byKey(const Key('audio_subtitle_current'))),
-      ).pop();
-      await tester.pumpAndSettle();
-      session.players.last.emitPosition(const Duration(seconds: 12));
-      await _flush(tester);
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets('subtitle failure is optional and does not interrupt playback', (
-    tester,
-  ) async {
-    final session = _AudioSession(
-      (_, _) async => throw FormatException('bad timeline'),
-    );
-    await _mount(tester, session.app());
-    await _openReadAlong(tester);
-    expect(
-      find.byKey(const ValueKey('audio-read-along-empty')),
-      findsOneWidget,
-    );
-    expect(session.players.single.isPlaying, isTrue);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets(
-    'a subtitle request may finish after the open reader is disposed',
-    (tester) async {
-      final subtitles = Completer<SubtitleTrack>();
-      await _mount(tester, _AudioSession((_, _) => subtitles.future).app());
-      await _openReadAlong(tester);
-      await tester.pumpWidget(const SizedBox.shrink());
-      subtitles.complete(_track);
-      await _flush(tester);
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets('automatic next can be toggled twice in the same sheet', (
-    tester,
-  ) async {
-    final session = _AudioSession((_, _) async => SubtitleTrack.empty);
-    await _mount(tester, session.app());
-    await tester.tap(find.byTooltip('更多'));
-    await tester.pumpAndSettle();
-    final toggle = find.byKey(const ValueKey('audio-auto-next'));
-    await tester.ensureVisible(toggle);
-    expect(tester.widget<Switch>(toggle).value, isTrue);
-    await tester.tap(toggle);
-    await _flush(tester);
-    expect(tester.widget<Switch>(toggle).value, isFalse);
-    expect(session.store.entry?['autoAdvance'], isFalse);
-    await tester.tap(toggle);
-    await _flush(tester);
-    expect(tester.widget<Switch>(toggle).value, isTrue);
-    expect(session.store.entry?['autoAdvance'], isTrue);
-  });
-
-  testWidgets(
-    'an open more sheet enables automatic next when loading finishes',
-    (tester) async {
-      final source = Completer<AudioSource>();
-      final session = _AudioSession(
-        (_, _) async => SubtitleTrack.empty,
-        sourceLoader: (_, {toneId}) => source.future,
-      );
-      await _mount(tester, session.app(), settle: false);
-      await tester.tap(find.byTooltip('更多'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
-      final toggle = find.byKey(const ValueKey('audio-auto-next'));
-      expect(tester.widget<Switch>(toggle).onChanged, isNull);
-      source.complete(
-        const AudioSource(
-          itemId: 'c1',
-          url: 'https://example.invalid/c1.mp3',
-          toneId: '0',
-        ),
-      );
-      await _flush(tester);
-      expect(tester.widget<Switch>(toggle).onChanged, isNotNull);
-      // 面板顶部多了官方的「语速/定时/音色」三行，开关可能落在视口外。
-      await tester.ensureVisible(toggle);
-      await tester.tap(toggle);
-      await _flush(tester);
-      expect(session.store.entry?['autoAdvance'], isFalse);
-    },
-  );
-
-  testWidgets('an open more sheet updates its remaining sleep minutes', (
-    tester,
-  ) async {
-    final session = _AudioSession((_, _) async => SubtitleTrack.empty);
-    await _mount(tester, session.app());
-    await tester.tap(find.byTooltip('更多'));
-    await tester.pumpAndSettle();
-    // 官方面板的「定时」快捷行取代了原来的「定时关闭」列表项。
-    await tester.tap(find.byKey(const Key('audio_more_timer')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('15 分钟后'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('更多'));
-    await tester.pumpAndSettle();
-    // 官方 dod 口径：「剩余播放 MM:SS」。
-    String remaining() =>
-        tester.widget<Text>(find.textContaining('剩余播放 ')).data!;
-    final before = remaining();
-    await tester.pump(const Duration(seconds: 61));
-    await _flush(tester);
-    expect(remaining(), isNot(before));
-    expect(remaining(), matches(RegExp(r'^剩余播放 1[34]:\d\d$')));
   });
 
   testWidgets(
@@ -361,17 +125,6 @@ void main() {
   });
 }
 
-String? _currentSubtitle(WidgetTester tester) =>
-    tester.widget<Text>(find.byKey(const Key('audio_subtitle_current'))).data;
-
-Future<void> _openReadAlong(WidgetTester tester) async {
-  // 两种朗读模式共用同一张「边听边读」入口。
-  final entry = find.byKey(const Key('audio_real_read_along'));
-  await tester.ensureVisible(entry);
-  await tester.tap(entry);
-  await tester.pumpAndSettle();
-}
-
 Future<void> _flush(WidgetTester tester) async {
   await tester.pump();
   await tester.runAsync(() => Future<void>.delayed(Duration.zero));
@@ -454,42 +207,6 @@ Future<void> _startAutoTurn(WidgetTester tester) async {
   await openReaderSettingsCategory(tester, 'turn');
   await tester.tap(find.byKey(const ValueKey('reader-auto-turn')));
   await tester.pumpAndSettle();
-}
-
-class _AudioSession {
-  _AudioSession(this.subtitles, {this.sourceLoader});
-
-  final SubtitleLoader subtitles;
-  final Future<AudioSource> Function(String, {String? toneId})? sourceLoader;
-  final store = ControlledReaderStore();
-  final players = <ControlledNativePlayer>[];
-
-  Widget app() => MaterialApp(
-    home: AudioPage(
-      bookId: 'review-audio',
-      title: '听书交叉审查',
-      chapters: [
-        Chapter(itemId: 'c1', title: '第一章', volumeName: '正文'),
-        Chapter(itemId: 'c2', title: '第二章', volumeName: '正文'),
-      ],
-      historyStore: store,
-      sourceLoader:
-          sourceLoader ??
-          (id, {toneId}) async => AudioSource(
-            itemId: id,
-            url: 'https://example.invalid/$id.mp3',
-            toneId: toneId ?? '0',
-          ),
-      voicesLoader: () async => const [],
-      extrasLoader: (_) async => const AudioExtras(),
-      subtitleLoader: subtitles,
-      playerFactory: () {
-        final player = ControlledNativePlayer();
-        players.add(player);
-        return player;
-      },
-    ),
-  );
 }
 
 /// 从阅读菜单的「外观」直接打开阅读设置面板。

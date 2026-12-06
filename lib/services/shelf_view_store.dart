@@ -14,7 +14,7 @@
 // - `shelf3dEnabled` is a new independent key, with a read-only fallback to
 //   the older `performanceShelf3d`.
 // - Category selection is per tab: only the shelf tab persists
-//   (`shelfCategory`), history/collection remember theirs in memory
+//   (`shelfCategory`), history remember theirs in memory
 //   (decisions #16).
 // - `ShelfGroupStore` owns persisted groups; this store only validates the
 //   category shape.
@@ -57,7 +57,6 @@ class ShelfViewStore extends ChangeNotifier {
   /// `_state.category`.
   final Map<ShelfTabScope, String> _scopedCategory = {
     ShelfTabScope.history: ShelfCategory.all,
-    ShelfTabScope.collection: ShelfCategory.all,
   };
 
   /// Bumped by every setter. A load only applies the fields whose version did
@@ -74,7 +73,7 @@ class ShelfViewStore extends ChangeNotifier {
   /// [shelfPreferences].
   BookShelfPreferences get preferences => _state.shelfPreferences;
 
-  /// The persisted category on the shelf tab; history/collection remember
+  /// The persisted category on the shelf tab; history remember
   /// their own in memory and default to 全部.
   String categoryOf(ShelfTabScope scope) => scope == ShelfTabScope.shelf
       ? _state.category
@@ -279,7 +278,7 @@ class ShelfViewStore extends ChangeNotifier {
     await _writeBool(shelf3dKey, value);
   }
 
-  /// Persists the shelf tab's category; history/collection keep theirs in
+  /// Persists the shelf tab's category; history keep theirs in
   /// memory only.
   Future<void> setCategoryOf(ShelfTabScope scope, String value) async {
     if (!isShelfCategoryWellFormed(value)) {
@@ -326,8 +325,7 @@ class ShelfViewStore extends ChangeNotifier {
     _fieldVersion.clear();
     _scopedCategory
       ..clear()
-      ..[ShelfTabScope.history] = ShelfCategory.all
-      ..[ShelfTabScope.collection] = ShelfCategory.all;
+      ..[ShelfTabScope.history] = ShelfCategory.all;
   }
 
   @visibleForTesting

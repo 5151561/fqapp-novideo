@@ -24,7 +24,7 @@ class ClassicMineSummary extends StatelessWidget {
     final week = stats.weekMinutes(today);
     final streak = stats.streakDays(today);
     final detail = stats.isEmpty
-        ? '读书、听书、看剧的时长都会记在这里'
+        ? '阅读时长都会记在这里'
         : [
             '本周 ${formatReadingDuration(week)}',
             '累计 ${formatReadingDuration(stats.totalMinutes)}',

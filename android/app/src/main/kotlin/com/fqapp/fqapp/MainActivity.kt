@@ -1,13 +1,7 @@
 package com.fqapp.fqapp
 
 import android.content.Intent
-import android.content.res.Configuration
-import android.graphics.Rect
-import android.os.Build
-import android.util.Rational
 import android.view.KeyEvent
-import android.app.PictureInPictureParams
-import android.content.pm.PackageManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterShellArgs
@@ -22,16 +16,6 @@ class MainActivity : FlutterActivity() {
     private var volumeChannel: MethodChannel? = null
     private var hapticsChannel: MethodChannel? = null
     private var coreRestartChannel: MethodChannel? = null
-    private var pictureInPictureChannel: MethodChannel? = null
-    private var pictureInPictureAutoEnter = false
-    private var pictureInPictureParams: PictureInPictureParams? = null
-    private var lastPictureInPictureUpdate: PictureInPictureUpdate? = null
-
-    private data class PictureInPictureUpdate(
-        val aspectRatio: Rational,
-        val sourceRect: Rect?,
-        val auto: Boolean,
-    )
 
     /** Read by the AI foreground-service bridge; a FGS may only start while this is true. */
     internal var isResumed = false
@@ -46,13 +30,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
-        // Native ExoPlayer host for DRM short dramas (CENC streaming decrypt).
-        flutterEngine.plugins.add(NativePlayerPlugin())
         flutterEngine.plugins.add(ReaderDevicePlugin())
-        // 全屏播放用 WindowInsetsController 隐藏系统栏；immersiveSticky 在
-        // target SDK 36 的 edge-to-edge 下已不生效（issue #176）。
-        flutterEngine.plugins.add(PlayerSystemUiPlugin())
-        flutterEngine.plugins.add(SystemTtsPlugin())
         flutterEngine.plugins.add(SecureKeyPlugin())
         flutterEngine.plugins.add(LocalBookPickerPlugin())
         flutterEngine.plugins.add(LibraryBackupPlugin())
@@ -69,8 +47,6 @@ class MainActivity : FlutterActivity() {
         // 小米澎湃 OS 公平运行内存：收 TRIM/KILL 广播，转发 Dart 处理后回系统。
         flutterEngine.plugins.add(FairMemoryPlugin())
         flutterEngine.plugins.add(AiRequestPlugin())
-        // issue #466:bytevc2 分集转码(内置补丁 ffmpeg)的执行桥。
-        flutterEngine.plugins.add(Bytevc2TranscodePlugin())
 
         hapticsChannel =
             MethodChannel(
@@ -87,33 +63,6 @@ class MainActivity : FlutterActivity() {
                         // Material long presses that bypass our Dart cue helper.
                         window.decorView.isHapticFeedbackEnabled = call.arguments as Boolean
                         result.success(true)
-                    }
-                }
-            }
-
-        pictureInPictureChannel =
-            MethodChannel(
-                flutterEngine.dartExecutor.binaryMessenger,
-                "app/pip",
-            ).also { channel ->
-                channel.setMethodCallHandler { call, result ->
-                    when (call.method) {
-                        "supported" -> {
-                            result.success(
-                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                                    packageManager.hasSystemFeature(
-                                        PackageManager.FEATURE_PICTURE_IN_PICTURE,
-                                    ),
-                            )
-                        }
-
-                        "enter" -> {
-                            result.success(enterPictureInPictureSafely())
-                        }
-
-                        "update" -> updatePictureInPicture(call.arguments, result)
-
-                        else -> result.notImplemented()
                     }
                 }
             }
@@ -159,95 +108,7 @@ class MainActivity : FlutterActivity() {
         hapticsChannel = null
         coreRestartChannel?.setMethodCallHandler(null)
         coreRestartChannel = null
-        pictureInPictureChannel?.setMethodCallHandler(null)
-        pictureInPictureChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
-    }
-
-    private fun updatePictureInPicture(arguments: Any?, result: MethodChannel.Result) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            result.success(false)
-            return
-        }
-        val values = arguments as? Map<*, *> ?: run {
-            result.error("BAD_ARGUMENT", "Expected PiP parameters", null)
-            return
-        }
-        val width = (values["width"] as? Number)?.toInt() ?: 0
-        val height = (values["height"] as? Number)?.toInt() ?: 0
-        if (width <= 0 || height <= 0) {
-            result.error("BAD_ARGUMENT", "Expected positive video dimensions", null)
-            return
-        }
-        val auto = values["auto"] as? Boolean ?: false
-        val sourceRect = (values["sourceRect"] as? Map<*, *>)?.let { rect ->
-            val left = (rect["left"] as? Number)?.toInt() ?: return@let null
-            val top = (rect["top"] as? Number)?.toInt() ?: return@let null
-            val right = (rect["right"] as? Number)?.toInt() ?: return@let null
-            val bottom = (rect["bottom"] as? Number)?.toInt() ?: return@let null
-            Rect(left, top, right, bottom).takeIf { it.width() > 0 && it.height() > 0 }
-        }?.let(::Rect)
-        val ratio = width.toDouble() / height
-        val aspectRatio = when {
-            ratio < 100.0 / 239.0 -> Rational(100, 239)
-            ratio > 239.0 / 100.0 -> Rational(239, 100)
-            else -> Rational(width, height)
-        }
-        val update = PictureInPictureUpdate(
-            aspectRatio = aspectRatio,
-            sourceRect = sourceRect,
-            auto = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && auto,
-        )
-        if (update == lastPictureInPictureUpdate) {
-            pictureInPictureAutoEnter = auto
-            result.success(true)
-            return
-        }
-
-        try {
-            val builder = PictureInPictureParams.Builder()
-                .setAspectRatio(aspectRatio)
-            sourceRect?.let(builder::setSourceRectHint)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                builder
-                    .setAutoEnterEnabled(update.auto)
-                    .setSeamlessResizeEnabled(false)
-            }
-            val params = builder.build()
-            setPictureInPictureParams(params)
-            pictureInPictureParams = params
-            pictureInPictureAutoEnter = auto
-            lastPictureInPictureUpdate = update
-            result.success(true)
-        } catch (_: Throwable) {
-            result.success(false)
-        }
-    }
-
-    private fun enterPictureInPictureSafely(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
-        return try {
-            enterPictureInPictureMode(pictureInPictureParams ?: return false)
-        } catch (_: Throwable) {
-            false
-        }
-    }
-
-    override fun onPictureInPictureModeChanged(
-        isInPictureInPictureMode: Boolean,
-        newConfig: Configuration,
-    ) {
-        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        pictureInPictureChannel?.invokeMethod("changed", isInPictureInPictureMode)
-    }
-
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        if (Build.VERSION.SDK_INT in Build.VERSION_CODES.O until Build.VERSION_CODES.S &&
-            pictureInPictureAutoEnter
-        ) {
-            enterPictureInPictureSafely()
-        }
     }
 
     private fun scheduleAppRestart(result: MethodChannel.Result) {

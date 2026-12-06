@@ -5,7 +5,7 @@ import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_ce/hive.dart';
@@ -46,8 +46,7 @@ class SyncProvider {
   const SyncProvider(this.id, this.title, this.help);
   final String id, title, help;
   bool get available =>
-      isWebDavProvider(id) ||
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      isWebDavProvider(id) || defaultTargetPlatform == TargetPlatform.android;
   static const values = [
     SyncProvider('webdav', 'WebDAV', '连接 WebDAV 服务并选择同步目录。'),
     SyncProvider(

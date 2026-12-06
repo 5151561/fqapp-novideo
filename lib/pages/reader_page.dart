@@ -1,11 +1,6 @@
 import '../widgets/tablet_layout.dart';
-import 'package:flutter/gestures.dart';
 
-import '../services/desktop_platform.dart';
 import '../services/fanqie_sync_service.dart';
-import '../services/audio_floating_routes.dart';
-import '../widgets/desktop_chapter_sidebar.dart';
-import '../widgets/desktop_shell_scope.dart';
 
 import 'dart:async';
 import 'dart:collection';
@@ -20,22 +15,12 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../models/book_comment.dart';
 import '../models/chapter_ideas.dart';
-import '../models/audio_extra.dart';
 import '../models/comment_reply.dart';
 import '../models/media_item.dart';
 import '../models/book_detail.dart';
 import 'author_page.dart';
 import '../models/shuqi_book.dart';
 import 'shuqi_detail_page.dart';
-import '../models/reader_video_match.dart';
-import '../models/media_id.dart';
-import '../services/backend_transport.dart' show BackendRequest;
-import '../services/platform_capabilities.dart';
-import '../services/player_history.dart';
-import '../services/video_catalogue.dart';
-import '../widgets/reader/reader_video_button.dart';
-import '../widgets/reader/reader_listen_button.dart';
-import 'player_page.dart';
 import '../services/api_client.dart';
 import '../services/app_theme.dart';
 import '../services/chapter_cache_store.dart';
@@ -48,39 +33,28 @@ import '../services/text_replacement_engine.dart';
 import '../services/text_replacement_store.dart';
 import '../services/imported_book_store.dart';
 import '../services/library_store.dart';
-import '../services/listening_session.dart';
 import '../services/reader_device.dart';
 import '../services/reader_background_store.dart';
-import '../services/reader_follow_poll.dart';
 import '../widgets/reader/eink_reading.dart';
-import '../widgets/reader/reader_player_pill.dart';
-import '../widgets/reader/reader_listen_capsule.dart';
-import '../widgets/reader/reader_narration_visibility.dart';
-import '../widgets/reader/reader_sync_pill.dart';
 import '../services/eink_refresh.dart';
 import '../services/fair_memory.dart';
-import '../services/haptic_preferences.dart';
 import '../services/volume_key.dart';
 import '../services/reader_bookmark_store.dart';
-import '../services/playlet_share.dart';
+import '../services/system_share.dart';
 import '../services/reader_full_search.dart';
 import '../services/reader_history.dart';
-import '../services/audio_preferences.dart';
-import '../services/drama_feature_preferences.dart';
 import '../services/reader_preferences.dart';
 import '../services/reader_tap_zones.dart';
 import '../services/reader_underline_store.dart';
 import '../services/shelf_store.dart';
 import '../services/shuqi_reader_source.dart';
 import '../services/shelf_toggle.dart';
-import '../services/system_tts.dart';
 import '../widgets/app_ui/app_ui_scope.dart';
 import '../widgets/chapter_cache_sheet.dart';
 import '../widgets/reader/reader_appearance_sheet.dart';
 import '../widgets/reader/reader_bubble.dart';
 import '../widgets/reader/reader_chapter_layout.dart';
 import '../widgets/reader/reader_joined_scroll.dart';
-import '../widgets/reader/cue_index.dart';
 import '../widgets/reader/reader_bookmarks_panel.dart';
 import '../widgets/reader/reader_book_panel.dart';
 import '../widgets/reader/reader_book_notes.dart';
@@ -108,15 +82,12 @@ import '../widgets/reader/reader_status_bar.dart';
 import '../widgets/reader/reader_text_selection.dart';
 import '../widgets/reader/reader_theme.dart';
 import '../widgets/reader/reader_custom_background.dart';
-import '../widgets/reader/settings/reader_settings_widgets.dart';
 import '../widgets/wenku/wenku_ui.dart';
-import 'audio_page.dart';
 import 'text_replacement_page.dart';
 import 'detail_page.dart';
 
+part 'reader/reader_page_auto_turn.dart';
 part 'reader/reader_page_fields.dart';
-part 'reader/reader_page_listening.dart';
-part 'reader/reader_page_listening_launch.dart';
 part 'reader/reader_page_selection.dart';
 part 'reader/reader_page_selection_overlay.dart';
 part 'reader/reader_page_chapter_loading.dart';
@@ -129,8 +100,6 @@ part 'reader/reader_page_progress.dart';
 part 'reader/reader_page_build.dart';
 part 'reader/reader_page_content.dart';
 part 'reader/reader_page_joined_content.dart';
-part 'reader/reader_page_video.dart';
-part 'reader/reader_page_menu_players.dart';
 
 typedef ChapterTextLoader = Future<String> Function(Chapter chapter);
 typedef _LoadedChapter = ({String text, bool fetched});
@@ -277,7 +246,6 @@ class _ReaderPageState extends State<ReaderPage>
       _chapterContent = content;
       _replacement = result;
       _savedPosition = position;
-      _narrationRange = null;
       _locationHighlight = null;
       _selection = null;
       _selectionBarOpen = false;
@@ -286,88 +254,6 @@ class _ReaderPageState extends State<ReaderPage>
       _progressReady = false;
     });
     if (result.error != null) _showMessage('本章替换失败，已显示原文：${result.error}');
-  }
-
-  /// 10Hz 跟随轮询，只在有本书的听书会话且前台时运行。见 [_followPollTick]。
-  late final ReaderFollowPoll _followPoll = ReaderFollowPoll(
-    _followPollTick,
-    () => _appActive && ListeningSession.instance.matchesBook(widget.bookId),
-  );
-
-  /// 字幕与正文之间的噪声字符：各类标点和空白。两边在全/半角、省略号写法
-  /// 上经常不一致，精确匹配失败后要靠剥掉这些再比一次。
-  ///
-  /// 与 [CueIndex.cueNoise] 是同一份规则 —— 对照表和这里的兜底搜索必须用同
-  /// 一套口径，否则一句在表里能对上、兜底却对不上。
-  static final _cueNoise = CueIndex.cueNoise;
-
-  /// 在 [text] 里找剥掉噪声后的 [needle]，返回原串的下标区间。
-  static ({int start, int end})? _strippedIndex(String text, String needle) {
-    final chars = <String>[];
-    final origin = <int>[];
-    for (var i = 0; i < text.length; i++) {
-      final ch = text[i];
-      if (_cueNoise.hasMatch(ch)) continue;
-      chars.add(ch);
-      origin.add(i);
-    }
-    final at = chars.join().indexOf(needle);
-    if (at < 0) return null;
-    return (start: origin[at], end: origin[at + needle.length - 1] + 1);
-  }
-
-  void _onListeningTick() {
-    if (!mounted) return;
-    final session = ListeningSession.instance;
-    // A visual update deferred during system TTS should land as soon as the
-    // voice stops or pauses; otherwise the page silently stays on old text.
-    if (_aiDeferredForListening &&
-        (!session.playing ||
-            !session.matchesBook(widget.bookId) ||
-            !session.matchesChapter(_chapter.itemId))) {
-      _aiDeferredForListening = false;
-      unawaited(_onAiChanged());
-    }
-    final playing = session.playing && session.matchesBook(widget.bookId);
-    if (playing && !_listenWasPlaying) {
-      // 官方 onPlayResume（AudioSyncReaderController.java:381）恢复播放时
-      // 立刻恢复跟随，不受手动翻页那 15 秒闩锁影响。
-      _listenFollowPausedUntil = DateTime.fromMillisecondsSinceEpoch(0);
-    }
-    _listenWasPlaying = playing;
-    _followPoll.sync();
-    // 会话起停时即使高亮不变，也要重建双击跳读手势。
-    final armed = _listenDoubleTapArmed;
-    if (armed != _doubleTapArmed) {
-      setState(() => _doubleTapArmed = armed);
-    }
-    final layout = _chapterLayout;
-    final narration = layout == null ? null : _narrationLayoutRange(layout);
-    _syncNarrationHighlight(narration);
-    // 翻页**只**由 [_followPollTick] 负责：它按句内插值寻址到正在读的那个
-    // 字。这条 1Hz 通知原来也翻，但锚的是句首；一句跨页时两路各拽一头，
-    // 于是就出现每秒回闪一页。这里只剩「朗读读完本章 → 跟到下一章」。
-    if (!_routeCurrent ||
-        !_appActive ||
-        !_preferences.listeningFollow ||
-        // 没按过定位键就是不跟随：老逻辑只认偏好，开着重播就会自己翻页。
-        !session.followArmed ||
-        _loading ||
-        _changingChapter ||
-        _error != null) {
-      return;
-    }
-    if (DateTime.now().isBefore(_listenFollowPausedUntil)) return;
-    if (!session.playing || !session.matchesBook(widget.bookId)) return;
-    if (!session.matchesChapter(_chapter.itemId)) {
-      // 真人讲书会按时间轴把当前音频章节别名成原著章节；跟随要翻到的是
-      // 原著那一章，而不是音频章节 id。
-      final next = widget.chapters.indexWhere(
-        (c) => c.itemId == session.readerChapterId,
-      );
-      // 控制栏展开 / 自动翻页中的闸门由 [_jumpToChapter] 自己再查一遍。
-      if (next >= 0) unawaited(_jumpToChapter(next, followListening: true));
-    }
   }
 
   /// Height of the reader's own bottom toolbar (目录/夜间/听书/设置) as measured
@@ -383,7 +269,6 @@ class _ReaderPageState extends State<ReaderPage>
   @override
   void initState() {
     super.initState();
-    DramaFeaturePreferences.instance.enabled.addListener(_onDramaChanged);
     _chrome = AnimationController(
       vsync: this,
       duration: WenkuMotion.enter,
@@ -391,25 +276,6 @@ class _ReaderPageState extends State<ReaderPage>
     );
     VolumeKeyService.instance.setOnVolumeKey(_onVolumeKey);
     _syncVolumeKeyEnabled();
-    // 官方默认跟随：起播时（d.java:143-151）页面会自动同步到朗读处。阅读页
-    // 可能是在起播之后才打开的，补上这一次。
-    ListeningSession.instance.followIfPlaying(widget.bookId);
-    ListeningSession.instance.addListener(_onListeningTick);
-    // 双击跳读的开关只在会话通知里算，而暂停的会话永远不发通知：开书前就
-    // 已经暂停（或者从未播过）时手势得先就位。initState 里不能 setState，
-    // 直接赋值。
-    _doubleTapArmed = _listenDoubleTapArmed;
-    // 迷你栏的跟随键靠这个函数决定是否可点，而它挂在 Overlay 上、不随本页
-    // 重建；initState 正处于构建阶段，同步广播会撞上 markNeedsBuild 断言，
-    // 所以推到帧后再注册。
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        ListeningSession.instance.jumpToPlaybackHandler =
-            _jumpToPlaybackPosition;
-      }
-    });
-    // 跟随用 10Hz 轮询，不走 ListeningSession 的 1Hz 通知（只在结构性变化时
-    // 才来，而且不管翻页）；会话/前台变化时由 [_followPoll.sync] 启停定时器。
     _replacementStore.changes.addListener(_onReplacementChanged);
     AiReadingController.instance.addListener(_onAiChanged);
     WidgetsBinding.instance.addObserver(this);
@@ -419,7 +285,6 @@ class _ReaderPageState extends State<ReaderPage>
     _appActive =
         WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-    _followPoll.sync();
     _index = widget.chapters.isEmpty
         ? 0
         : widget.startIndex.clamp(0, widget.chapters.length - 1);
@@ -435,7 +300,6 @@ class _ReaderPageState extends State<ReaderPage>
       _loading = false;
       _error = '暂无可阅读章节';
     } else {
-      if (isWindowsDesktop) _syncDesktopShell();
       if (_usesChapterDiskCache) {
         unawaited(_ensureCatalog().catchError((_) {}));
       }
@@ -462,7 +326,6 @@ class _ReaderPageState extends State<ReaderPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    AudioFloatingRouteScope.configure(context, hidden: true);
     _reduceReaderMotion =
         _effectivePreset.isEink ||
         MediaQuery.disableAnimationsOf(context) ||
@@ -477,7 +340,6 @@ class _ReaderPageState extends State<ReaderPage>
     if (_routeCurrent != current) {
       _routeCurrent = current;
       if (!current) {
-        _cancelVideoOpen();
         _dismissReaderNotice();
       }
       // The ideas sheet (#57) holds immersive while it is open. Once this
@@ -492,35 +354,10 @@ class _ReaderPageState extends State<ReaderPage>
       _syncSystemBars();
       _syncVolumeKeyEnabled();
     }
-    _syncDesktopShell();
-  }
-
-  /// 迷你听书栏的「跳到播放位置」：按键不受任何闸门限制。
-  void _jumpToPlaybackPosition() {
-    // 按键本身就是「回到朗读处」，回来之后要继续跟。不清闩锁的话轮询还要
-    // 被挡最多 15 秒 —— 按钮点得动，跟随却是死的。
-    _listenFollowPausedUntil = DateTime.fromMillisecondsSinceEpoch(0);
-    _addressToPlayback();
-  }
-
-  void _onDramaChanged() {
-    if (!DramaFeaturePreferences.visible) {
-      _videoMatchRequest?.cancel();
-      _videoMatchRequest = null;
-      _videoMatchAttempt = null;
-      _cancelVideoOpen();
-    } else if (_controlsVisible) {
-      unawaited(_loadVideoMatch());
-    }
-    _setState(() {});
   }
 
   @override
   void dispose() {
-    DramaFeaturePreferences.instance.enabled.removeListener(_onDramaChanged);
-    if (isWindowsDesktop) {
-      DesktopShellState.clearReaderChrome(_desktopShellOwner);
-    }
     _bookmarkStore.changes.removeListener(_refreshPageBookmarks);
     _pageBookmarksGeneration++;
     _readerToastTimer?.cancel();
@@ -528,20 +365,10 @@ class _ReaderPageState extends State<ReaderPage>
     _locationHighlightTimer?.cancel();
     _progressPreviewActive = false;
     _pendingChapterPreview = null;
-    _videoMatchRequest?.cancel();
-    _videoOpenRequest?.cancel();
     _controlsVisibility.dispose();
-    _readerTonesRequest?.cancel();
-    _followPoll.dispose();
     _chapterRequestHandles.cancelAll();
     VolumeKeyService.instance.setOnVolumeKey(null);
     unawaited(VolumeKeyService.instance.setEnabled(false));
-    ListeningSession.instance.removeListener(_onListeningTick);
-    // 只清自己注册的：换章重建时新实例已经接管。
-    if (ListeningSession.instance.jumpToPlaybackHandler ==
-        _jumpToPlaybackPosition) {
-      ListeningSession.instance.jumpToPlaybackHandler = null;
-    }
     _replacementStore.changes.removeListener(_onReplacementChanged);
     AiReadingController.instance.removeListener(_onAiChanged);
     _aiRefreshTimer?.cancel();
@@ -581,16 +408,9 @@ class _ReaderPageState extends State<ReaderPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // 桌面端窗口失焦报的是 inactive，但窗口还在、内容还在跑。拿它当「退到
-    // 后台」会让鼠标一点别的窗口听书跟随就停摆（见 desktopInactiveStillVisible）。
-    if (state == AppLifecycleState.inactive &&
-        desktopInactiveStillVisible(state)) {
-      return;
-    }
     final resumed = state == AppLifecycleState.resumed;
     if (!resumed && _appActive) {
       _finishChapterPreview();
-      _cancelVideoOpen();
       _stopAutoTurn();
       ++_deviceGeneration;
       unawaited(_device.suspend());
@@ -612,7 +432,6 @@ class _ReaderPageState extends State<ReaderPage>
     }
     // 前台/后台切换不影响原生层音量键拦截（在 Activity 层，与 Flutter 生命周期
     // 无关），故此处无需重挂监听；仅同步一次状态即可。
-    _followPoll.sync();
     _syncVolumeKeyEnabled();
   }
 

@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,7 +6,6 @@ import 'package:fqapp/services/text_replacement_engine.dart';
 import 'package:fqapp/services/text_replacement_store.dart';
 
 import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/pages/audio_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_underline_store.dart';
@@ -32,23 +29,6 @@ const _longHtml =
     '<p idx="0">前十八年，叶望川还以为自己只是普普通通穿越到了一个富人家，略有些钱而已。</p>'
     '<p idx="1">虽然没有系统和金手指啥的，但生活过得也算逍遥自在。</p>'
     '</article>';
-
-/// A chapter the reader cached before it ever read the spoken timeline.
-String _legacyHtml() {
-  final content = parseChapterContent(
-    '<header><div class="tt-title">第一章</div></header><article>'
-    '<p idx="0">“对不起......”</p><p></p>'
-    '<p idx="1"><span start_time="4200">“老子是兔子啊！”</span></p><p></p>'
-    '</article>',
-  );
-  final cached =
-      '\u001efqapp:chapter:2\n'
-      '{"version":2,"illustrationsChecked":true,"paragraphIdsChecked":true,'
-      '"paragraphParserRevision":1,"legacyText":${jsonEncode(content.legacyText)},'
-      '"blocks":[{"type":"text","text":"“对不起......”","idx":0},'
-      '{"type":"text","text":"“老子是兔子啊！”","idx":1}]}';
-  return cached;
-}
 
 final List<Chapter> _chapters = [
   Chapter(itemId: 'c1', title: '第一章', volumeName: '正文'),
@@ -295,7 +275,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('reader-action-copy')), findsOneWidget);
-    expect(find.byKey(const ValueKey('reader-action-listen')), findsOneWidget);
+    expect(find.byKey(const ValueKey('reader-action-listen')), findsNothing);
     expect(
       find.ancestor(
         of: find.byKey(const ValueKey('reader-action-copy')),
@@ -438,11 +418,10 @@ void main() {
 
     const full = '“对不起......”';
     await _longPressParagraph(tester, 0);
-    expect(find.byKey(const ValueKey('reader-action-listen')), findsOneWidget);
+    expect(find.byKey(const ValueKey('reader-action-listen')), findsNothing);
 
     // Pull the end handle into the next paragraph: the selection grows past
-    // its paragraph, and the bar reopens without 从本段听 (a dragged range
-    // cannot anchor it).
+    // its paragraph and the bar reopens (从本段听 was removed with TTS).
     await _dragEndHandleIntoNextParagraph(tester);
     expect(find.byKey(const ValueKey('reader-action-listen')), findsNothing);
     expect(find.byKey(const ValueKey('reader-action-copy')), findsOneWidget);
@@ -562,7 +541,7 @@ void main() {
 
     await _longPressParagraph(tester, 0);
     expect(find.byKey(const ValueKey('reader-action-copy')), findsOneWidget);
-    expect(find.byKey(const ValueKey('reader-action-listen')), findsOneWidget);
+    expect(find.byKey(const ValueKey('reader-action-listen')), findsNothing);
     expect(
       find.byKey(const ValueKey('reader-action-underline')),
       findsOneWidget,
@@ -595,7 +574,7 @@ void main() {
     expect(store.entries, isEmpty);
   });
 
-  testWidgets('long-pressing a paragraph offers 复制 / 从本段听 / 划线', (
+  testWidgets('long-pressing a paragraph offers 复制 / 划线 without 从本段听', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(400, 800));
@@ -605,7 +584,7 @@ void main() {
 
     await _longPressParagraph(tester, 0);
     expect(find.byKey(const ValueKey('reader-action-copy')), findsOneWidget);
-    expect(find.byKey(const ValueKey('reader-action-listen')), findsOneWidget);
+    expect(find.byKey(const ValueKey('reader-action-listen')), findsNothing);
     expect(
       find.byKey(const ValueKey('reader-action-underline')),
       findsOneWidget,
@@ -613,25 +592,6 @@ void main() {
     expect(find.text('取消划线'), findsNothing);
     await tester.tapAt(const Offset(200, 60));
     await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('local-only paragraph actions offer 从本段听 via system TTS', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(400, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_app(_MemoryUnderlines(), localOnly: true));
-    await tester.pumpAndSettle();
-
-    await _longPressParagraph(tester, 0);
-    expect(find.byKey(const ValueKey('reader-action-copy')), findsOneWidget);
-    expect(find.byKey(const ValueKey('reader-action-listen')), findsOneWidget);
-    expect(find.text('从本段听'), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('reader-action-underline')),
-      findsOneWidget,
-    );
     expect(tester.takeException(), isNull);
   });
 
@@ -709,105 +669,6 @@ void main() {
     expect(store.entries, isEmpty);
     expect(find.text('已取消划线'), findsOneWidget);
   });
-
-  testWidgets('从本段听 opens the listening page for this chapter', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(400, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_app(_MemoryUnderlines()));
-    await tester.pumpAndSettle();
-
-    await _longPressParagraph(tester, 1);
-    await tester.tap(find.byKey(const ValueKey('reader-action-listen')));
-    await tester.pumpAndSettle();
-
-    // The listening page is pushed on top of the reader for this chapter.
-    await tester.tap(find.text('智能朗读'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AudioPage), findsOneWidget);
-    final audio = tester.widget<AudioPage>(find.byType(AudioPage));
-    expect(audio.bookId, 'reader-test');
-    // Listening is per chapter, so the reader hands over the chapter it is on.
-    expect(audio.startIndex, 0);
-    expect(audio.chapters.first.itemId, 'c1');
-    expect(audio.chapters, hasLength(2));
-    // Paragraph 1 carries `<span start_time="4200">`, so playback starts there
-    // instead of at the chapter's opening.
-    expect(audio.startPosition, const Duration(milliseconds: 4200));
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('a paragraph without a timeline starts at the chapter opening', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(400, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_app(_MemoryUnderlines()));
-    await tester.pumpAndSettle();
-
-    // Paragraph 0 has no `<span start_time>`. This is still a paragraph-anchored
-    // request, so it carries an explicit zero: falling back to null would resume
-    // saved history instead of starting the chapter at its opening.
-    await _longPressParagraph(tester, 0);
-    await tester.tap(find.byKey(const ValueKey('reader-action-listen')));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('智能朗读'));
-    await tester.pumpAndSettle();
-    final audio = tester.widget<AudioPage>(find.byType(AudioPage));
-    expect(audio.startPosition, Duration.zero);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets(
-    'a cache written before the timeline is refetched only when asked to listen',
-    (tester) async {
-      final cache = MemoryChapterCache();
-      cache.content['reader-test'] = {'c1': _legacyHtml()};
-      // Only c1 matters: _prefetchAround warms neighbouring chapters, so the
-      // plain request count would not prove anything about this chapter.
-      final requests = <String>[];
-      await tester.binding.setSurfaceSize(const Size(400, 800));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ReaderPage(
-            bookId: 'reader-test',
-            title: '测试书籍',
-            chapters: _chapters,
-            startIndex: 0,
-            readerStore: MemoryReaderStore(),
-            chapterCache: cache,
-            chapterLoader: (chapter) async {
-              requests.add(chapter.itemId);
-              return parseChapterContent(_html).toCacheText();
-            },
-            underlineStore: _MemoryUnderlines(),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      // Reading old text must never wait on the timeline: the cached chapter is
-      // used as-is, so no request is made for it.
-      expect(requests.where((id) => id == 'c1'), isEmpty);
-      expect(
-        find.textContaining('“对不起......”', findRichText: true),
-        findsOneWidget,
-      );
-
-      await _longPressParagraph(tester, 1);
-      await tester.tap(find.byKey(const ValueKey('reader-action-listen')));
-      await tester.pumpAndSettle();
-
-      // Asking to listen from a paragraph pays for the timeline exactly once,
-      // and the resulting position comes from the freshly parsed chapter.
-      await tester.tap(find.text('智能朗读'));
-      await tester.pumpAndSettle();
-      expect(requests.where((id) => id == 'c1'), hasLength(1));
-      final audio = tester.widget<AudioPage>(find.byType(AudioPage));
-      expect(audio.startPosition, const Duration(milliseconds: 4200));
-      expect(tester.takeException(), isNull);
-    },
-  );
 
   test('underline keys separate chapters and paragraphs', () {
     expect(
@@ -909,7 +770,7 @@ void main() {
 
     await gesture.up();
     await tester.pumpAndSettle();
-    // A dragged range: the bar reopens without 从本段听.
+    // A dragged range: the bar reopens (从本段听 was removed with TTS).
     expect(find.byKey(const ValueKey('reader-action-copy')), findsOneWidget);
     expect(find.byKey(const ValueKey('reader-action-listen')), findsNothing);
   });

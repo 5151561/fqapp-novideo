@@ -17,6 +17,7 @@ import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/app_style_tokens.dart';
 import 'package:fqapp/services/book_open_preferences.dart';
+import 'package:fqapp/services/cached_library.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/classic_shelf_layout.dart';
 import 'package:fqapp/services/library_store.dart';
@@ -184,7 +185,7 @@ void main() {
     });
 
     for (final (width, scale, columns) in [
-      (360.0, 1.0, 6),
+      (360.0, 1.0, 3),
       (320.0, 1.0, 3),
       (360.0, 2.0, 3),
     ]) {
@@ -200,14 +201,7 @@ void main() {
           await tester.pumpAndSettle();
 
           final chips = [
-            for (final kind in [
-              'all',
-              'book',
-              'manga',
-              'video',
-              'manju',
-              'audio',
-            ])
+            for (final kind in ['all', 'book', 'manga'])
               find.byKey(Key('library-shelf-kind-$kind')),
           ];
           final bounds = chips.map(tester.getRect).toList();
@@ -268,11 +262,11 @@ void main() {
         final style = _style();
         await tester.pumpWidget(_app(style));
         await tester.pumpAndSettle();
-        const kinds = ['all', 'book', 'manga', 'video', 'manju', 'audio'];
-        final audio = find.byKey(const Key('library-shelf-kind-audio'));
-        await tester.tap(audio);
+        const kinds = ['all', 'book', 'manga'];
+        final manga = find.byKey(const Key('library-shelf-kind-manga'));
+        await tester.tap(manga);
         await tester.pumpAndSettle();
-        expect(tester.widget<HomeChip>(audio).selected, isTrue);
+        expect(tester.widget<HomeChip>(manga).selected, isTrue);
 
         style.value = const AppStyleTokens.archive();
         await tester.pumpAndSettle();
@@ -282,7 +276,10 @@ void main() {
             findsOneWidget,
           );
         }
-        expect(tester.widget<HomeChip>(audio).selected, isTrue);
+        expect(tester.widget<HomeChip>(manga).selected, isTrue);
+        for (final removed in ['video', 'manju', 'audio']) {
+          expect(find.byKey(Key('library-shelf-kind-$removed')), findsNothing);
+        }
         expect(tester.takeException(), isNull);
       },
     );
@@ -296,7 +293,7 @@ void main() {
           await tester.pumpWidget(_app(_style(), disableAnimations: false));
           await tester.pumpAndSettle();
           if (initial == 2) {
-            await tester.tap(find.text('收藏'));
+            await tester.tap(find.text('已缓存'));
             await tester.pumpAndSettle();
           }
           final indicator = find.byKey(const Key('classic-tab-underline'));
@@ -367,8 +364,8 @@ void main() {
         await _size(tester);
         await tester.pumpWidget(_app(_style(), disableAnimations: false));
         await tester.pumpAndSettle();
-        const labels = ['书架', '浏览历史', '收藏'];
-        const notices = ['书架暂无书籍', '未找到相关内容', '暂无收藏内容'];
+        const labels = ['书架', '浏览历史', '已缓存'];
+        const notices = ['书架暂无书籍', '未找到相关内容', '暂无已缓存内容'];
         // 先记录目标页静止时的位置，确保分页落位后的布局一致。
         await tester.tap(find.text(labels[target]));
         await tester.pumpAndSettle();
@@ -570,7 +567,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('书架'), findsOneWidget);
         expect(find.text('浏览历史'), findsOneWidget);
-        expect(find.text('收藏'), findsOneWidget);
+        expect(find.text('已缓存'), findsOneWidget);
+        expect(find.text('收藏'), findsNothing);
         expect(find.byKey(const Key('library-search-button')), findsOneWidget);
         expect(find.byKey(const Key('library-more-button')), findsOneWidget);
         // The header row is end-aligned; both glyph centers must sit on the
@@ -632,89 +630,6 @@ void main() {
         expect(find.byType(ShelfToolbar), findsNothing);
         expect(find.byType(ShelfCollectionView), findsNothing);
         expect(ShelfViewStore.instance.mode, BookCollectionMode.shelfGrid);
-        expect(tester.takeException(), isNull);
-        await tester.pumpWidget(const SizedBox.shrink());
-      },
-    );
-
-    testWidgets(
-      'collection empty: manju filter flips the action copy and the notice sits above the screen center',
-      (tester) async {
-        await _size(tester);
-        final style = _style();
-        await tester.pumpWidget(
-          _app(
-            style,
-            page: LibraryPage(
-              cacheStore: MemoryChapterCache(),
-              onFindDrama: () {},
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('收藏'));
-        await tester.pumpAndSettle();
-        await tester.tap(
-          find.byKey(const Key('library-collection-filter-manju')),
-        );
-        await tester.pumpAndSettle();
-        expect(find.text('暂无漫剧'), findsOneWidget);
-        expect(find.text('找漫剧'), findsOneWidget);
-        expect(find.text('找短剧'), findsNothing);
-        // The header (tabs + toolbar) already takes ~110dp, so the notice
-        // block must not sink below the screen's visual center (450 at this
-        // surface size).
-        final block = tester.getRect(
-          find
-              .ancestor(
-                of: find.byKey(const Key('collection-find-drama-button')),
-                matching: find.byType(Column),
-              )
-              .first,
-        );
-        expect(block.center.dy, lessThan(490));
-        expect(tester.takeException(), isNull);
-        await tester.pumpWidget(const SizedBox.shrink());
-      },
-    );
-
-    testWidgets(
-      'collection empty notice keeps one anchor with and without the filter row',
-      (tester) async {
-        await _size(tester);
-        final style = _style();
-        await tester.pumpWidget(
-          _app(
-            style,
-            page: LibraryPage(
-              cacheStore: MemoryChapterCache(),
-              onFindDrama: () {},
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('收藏'));
-        await tester.pumpAndSettle();
-        Rect block() => tester.getRect(
-          find
-              .ancestor(
-                of: find.byKey(const Key('collection-find-drama-button')),
-                matching: find.byType(Column),
-              )
-              .first,
-        );
-        final plainCenter = block().center.dy;
-
-        // The “已筛选 · 清除筛选” row pushes the remaining area down by
-        // 40dp; the compensated anchor must keep the notice on the same
-        // on-screen center as the header-free view.
-        await tester.tap(
-          find.byKey(const Key('library-collection-filter-manju')),
-        );
-        await tester.pumpAndSettle();
-        expect(find.text('暂无漫剧'), findsOneWidget);
-        final filteredCenter = block().center.dy;
-        expect((filteredCenter - plainCenter).abs(), lessThan(2));
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
       },
@@ -1308,7 +1223,12 @@ Widget _app(
   bool disableAnimations = true,
 }) => ValueListenableBuilder<AppStyleTokens>(
   valueListenable: style,
-  child: page ?? LibraryPage(cacheStore: MemoryChapterCache()),
+  child:
+      page ??
+      LibraryPage(
+        cacheStore: MemoryChapterCache(),
+        cachedLibrary: _EmptyCachedLibrary(),
+      ),
   builder: (context, tokens, child) => MaterialApp(
     themeAnimationDuration: Duration.zero,
     theme: ThemeData(extensions: [tokens]),
@@ -1323,6 +1243,18 @@ Widget _app(
     ),
   ),
 );
+
+/// 已缓存 tab 用的假缓存库：立即给出空快照，不扫描真实缓存目录，
+/// 这样第三个 tab 也能在 pumpAndSettle 下落定。
+class _EmptyCachedLibrary extends CachedLibrary {
+  final _changes = ValueNotifier<int>(0);
+
+  @override
+  Listenable get changes => _changes;
+
+  @override
+  Future<CachedLibrarySnapshot> load() async => const CachedLibrarySnapshot([]);
+}
 
 MediaItem _item() => MediaItem(
   id: '123',

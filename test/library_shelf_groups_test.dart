@@ -44,7 +44,7 @@ void main() {
     }
   });
 
-  testWidgets('分组作用于书架 / 浏览历史 / 收藏三个 tab', (tester) async {
+  testWidgets('分组作用于书架 / 浏览历史两个 tab，已移除的短剧不再出现', (tester) async {
     await tester.binding.setSurfaceSize(const Size(400, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     late String group;
@@ -70,24 +70,15 @@ void main() {
     await tester.pumpAndSettle();
 
     await _chooseCategory(tester, '想读');
-    // 书架 tab 收全部媒介:该分组下的书与短剧同页出现(收藏 tab 仍只放视频)。
-    expect(
-      _rowKeys(tester),
-      unorderedEquals(<String>[
-        'shelf-book-video:video-book',
-        'shelf-book-book:shelf-book',
-      ]),
-    );
+    // 旧版本留在书架里的短剧已不再展示，分组下只剩书。
+    expect(_rowKeys(tester), ['shelf-book-book:shelf-book']);
 
     await tester.tap(find.text('浏览历史'));
     await tester.pumpAndSettle();
     await _chooseCategory(tester, '想读');
     expect(_rowKeys(tester), ['shelf-book-book:history-book']);
 
-    await tester.tap(find.text('收藏'));
-    await tester.pumpAndSettle();
-    await _chooseCategory(tester, '想读');
-    expect(_rowKeys(tester), ['shelf-book-video:video-book']);
+    expect(find.text('收藏'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

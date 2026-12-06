@@ -289,13 +289,6 @@ void main() {
   });
 
   group('Drama boards', () {
-    test('marks the drama tabs in the catalogue', () {
-      final catalog = RankCatalog.fromHomepagePayload(_homepage());
-      final drama = catalog.tabs.where((t) => t.isDrama).map((t) => t.name);
-      expect(drama, ['漫剧榜', '短剧榜']);
-      expect(catalog.tabs.first.isDrama, isFalse);
-    });
-
     test('reads drama entries out of video-shaped cells', () {
       final page = RankCatalog.parsePage({
         'code': 0,

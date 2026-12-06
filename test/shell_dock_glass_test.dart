@@ -30,7 +30,6 @@ void main() {
         builder: (context, value, _) => ShellDock(
           selectedIndex: 0,
           onSelected: (_) {},
-          overVideo: false,
           staticMaterial: false,
           animating: value,
         ),
@@ -50,9 +49,7 @@ void main() {
               bottomNavigationBar: ShellDock(
                 selectedIndex: 2,
                 onSelected: (index) => selected = index,
-                overVideo: false,
                 staticMaterial: false,
-                showDrama: false,
               ),
             ),
           ),
@@ -80,10 +77,8 @@ void main() {
           bottomNavigationBar: ShellDock(
             selectedIndex: 2,
             onSelected: (_) {},
-            overVideo: false,
             staticMaterial: false,
             animating: true,
-            showDrama: false,
           ),
         ),
       ),
@@ -140,7 +135,6 @@ void main() {
             builder: (context, value, _) => ShellDock(
               selectedIndex: 0,
               onSelected: (index) => selected = index,
-              overVideo: false,
               staticMaterial: false,
               animating: value,
             ),
@@ -174,7 +168,6 @@ void main() {
           bottomNavigationBar: ShellDock(
             selectedIndex: 0,
             onSelected: (_) {},
-            overVideo: false,
             staticMaterial: true,
             animating: false,
           ),

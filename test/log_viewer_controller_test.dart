@@ -30,19 +30,18 @@ void main() {
     },
   );
 
-  test('query and diagnostics filter by tag without changing source data', () {
-    AppLog.i('network', 'mentions player-load');
-    AppLog.w('player-load', 'Timeout');
+  test('query and level filter without changing source data', () {
+    AppLog.i('network', 'mentions reader');
+    AppLog.w('reader', 'Timeout');
     final logs = LogViewerController();
     addTearDown(logs.dispose);
     logs.setQuery('  TIMEOUT  ');
     expect(logs.displayEntries.single.message, 'Timeout');
     expect(logs.entries, hasLength(2));
     logs.setQuery('');
-    logs.setPlayerOnly(true);
-    expect(logs.displayEntries.single.tag, 'player-load');
+    expect(logs.displayEntries, hasLength(2));
     logs.setFilters(const LogFilterSelection(level: LogLevel.info));
-    expect(logs.displayEntries, isEmpty);
+    expect(logs.displayEntries.single.tag, 'network');
   });
 
   test('stale Rust completion cannot overwrite application source', () async {

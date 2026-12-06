@@ -14,14 +14,12 @@ import 'package:fqapp/pages/about_page.dart';
 import 'package:fqapp/pages/api_service_page.dart';
 import 'package:fqapp/pages/fanqie_history_import_page.dart';
 import 'package:fqapp/pages/library_backup_page.dart';
-import 'package:fqapp/pages/system_tts_settings_page.dart';
 import 'package:fqapp/pages/text_replacement_page.dart';
 import 'package:fqapp/services/app_log.dart';
 import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
-import 'package:fqapp/services/system_tts.dart';
 import 'package:fqapp/services/text_replacement_store.dart';
 import 'package:fqapp/widgets/settings/settings_adaptive.dart';
 import 'package:fqapp/widgets/settings/settings_widgets.dart';
@@ -457,80 +455,6 @@ void main() {
     });
   });
 
-  testWidgets('经典 TTS 写失败保留已提交引擎，重试成功后调速不写回旧引擎', (tester) async {
-    final preferences = _ToggleFailStore({
-      'flutter.system_tts_engine': 'engine.old',
-      'flutter.system_tts_rate': 1.0,
-    });
-    // setUp already cached an empty SharedPreferences instance; reset it so the
-    // seeded store is what the page loads.
-    SharedPreferences.resetStatic();
-    SharedPreferencesStorePlatform.instance = preferences;
-
-    const channel = MethodChannel('fqapp/system_tts');
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
-      call,
-    ) async {
-      if (call.method == 'engines') {
-        return {
-          'engines': [
-            {'package': 'engine.old', 'label': '旧引擎'},
-            {'package': 'engine.new', 'label': '新引擎'},
-          ],
-          'defaultEngine': 'engine.old',
-        };
-      }
-      return null;
-    });
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        channel,
-        null,
-      ),
-    );
-
-    final store = await pumpStyled(tester, const SystemTtsSettingsPage());
-
-    DropdownButton<String> dropdown() => tester.widget<DropdownButton<String>>(
-      find.byKey(const ValueKey('tts-engine-classic')),
-    );
-
-    expect(dropdown().value, 'engine.old');
-
-    // A failed write must keep the committed engine on screen.
-    preferences.failWrites = true;
-    await tester.tap(find.byKey(const ValueKey('tts-engine-classic')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('新引擎').last);
-    await tester.pumpAndSettle();
-    expect(find.text('设置保存失败，请重试'), findsOneWidget);
-    expect(dropdown().value, 'engine.old');
-
-    // Retry succeeds and becomes the committed engine.
-    preferences.failWrites = false;
-    await tester.tap(find.byKey(const ValueKey('tts-engine-classic')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('新引擎').last);
-    await tester.pumpAndSettle();
-    expect(dropdown().value, 'engine.new');
-
-    // The selection survives a presentation round trip.
-    store.value = AppThemeStyle.archive;
-    await tester.pumpAndSettle();
-    store.value = AppThemeStyle.classic;
-    await tester.pumpAndSettle();
-    expect(dropdown().value, 'engine.new');
-
-    // A later rate change writes the new engine back, not the old one.
-    final slider = find.byType(Slider);
-    await tester.drag(slider, const Offset(40, 0));
-    await tester.pumpAndSettle();
-    final saved = await SystemTtsPreferences.load();
-    expect(saved.engine, 'engine.new');
-    expect(saved.rate, greaterThan(1));
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('archive 披露块有高度/箭头动画，减少动态时立即展开', (tester) async {
     mockBackupChannel(tester);
     await pumpStyled(
@@ -679,18 +603,3 @@ Uint8List _fanqieHistoryBytes() => Uint8List.fromList(
     }),
   ),
 );
-
-/// In-memory preferences that can fail writes on demand.
-class _ToggleFailStore extends InMemorySharedPreferencesStore {
-  _ToggleFailStore(super.data) : super.withData();
-
-  bool failWrites = false;
-
-  @override
-  Future<bool> setValue(String valueType, String key, Object value) async {
-    if (failWrites) {
-      throw PlatformException(code: 'cannot-save-preference');
-    }
-    return super.setValue(valueType, key, value);
-  }
-}

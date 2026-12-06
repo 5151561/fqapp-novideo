@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../services/app_theme.dart';
-import '../../services/audio_floating_routes.dart';
 import '../../services/chapter_text_formatter.dart';
 import '../../services/poster_cache.dart';
 import 'eink_image_provider.dart';
@@ -56,9 +55,7 @@ class _ReaderIllustrationState extends State<ReaderIllustration> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!widget.allowFullscreen) {
-      AudioFloatingRouteScope.configure(context, hidden: true);
-    }
+    if (!widget.allowFullscreen) {}
   }
 
   @override

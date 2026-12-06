@@ -8,19 +8,17 @@ import 'log_filter_sheet.dart';
 
 export '../../services/logging/log_models.dart' show LogSource;
 
-/// 日志页顶部工具栏：搜索框 + 筛选入口 + 来源 / 播放诊断 / 生效筛选胶囊。
+/// 日志页顶部工具栏：搜索框 + 筛选入口 + 来源 / 生效筛选胶囊。
 class LogToolbar extends StatelessWidget {
   const LogToolbar({
     super.key,
     required this.controller,
     required this.query,
     required this.source,
-    required this.playerOnly,
     required this.filters,
     required this.onQueryChanged,
     required this.onPickFilters,
     required this.onSelectSource,
-    required this.onTogglePlayerOnly,
     required this.onClearLevel,
     required this.onClearTimeWindow,
   });
@@ -28,12 +26,10 @@ class LogToolbar extends StatelessWidget {
   final TextEditingController controller;
   final String query;
   final LogSource source;
-  final bool playerOnly;
   final LogFilterSelection filters;
   final ValueChanged<String> onQueryChanged;
   final VoidCallback onPickFilters;
   final ValueChanged<LogSource> onSelectSource;
-  final ValueChanged<bool> onTogglePlayerOnly;
   final VoidCallback onClearLevel;
   final VoidCallback onClearTimeWindow;
 
@@ -129,18 +125,13 @@ class LogToolbar extends StatelessWidget {
   List<Widget> _chips() {
     return [
       for (final value in LogSource.values) ...[
+        if (value != LogSource.values.first) const SizedBox(width: 8),
         HomeChip(
           label: value.label,
           selected: source == value,
           onTap: () => onSelectSource(value),
         ),
-        const SizedBox(width: 8),
       ],
-      HomeChip(
-        label: '播放诊断',
-        selected: playerOnly,
-        onTap: () => onTogglePlayerOnly(!playerOnly),
-      ),
       if (filters.level case final level?) ...[
         const SizedBox(width: 8),
         HomeChip(

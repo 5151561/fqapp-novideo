@@ -38,9 +38,10 @@ void main() {
     List<String>? requests,
     Map<int, int> itemCounts = itemsPerTabType,
 
-    /// 卡住这个 tab 的请求，用来观察加载中那一帧画的是什么。
+    /// 卡住搜索兜底请求（漫画分类走这条路），用来观察加载中那一帧画的是什么。
+    /// [gateArmed] 为真时才卡：首页「全部」自己也会发搜索请求，不能一起卡住。
     Completer<void>? gate,
-    int gatedTabType = 8,
+    bool Function()? gateArmed,
   }) async {
     await tester.binding.setSurfaceSize(surface);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -56,9 +57,6 @@ void main() {
               homepageLoader:
                   ({int tabType = 2, int offset = 0, String? sessionId}) async {
                     requests?.add('$tabType@$offset');
-                    if (gate != null && tabType == gatedTabType) {
-                      await gate.future;
-                    }
                     final kind = kindByTabType[tabType] ?? 'book';
                     return HomepagePage(
                       items: [
@@ -69,7 +67,12 @@ void main() {
                       sessionId: null,
                     );
                   },
-              searchLoader: (query, {int page = 1}) async => [],
+              searchLoader: (query, {int page = 1}) async {
+                if (gate != null && (gateArmed?.call() ?? false)) {
+                  await gate.future;
+                }
+                return [];
+              },
             ),
           ),
         ],
@@ -237,10 +240,12 @@ void main() {
   testWidgets('切到还没进过的分类：不铺整页骨架，只用一行提示', (tester) async {
     final gate = Completer<void>();
     addTearDown(() => gate.isCompleted ? null : gate.complete());
-    await pumpHome(tester, gate: gate);
+    var armed = false;
+    await pumpHome(tester, gate: gate, gateArmed: () => armed);
 
-    // 推荐 → 小说（同 tab_type 的缓存）→ 短剧（未进过、请求被卡住）。
+    // 推荐 → 小说（同 tab_type 的缓存）→ 漫画（未进过、请求被卡住）。
     await swipeTab(tester, -260);
+    armed = true;
     await swipeTab(tester, -260);
 
     expect(find.byType(HomeSkeleton), findsNothing, reason: '切分类不该铺整页骨架');

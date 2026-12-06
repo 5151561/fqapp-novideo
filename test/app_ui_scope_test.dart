@@ -1,10 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fqapp/main.dart';
-import 'package:fqapp/pages/audio_page.dart';
 import 'package:fqapp/services/app_style_tokens.dart';
 import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/app_theme_style.dart';
@@ -175,63 +172,6 @@ void main() {
       expect(AppUiScope.debugFallbackReads, greaterThan(0));
       expect(tester.takeException(), isNull);
     }
-  });
-
-  testWidgets('production wiring keeps owners and exposes the scope', (
-    tester,
-  ) async {
-    // Touch the singleton inside the test body on purpose: constructing it in
-    // `setUp` creates its write queue in the real zone, and awaiting
-    // `select()` from the test's fake-async zone then deadlocks.
-    AppThemeStyleStore.instance.value = AppThemeStyle.archive;
-    resetAppUiTestDiagnostics();
-    await tester.pumpWidget(const ProviderScope(child: FqApp()));
-    await tester.pump();
-
-    final appState = tester.state(find.byType(FqApp));
-    final rootNavigator = tester.state<NavigatorState>(
-      find.byType(Navigator).first,
-    );
-    final audioScope = tester.state(find.byType(AudioPlaybackScope));
-    expect(find.byType(AppUiScope), findsOneWidget);
-    expect(AppUiScope.of(rootNavigator.context), AppThemeStyle.archive);
-
-    await AppThemeStyleStore.instance.select(AppThemeStyle.classic);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-
-    expect(tester.state(find.byType(FqApp)), same(appState));
-    expect(
-      tester.state<NavigatorState>(find.byType(Navigator).first),
-      same(rootNavigator),
-    );
-    expect(tester.state(find.byType(AudioPlaybackScope)), same(audioScope));
-    expect(AppUiScope.of(rootNavigator.context), AppThemeStyle.classic);
-
-    rootNavigator.push(
-      MaterialPageRoute<void>(
-        builder: (_) => const _StyleProbe(name: 'pushed'),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('pushed:classic:false'), findsOneWidget);
-
-    rootNavigator.pop();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('pushed:classic:false'), findsNothing);
-    expect(
-      tester.state<NavigatorState>(find.byType(Navigator).first),
-      same(rootNavigator),
-    );
-    // Every live-style read in this scenario went through the production
-    // scope; nothing fell back to theme tokens.
-    expect(AppUiScope.debugFallbackReads, 0);
-    expect(tester.takeException(), isNull);
-
-    await tester.pumpWidget(const SizedBox.shrink());
-    AppThemeStyleStore.instance.value = AppThemeStyle.archive;
   });
 }
 

@@ -5,13 +5,13 @@
 <h1 align="center">什锦铺</h1>
 
 <p align="center">
-  <strong>让阅读和追剧，简单一点。</strong><br>
-  小说 · 听书 · 短剧 · 漫剧 · 漫画
+  <strong>让阅读，简单一点。</strong><br>
+  小说 · 短篇 · 漫画
 </p>
 
 <p align="center">
   <a href="https://github.com/ch6vip/novel-sound/releases/latest"><img src="https://img.shields.io/github/v/release/ch6vip/novel-sound?label=Release&color=E89B35" alt="最新版本"></a>
-  <img src="https://img.shields.io/badge/Android%20%7C%20Windows-087E8B" alt="支持 Android 和 Windows">
+  <img src="https://img.shields.io/badge/Android-arm64--v8a-087E8B" alt="仅支持 Android arm64-v8a">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue" alt="GPL-3.0 开源协议"></a>
 </p>
 
@@ -24,39 +24,30 @@
 
 ---
 
-什锦铺是一款支持 **安卓和 Windows** 的开源阅读与影音应用。在线看故事，也能导入自己的电子书，把喜欢的作品和进度留在书架里。
+什锦铺是一款 **安卓** 开源阅读应用。在线看小说和漫画，也能导入自己的电子书，把喜欢的作品和进度留在书架里。
 
 ## 主要功能
 
-### 📖 看小说，听故事
+### 📖 看小说，看漫画
 
-- 在线阅读小说，也能导入 TXT / EPUB 电子书。
-- 字体、字号、翻页方式随心调，支持深色、纯黑和墨水屏模式。
-- 支持系统朗读和真人有声书，可调倍速、定时停止、后台播放。
-
-### 🎬 追短剧，看漫画
-
-- 短剧、漫剧、漫画集中浏览，按作品名称或编号搜索。
-- 自动保存阅读和播放进度，下次打开接着看。
+- 在线阅读小说、短篇和漫画，也能导入 TXT / EPUB 电子书。
+- 字体、字号、翻页方式随心调，支持自动翻页，以及深色、纯黑和墨水屏模式。
+- 按作品名称或编号搜索，自动保存阅读进度，下次打开接着看。
 
 ### 📚 整理书架，离线慢慢看
 
 - 收藏喜欢的作品，分组整理，导出备份后可在新设备恢复。
-- 提前下载内容，没网时继续阅读或播放。
+- 提前下载内容，没网时继续阅读。
 
 ## 下载与安装
 
 前往 [**下载最新版**](https://github.com/ch6vip/novel-sound/releases/latest) 获取安装包和更新说明。
 
-| 平台 | 系统要求 | 下载 |
+| 平台 | 系统要求 | 安装包 |
 | --- | --- | --- |
-| 安卓 | Android 7.0 及以上 | [推荐安装包](https://github.com/ch6vip/novel-sound/releases/latest/download/app-arm64-v8a-release.apk) |
-| Windows | Windows 10 / 11，64 位 | [进入下载页](https://github.com/ch6vip/novel-sound/releases/latest) |
+| 安卓 | Android 7.0 及以上，64 位 ARM（arm64-v8a） | `app-arm64-v8a-release.apk` |
 
-- **安卓**：大多数手机选择推荐安装包；旧款 32 位设备使用[备用安装包](https://github.com/ch6vip/novel-sound/releases/latest/download/app-armeabi-v7a-release.apk)。
-- **Windows**：下载 Windows 压缩包，完整解压后打开 `fqapp.exe`，保留同目录的其他文件。更多用法见 [Windows 说明](WINDOWS.md)。
-
-Linux / Arch 社区移植正在推进，见 [#308](https://github.com/ch6vip/novel-sound/issues/308)。目前没有正式的 Linux、iPhone 或 Mac 安装包。
+只提供 arm64-v8a 一种安装包：32 位（armeabi-v7a）设备和 x86 模拟器无法安装。没有 Windows、Linux、iPhone 或 Mac 版本。
 
 ### 开始使用
 
@@ -64,19 +55,19 @@ Linux / Arch 社区移植正在推进，见 [#308](https://github.com/ch6vip/nov
 2. **导入自己的书**：在书架菜单选择「导入图书」，打开 TXT / EPUB 文件。
 3. **下载小说**：在作品详情点「下载」，在「我的 → 离线缓存」管理已下载内容。
 
-看小说时点击屏幕中间，可以调整阅读设置。主题和听书选项在「我的 → 设置」；经典主题点击右上角齿轮。
+看小说时点击屏幕中间，可以调整阅读设置。主题选项在「我的 → 设置」；经典主题点击右上角齿轮。
 
 ## 常见问题
 
 <details>
 <summary><b>没网也能用吗？</b></summary>
 
-可以看已导入的电子书、读已缓存的章节、播放已下载的媒体。只有已下载完成的内容才能离线使用，搜索和获取新内容仍需要联网。启动时可选择「离线阅读」。
+可以看已导入的电子书、读已缓存的章节。只有已下载完成的内容才能离线使用，搜索和获取新内容仍需要联网。启动时可选择「离线阅读」。
 
 </details>
 
 <details>
-<summary><b>一直加载、搜索失败或播放不了，怎么办？</b></summary>
+<summary><b>一直加载或搜索失败，怎么办？</b></summary>
 
 先检查网络，换个网络或重启应用再试。在线内容依赖第三方服务，对方调整或网络波动可能导致暂时不可用。
 
@@ -109,16 +100,9 @@ prepend:
 
 在「我的 → 备份与导入」导出备份文件，传到新设备后选择「从备份文件恢复」，预览并确认。
 
-也可以在「我的 → 备份与导入 → 多端同步」选择 WebDAV，填写 HTTPS 地址和凭据，选择目录并预览后保存。其他设备选择同一个目录。关闭自动同步后，可以在此页点「立即同步」。多端同步合并番茄收藏、阅读播放记录和已看剧集。坚果云等缺少强 ETag 的服务请选择「WebDAV 兼容模式」，并让所有设备使用同一模式和目录。
+也可以在「我的 → 备份与导入 → 多端同步」选择 WebDAV，填写 HTTPS 地址和凭据，选择目录并预览后保存。其他设备选择同一个目录。关闭自动同步后，可以在此页点「立即同步」。多端同步合并番茄收藏和阅读记录。坚果云等缺少强 ETag 的服务请选择「WebDAV 兼容模式」，并让所有设备使用同一模式和目录。
 
-备份包含收藏、书架分组、已保存的阅读和播放进度、已看剧集；不包含本地电子书、下载缓存、阅读时长、划线和设置。导出前先退出阅读或暂停播放，让进度保存，本地书文件请单独保留。
-
-</details>
-
-<details>
-<summary><b>系统朗读没有声音？</b></summary>
-
-检查媒体音量，并确认设备安装了语音引擎和中文音色。在「设置 → 听书 → 系统朗读」选择可用语音；Windows 用户可在系统语音设置中安装中文音色。
+备份包含收藏、书架分组和已保存的阅读进度；不包含本地电子书、下载缓存、阅读时长、划线和设置。导出前先退出阅读，让进度保存，本地书文件请单独保留。
 
 </details>
 
@@ -138,7 +122,7 @@ prepend:
 
 ### ❤️ 赞助
 
-如果什锦铺让你的阅读和追剧更方便，欢迎点个 [⭐ Star](https://github.com/ch6vip/novel-sound/stargazers)。也可以通过[爱发电](https://afdian.com/a/ch6vip)、微信或支付宝请作者喝杯咖啡，支持后续更新。
+如果什锦铺让你的阅读更方便，欢迎点个 [⭐ Star](https://github.com/ch6vip/novel-sound/stargazers)。也可以通过[爱发电](https://afdian.com/a/ch6vip)、微信或支付宝请作者喝杯咖啡，支持后续更新。
 
 <p align="center">
   <a href=".github/wechat.png">
@@ -172,7 +156,7 @@ prepend:
 
 App 本体采用 [GPL-3.0](LICENSE) 开源协议，Copyright © 2026 ch6vip。
 
-核心以预编译二进制随仓分发，源码不公开。九份成品库（含 iOS 真机与两种模拟器架构）直接存放在 [prebuilt/core](prebuilt/core/)，文件名中的版本对应 App 版本。本地构建直接使用仓内成品，不需要 Rust 工具链或私仓权限；FRB 生成的 Dart 绑定仍是开源壳的一部分。iOS 未签名 IPA 与模拟器验证见 [IOS.md](IOS.md)。今后的代码贡献限于 App 壳与本仓公开的原生适配，见[贡献指南](CONTRIBUTING.md)。第三方组件仍按各自许可与署名分发。
+核心以预编译二进制随仓分发，源码不公开。唯一的成品库（Android arm64-v8a）存放在 [prebuilt/core](prebuilt/core/)，文件名中的版本对应 App 版本。本地构建直接使用仓内成品，不需要 Rust 工具链或私仓权限；FRB 生成的 Dart 绑定仍是开源壳的一部分。今后的代码贡献限于 App 壳，见[贡献指南](CONTRIBUTING.md)。第三方组件仍按各自许可与署名分发。
 
 在线内容来自第三方，版权归各自权利人。本项目与内容提供方无隶属关系，不托管作品，不绕过付费或访问权限。
 

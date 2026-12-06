@@ -8,7 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
-import 'package:fqapp/services/listening_session.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_chapter_layout.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
@@ -51,39 +50,7 @@ void main() {
     });
   });
 
-  group('ListeningSession', () {
-    test('publishes narration state and matches per chapter', () {
-      final session = ListeningSession.instance;
-      session.clear();
-      session.update(
-        bookId: 'book',
-        chapterId: 'c1',
-        chapterTitle: '第一章',
-        position: const Duration(seconds: 30),
-        duration: const Duration(seconds: 100),
-        playing: true,
-      );
-      expect(session.matches('book', 'c1'), isTrue);
-      expect(session.matches('book', 'c2'), isFalse);
-      expect(session.matches('other', 'c1'), isFalse);
-      expect(session.progress, closeTo(0.3, 0.001));
-
-      // Paused narration must not drive the reader.
-      session.update(
-        bookId: 'book',
-        chapterId: 'c1',
-        chapterTitle: '第一章',
-        position: const Duration(seconds: 40),
-        duration: const Duration(seconds: 100),
-        playing: false,
-      );
-      expect(session.matches('book', 'c1'), isFalse);
-
-      session.clear();
-      expect(session.matches('book', 'c1'), isFalse);
-      expect(session.progress, 0);
-    });
-  });
+  group('ListeningSession', () {});
 
   group('paged view turn styles', () {
     for (final pair in [

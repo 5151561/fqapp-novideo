@@ -8,11 +8,9 @@ import 'package:fqapp/widgets/shelf/shelf_design.dart';
 void main() {
   test('每种内容类型都有中文标签', () {
     expect(bookshelfKindLabel('book'), '小说');
-    expect(bookshelfKindLabel('video'), '短剧');
-    expect(bookshelfKindLabel('audio'), '听书');
     expect(bookshelfKindLabel('manga'), '漫画');
-    expect(bookshelfKindLabel('manju'), '漫剧');
-    // 未知类型退回原始值，不抛异常。
+    // 未知类型（含已移除的短剧/漫剧/听书）退回原始值，不抛异常。
+    expect(bookshelfKindLabel('video'), 'video');
     expect(bookshelfKindLabel('unknown'), 'unknown');
   });
 
