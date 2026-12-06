@@ -923,7 +923,7 @@ extension _ReaderPageBuild on _ReaderPageState {
                                 playback.onToggle?.call();
                               }
                             },
-                      onAi: _currentAiView != null ? _showAiPanel : null,
+                      onAi: _showAiPanel,
                       aiLabel: _currentAiView?.hasCache == true
                           ? 'AI 已校对'
                           : 'AI 校对',
