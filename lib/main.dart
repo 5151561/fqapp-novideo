@@ -22,6 +22,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 
 import 'dart:async';
+import 'dart:convert';
+
+import 'services/core_library_manager.dart';
+import 'src/rust/frb_generated.dart';
 
 import 'services/linux_platform.dart';
 import 'services/ios_platform.dart';
@@ -1128,6 +1132,16 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
     });
     try {
       await (widget.backendStarter ?? BackendService.instance.start)();
+      if (Platform.isIOS && const bool.fromEnvironment('FQAPP_IOS_SMOKE')) {
+        // Report only after the real backend is healthy and RootShell has drawn.
+        await WidgetsBinding.instance.endOfFrame;
+        await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+        if (mounted) {
+          stderr.writeln(
+            'FQAPP_IOS_SMOKE ${jsonEncode({'version': CoreLibraryManager.instance.currentState.version, 'hash': RustLib.instance.rustContentHash, 'backendHealthy': BackendService.instance.isRunning, 'rootShellRendered': true})}',
+          );
+        }
+      }
       // 成功路径不再有整屏闸门，界面不需要为此重建；只有失败才要换屏。
       if (mounted) _scheduleLegacyUiNotice();
     } catch (e) {
