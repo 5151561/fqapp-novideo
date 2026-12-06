@@ -1,48 +1,15 @@
 part of 'library_page.dart';
 
-/// 书架页的动作部分：页头、更多菜单、编辑栏共用的动作，以及打开书籍与
-/// 移出书架 / 删除历史。原来都写在 `library_page.dart` 的状态类里，把那个
-/// 文件推过了行数预算，按职责挪到这里。
+/// 书架页的 UI 动作胶水：路由导航、确认弹层、SnackBar 反馈，以及将用户意图
+/// 转发给 [ShelfViewModel]。
 mixin _LibraryPageActions on _LibraryPageStateBase {
-  ShelfTabScope get _scope => _scopeForTab(_tab);
+  ShelfTabScope get _scope => _shelfState.activeScope;
 
-  ShelfTabScope _scopeForTab(int tab) => switch (tab) {
-    1 => ShelfTabScope.history,
-    _ => ShelfTabScope.shelf,
-  };
+  String _categoryForTab(int tab) => _shelfState.categoryForTab(tab);
 
-  /// 当前 tab 持久化的分类原值；只给分类弹层的选中态用。
-  String get _rawCategory => ShelfViewStore.instance.categoryOf(_scope);
+  String get _categoryForSheet => _viewModel.categoryForSheet(_scope);
 
-  String _categoryForTab(int tab) =>
-      ShelfGroupStore.instance.resolveCategory(
-        ShelfViewStore.instance.categoryOf(_scopeForTab(tab)),
-      ) ??
-      ShelfCategory.all;
-
-  /// 分类弹层的选中值：就绪时用解析后的分类（已删除的组回落到全部），
-  /// 未就绪时保留原值，弹层自己显示只读提示。
-  String get _categoryForSheet =>
-      ShelfGroupStore.instance.resolveCategory(_rawCategory) ?? _rawCategory;
-
-  int _activeFiltersForTab(int tab) {
-    if (tab == 1) return 0;
-    final state = ShelfViewStore.instance.state;
-    return (state.sort != ShelfSort.recentRead ? 1 : 0) +
-        (state.filter != ShelfReadingFilter.all ? 1 : 0) +
-        (state.source != ShelfSourceFilter.all ? 1 : 0);
-  }
-
-  void _selectTab(int tab) {
-    if (tab == _tab || tab < 0 || tab >= _tabTitles.length) return;
-    setState(() {
-      _tab = tab;
-      // 编辑态与选中集合属于当前 tab，切 tab 时回到浏览态。
-      _editing = false;
-      _selected.clear();
-    });
-    if (tab == 0) unawaited(_refreshUpdates());
-  }
+  void _selectTab(int tab) => _viewModel.selectTab(tab);
 
   void _showSnack(String message) {
     if (!mounted) return;
@@ -63,23 +30,24 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
   }
 
   Future<void> _openFilterSheet() async {
-    final view = ShelfViewStore.instance;
     await showJellySheet<void>(
       context: context,
       reduceMotion: _reduceMotion,
       heightFactor: .82,
       builder: (sheet) => ListenableBuilder(
-        listenable: view,
+        listenable: _viewModel,
         builder: (context, _) => SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
           child: ShelfFilterOptions(
-            sort: view.state.sort,
-            reading: view.state.filter,
-            source: view.state.source,
-            cachedAvailable: _cacheScanComplete,
-            onSort: (value) => _persist(() => view.setSort(value)),
-            onReading: (value) => _persist(() => view.setFilter(value)),
-            onSource: (value) => _persist(() => view.setSource(value)),
+            sort: _shelfState.sort,
+            reading: _shelfState.readingFilter,
+            source: _shelfState.sourceFilter,
+            cachedAvailable: _shelfState.cacheScanComplete,
+            onSort: (value) => _persist(() => _viewModel.setSort(value)),
+            onReading: (value) =>
+                _persist(() => _viewModel.setReadingFilter(value)),
+            onSource: (value) =>
+                _persist(() => _viewModel.setSourceFilter(value)),
           ),
         ),
       ),
@@ -87,9 +55,11 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
   }
 
   Future<void> _openCategorySheet() async {
-    final store = ShelfGroupStore.instance;
+    final store = _shelfGroupStore;
     final scope = _scope;
-    final items = [for (final entry in _entriesForScope(scope)) entry.item];
+    final items = [
+      for (final entry in _shelfState.entriesForScope(scope)) entry.item,
+    ];
     final result = await showShelfGroupsSheet(
       context,
       store: store,
@@ -99,39 +69,34 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     );
     if (!mounted || result == null || !store.isReady) return;
     await _persist(
-      () => ShelfViewStore.instance.setCategoryOf(scope, result),
+      () => _viewModel.setCategory(scope, result),
       message: '分类已更新，但未能保存',
     );
   }
 
   Future<void> _clearFilters() async {
-    final view = ShelfViewStore.instance;
-    await _persist(() => view.setSort(ShelfSort.recentRead));
-    await _persist(() => view.setFilter(ShelfReadingFilter.all));
-    await _persist(() => view.setSource(ShelfSourceFilter.all));
-    await _persist(() => view.setCategoryOf(_scope, ShelfCategory.all));
-    if (mounted && _tab == 0 && _shelfKindFilter != null) {
-      setState(() => _shelfKindFilter = null);
+    await _persist(() => _viewModel.setSort(ShelfSort.recentRead));
+    await _persist(() => _viewModel.setReadingFilter(ShelfReadingFilter.all));
+    await _persist(() => _viewModel.setSourceFilter(ShelfSourceFilter.all));
+    await _persist(() => _viewModel.setCategory(_scope, ShelfCategory.all));
+    if (mounted &&
+        _tab == ShelfState.shelfTabIndex &&
+        _shelfState.kindFilter != null) {
+      _viewModel.setKindFilter(null);
     }
   }
 
   Future<void> _importLocalBook() async {
-    if (_importingBook) return;
-    setState(() => _importingBook = true);
+    if (_shelfState.isImporting) return;
     try {
-      final book = await ImportedBookStore.instance.pickAndImport();
+      final book = await _viewModel.importLocalBook();
       if (book == null || !mounted) return;
-      await ShelfStore.instance.add(book.toMediaItem());
-      if (!mounted) return;
-      _load();
       _showSnack('已导入《${book.title}》');
     } catch (e) {
       if (mounted) {
         final message = e is FormatException ? e.message : '请重试';
         _showSnack('导入失败：$message');
       }
-    } finally {
-      if (mounted) setState(() => _importingBook = false);
     }
   }
 
@@ -142,9 +107,6 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     );
   }
 
-  /// 优先用缓存续读；未命中时保留离线阅读与详情页加载入口。
-  ///
-  /// 书旗离线缓存使用独立命名空间；未命中时仍进书旗详情，不进入番茄续读。
   Future<void> _open(MediaItem item, {bool importedResume = false}) async {
     if (isShuqiItem(item)) {
       if (await _openCached(item) || !mounted) return;
@@ -165,11 +127,10 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
       await _openLocalBook(item);
       return;
     }
-    final preferences = BookOpenPreferences.instance;
-    await preferences.load();
+    await _viewModel.loadBookOpenPreferences();
     if (!mounted) return;
     if (item.source == ShelfIdentity.fanqie &&
-        (importedResume || preferences.shelfDirectReader.value) &&
+        (importedResume || _viewModel.shelfDirectReader) &&
         await openRecentBook(
           context,
           item,
@@ -199,14 +160,13 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
   }
 
   Future<void> _openLocalBook(MediaItem item) async {
-    final store = ImportedBookStore.instance;
-    final book = await store.book(item.id);
+    final book = await _viewModel.loadImportedBook(item.id);
     if (!mounted) return;
     if (book == null || book.chapters.isEmpty) {
       _showSnack('本地书籍文件不可用');
       return;
     }
-    final readerStore = widget.readerStore ?? LibraryStore.instance;
+    final readerStore = widget.readerStore ?? _readingHistoryRepository;
     Map<String, dynamic>? saved;
     try {
       saved = await ReaderHistory(readerStore).load(book.id);
@@ -232,16 +192,15 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
           localOnly: true,
           readerStore: readerStore,
           chapterLoader: (chapter) =>
-              store.chapterText(book.id, chapter.itemId),
+              _viewModel.loadImportedChapterText(book.id, chapter.itemId),
         ),
       ),
     );
   }
 
-  /// 仅无网且来源对应的章节缓存可用时，才抢在联网详情页前面。
   Future<bool> _openCached(MediaItem item) async {
     if (item.source != ShelfIdentity.fanqie && !isShuqiItem(item)) return false;
-    final cache = widget.cacheStore ?? ChapterCacheStore.instance;
+    final cache = widget.cacheStore ?? _chapterCacheRepository;
     final book = await cachedBookForOfflineOpen(
       item,
       cache: cache,
@@ -257,104 +216,30 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     );
   }
 
-  /// 空书架上的「查看离线缓存」入口：书架空不等于本地没内容。
   void _openCachedBooks() => _selectTab(_cachedTabIndex);
 
-  List<_ShelfEntry> _entriesForScope(ShelfTabScope scope) => switch (scope) {
-    ShelfTabScope.history => _browseHistory,
-    ShelfTabScope.shelf => _shelf,
-  };
+  List<ShelfEntry> get _visibleEntries => _viewModel.visibleEntries;
 
-  /// 当前 tab 的可见条目：历史只按分类过滤、保持时间倒序；书架与收藏走
-  /// 同一套排序 / 阅读状态 / 来源 / 分类投影（收藏先按 video/manju 过滤）。
-  List<_ShelfEntry> get _visibleEntries => _visibleEntriesForTab(_tab);
+  List<ShelfEntry> _visibleEntriesForTab(int tab) =>
+      _viewModel.visibleEntriesForTab(tab);
 
-  /// 邻页预览只读取目标 tab 的投影，不提前切换当前索引或触发副作用。
-  List<_ShelfEntry> _visibleEntriesForTab(int tab) {
-    if (tab == _cachedTabIndex) return const [];
-    final category = _categoryForTab(tab);
-    final view = ShelfViewStore.instance.state;
-    final facts = ShelfFilterFacts(
-      cachedContentKeys: _cachedContentKeys,
-      cacheScanComplete: _cacheScanComplete,
-    );
-    final store = ShelfGroupStore.instance;
-    switch (tab) {
-      case 1:
-        return [
-          for (final entry in _browseHistory)
-            if (store.matchesKey(entry.contentKey, entry.author, category))
-              entry,
-        ];
-      default:
-        return ShelfProjection.apply(
-          [
-            for (final entry in _shelf)
-              if (_shelfKindFilter == null ||
-                  entry.item.kind == _shelfKindFilter)
-                entry,
-          ],
-          sort: view.sort,
-          reading: view.filter,
-          source: view.source,
-          category: category,
-          facts: facts,
-          categories: store,
-        );
-    }
-  }
+  void _toggleSelected(ShelfEntry entry) =>
+      _viewModel.toggleSelected(entry.selectionKey);
 
-  bool get _allSelected {
-    final entries = _visibleEntries;
-    return entries.isNotEmpty &&
-        entries.every((entry) => _selected.contains(entry.selectionKey));
-  }
+  void _toggleSelectAll() => _viewModel.toggleSelectAll();
 
-  void _toggleSelected(_ShelfEntry entry) {
-    setState(() {
-      if (!_selected.add(entry.selectionKey)) {
-        _selected.remove(entry.selectionKey);
-      }
-    });
-  }
+  void _enterEdit([ShelfEntry? entry]) => _viewModel.enterEdit(entry);
 
-  void _toggleSelectAll() {
-    final entries = _visibleEntries;
-    final keys = [for (final entry in entries) entry.selectionKey];
-    final allSelected = _allSelected;
-    setState(() {
-      // 取消只作用于当前可见条目：筛选态下不悄悄清掉看不见的选择。
-      if (allSelected) {
-        _selected.removeAll(keys);
-      } else {
-        _selected.addAll(keys);
-      }
-    });
-  }
+  void _exitEdit() => _viewModel.exitEdit();
 
-  void _enterEdit([_ShelfEntry? entry]) {
-    setState(() {
-      _editing = true;
-      if (entry != null) _selected.add(entry.selectionKey);
-    });
-  }
-
-  void _exitEdit() {
-    setState(() {
-      _editing = false;
-      _selected.clear();
-    });
-  }
-
-  /// 非编辑态长按条目：触感反馈后进编辑态并选中该项。
-  void _longPress(_ShelfEntry entry) {
-    if (HapticPreferences.instance.value) {
+  void _longPress(ShelfEntry entry) {
+    if (_viewModel.hapticsEnabled) {
       HapticFeedback.mediumImpact();
     }
     _enterEdit(entry);
   }
 
-  void _tap(_ShelfEntry entry) {
+  void _tap(ShelfEntry entry) {
     if (_editing) {
       _toggleSelected(entry);
     } else {
@@ -363,156 +248,79 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
   }
 
   Future<void> _moveToCategory() async {
-    if (_assigningCategory) return;
+    if (_shelfState.isAssigningCategory) return;
     final scope = _scope;
-    final keys = {
-      for (final entry in _entriesForScope(scope))
-        if (_selected.contains(entry.selectionKey)) entry.contentKey,
-    };
+    final keys = _viewModel.selectedContentKeysForScope(scope);
     if (keys.isEmpty) return;
-    final store = ShelfGroupStore.instance;
-    if (!store.isReady) {
+    if (!_viewModel.isGroupsReady) {
       _showSnack('分类暂不可用，请稍后再试');
       return;
     }
-    final groups = {for (final key in keys) store.groupOfKey(key)};
-    setState(() => _assigningCategory = true);
+    final groups = {for (final key in keys) _viewModel.groupOfKey(key)};
+    _viewModel.setAssigningCategory(true);
     try {
       final category = await chooseShelfCategory(
         context,
-        store: store,
+        store: _shelfGroupStore,
         selected: groups.length == 1 ? groups.single : ShelfCategory.all,
         reduceMotion: _reduceMotion,
       );
       if (!mounted || category == null || _scope != scope || !_editing) return;
-      await store.assignKeys(keys, category);
+      final groupName = await _viewModel.assignKeysToCategory(
+        keys,
+        category,
+        scope: scope,
+      );
       if (!mounted) return;
-      // A completed write must not dismiss a newer selection or another tab.
-      if (_scope == scope && _editing && setEquals(_selected, keys)) {
-        _exitEdit();
-      }
-      _showSnack('已移至「${store.nameOf(category)}」');
+      _showSnack('已移至「$groupName」');
     } catch (error, stack) {
       AppLog.w('shelf', '移动分类失败', error: error, stack: stack);
       _showSnack(error is FormatException ? error.message : '移动分类失败，请重试');
     } finally {
-      if (mounted) setState(() => _assigningCategory = false);
+      if (mounted) _viewModel.setAssigningCategory(false);
     }
   }
 
-  /// 书架 tab 的「移出书架」：只把条目移出本地收藏库，阅读
-  /// 历史保留。
-  ///
-  /// 决策：可逆操作勿扰——移出书架有 4s 撤销窗口，直接执行，不再弹确认
-  /// 对话框（原对话框的「阅读记录会保留」说明挪进 SnackBar 语义里）。
   Future<void> _removeFromShelf() async {
-    final selected = [
-      for (final entry in _shelf)
-        if (_selected.contains(entry.selectionKey)) entry,
-    ];
-    if (selected.isEmpty) return;
-    // 撤销要按原 addedAt 恢复：移出前把 ShelfRecord 快照留在闭包里。
-    final records = [
-      for (final entry in selected)
-        ShelfRecord(
-          item: entry.item,
-          addedAt: DateTime.fromMillisecondsSinceEpoch(entry.addedAt),
-        ),
-    ];
-    final keys = [for (final entry in selected) ShelfStore.keyOf(entry.item)];
-    final localEntries = [
-      for (final entry in selected)
-        if (entry.isLocal) entry,
-    ];
-    final removed = {for (final entry in selected) entry.selectionKey};
-    // The list is updated before the write lands: leaving the selection on
-    // screen until the disk round trip finishes reads as a dead button.
-    _exitEdit();
-    setState(() {
-      _shelf = [
-        for (final entry in _shelf)
-          if (!removed.contains(entry.selectionKey)) entry,
-      ];
-    });
+    final ShelfRemoveResult result;
     try {
-      await ShelfStore.instance.removeKeys(keys);
-      for (final entry in selected) {
-        if (!entry.isLocal) {
-          FanqieSync.instance.shelfChanged(entry.item, onShelf: false);
-        }
-      }
-      if (localEntries.isNotEmpty) {
-        // Clean every removed identity before slow or unavailable file I/O.
-        try {
-          await ShelfGroupStore.instance.removeAssignments(
-            localEntries.map((entry) => entry.contentKey),
-          );
-        } catch (error, stack) {
-          AppLog.w('shelf', '清理本地书分组失败', error: error, stack: stack);
-        }
-      }
-      for (final entry in localEntries) {
-        try {
-          await ImportedBookStore.instance.deleteBook(entry.item.id);
-        } catch (_) {}
-      }
+      result = await _viewModel.removeSelectedFromShelf();
     } catch (_) {
-      if (mounted) {
-        _showSnack('移出书架失败，请重试');
-        // A failed write means the optimistic list was wrong: reload it.
-        _load();
-      }
+      _showSnack('移出书架失败，请重试');
       return;
     }
-    if (!mounted) return;
+    if (result.isEmpty || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('已移出 ${selected.length} 本，阅读记录会保留'),
+        content: Text('已移出 ${result.removedCount} 本，阅读记录会保留'),
         duration: const Duration(seconds: 4),
-        // 带 action 的 SnackBar 默认 persist，duration 不生效，撤销条会挂在根
-        // messenger 上跨页常驻（#211）；读屏时仍保留，好让用户够得到撤销。
         persist: MediaQuery.accessibleNavigationOf(context),
         action: SnackBarAction(
           key: const Key('shelf-undo-button'),
           label: '撤销',
-          onPressed: () => _undoRemove(records),
+          onPressed: () => _undoRemove(result.undoRecords),
         ),
       ),
     );
   }
 
-  /// 撤销移出：按原 addedAt 写回。仅内存级——进程死亡即失效（SnackBar 已
-  /// 过期），诚实不做伪恢复。
   Future<void> _undoRemove(List<ShelfRecord> records) async {
     try {
-      await ShelfStore.instance.restoreAll(records);
-      for (final record in records) {
-        FanqieSync.instance.shelfChanged(record.item, onShelf: true);
-      }
+      await _viewModel.undoRemoveFromShelf(records);
     } catch (_) {
-      if (mounted) {
-        _showSnack('撤销失败，请重新添加');
-        // 恢复失败意味着乐观列表可能与磁盘不一致：回真。
-        _load();
-      }
+      _showSnack('撤销失败，请重新添加');
     }
   }
 
-  /// 浏览历史 tab 的「删除」：按选中条目单条删除
-  /// （[LibraryStore.removeHistoryEntries]，短剧页已在用的同一 API）。
-  ///
-  /// 决策：不可逆操作必拦——历史删除没有撤销窗口，保留确认（上游果冻
-  /// 确认，只有显式确认才返回 true）。
   Future<void> _deleteHistory() async {
-    final selected = [
-      for (final entry in _browseHistory)
-        if (_selected.contains(entry.selectionKey)) entry,
-    ];
-    if (selected.isEmpty) return;
+    final selectedCount = _shelfState.recentEntries
+        .where((entry) => _selected.contains(entry.selectionKey))
+        .length;
+    if (selectedCount == 0) return;
     final confirmed = await confirmArchiveAction(
       context,
       title: '删除历史记录',
-      message: '确定删除选中的 ${selected.length} 条记录吗？此操作无法撤销。',
+      message: '确定删除选中的 $selectedCount 条记录吗？此操作无法撤销。',
       confirmLabel: '删除',
       reduceMotion: _reduceMotion,
       destructive: true,
@@ -520,31 +328,10 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
       cancelKey: const Key('history-delete-cancel'),
     );
     if (!confirmed || !mounted) return;
-    final targets = [
-      for (final entry in selected)
-        (
-          contentId: entry.contentId,
-          kind: entry.item.kind,
-          source: entry.item.source,
-        ),
-    ];
-    final removed = {for (final entry in selected) entry.selectionKey};
-    // Same optimistic update as 移出书架: the rows leave the screen now, and a
-    // failed write reloads the snapshot instead of leaving a lie behind.
-    _exitEdit();
-    setState(() {
-      _browseHistory = [
-        for (final entry in _browseHistory)
-          if (!removed.contains(entry.selectionKey)) entry,
-      ];
-    });
     try {
-      await LibraryStore.instance.removeHistoryEntries(targets);
+      await _viewModel.deleteSelectedHistory();
     } catch (_) {
-      if (mounted) {
-        _showSnack('删除失败，请重试');
-        _load();
-      }
+      _showSnack('删除失败，请重试');
     }
   }
 
@@ -561,9 +348,9 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     );
     if (!confirmed || !mounted) return;
     try {
-      await LibraryStore.instance.clearHistory();
+      await _viewModel.clearHistory();
     } catch (_) {
-      if (mounted) _showSnack('清空失败，请重试');
+      _showSnack('清空失败，请重试');
     }
   }
 }

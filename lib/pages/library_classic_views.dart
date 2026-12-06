@@ -148,7 +148,7 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
         if (!_editing && tab != 1) _classicToolbar(palette, tab),
         if (_classicHasFiltersForTab(tab)) _classicFilterStatus(palette, tab),
         if (tab != 1 &&
-            ShelfViewStore.instance.state.source == ShelfSourceFilter.cached)
+            _shelfState.sourceFilter == ShelfSourceFilter.cached)
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: ShelfTokens.screenPadding,
@@ -162,13 +162,13 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
 
   /// 离线缓存扫描状态：完成前提示正在检查，失败时说明筛选暂不可用。
   Widget _cacheStatus() {
-    if (_cacheScanComplete) return const SizedBox.shrink();
+    if (_shelfState.cacheScanComplete) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Align(
         alignment: Alignment.centerLeft,
         child: AppText(
-          _cacheScanFailed ? '离线缓存暂不可用' : '正在检查离线缓存…',
+          _shelfState.cacheScanFailed ? '离线缓存暂不可用' : '正在检查离线缓存…',
           style: TextStyle(
             fontSize: 12,
             height: 1.4,
@@ -186,7 +186,7 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
       // behind the root dock. The inner sliver remains scrollable for large
       // text and keeps pull-to-refresh working when filters hide every entry.
       return RefreshIndicator(
-        onRefresh: () => _refreshUpdates(force: true),
+        onRefresh: () => _viewModel.refreshUpdates(force: true),
         child: Padding(
           padding: EdgeInsets.only(bottom: _classicEmptyBottomClearance),
           child: CustomScrollView(
@@ -203,12 +203,12 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
     }
     // All three old-style tabs share this independent three-layout choice.
     // The archive's fixed history list and four-mode setting are untouched.
-    final layout = _classicLayout.value;
+    final layout = _bookshelfLayout;
     return _ClassicShelfScrollHost(
       key: ValueKey('classic-shelf-pager-$tab-${layout.name}'),
       barBottomInset: MediaQuery.paddingOf(context).bottom,
       builder: (context, controller) => RefreshIndicator(
-        onRefresh: () => _refreshUpdates(force: true),
+        onRefresh: () => _viewModel.refreshUpdates(force: true),
         child: switch (layout) {
           BookshelfLayout.grid => _classicGrid(entries, tab, controller),
           BookshelfLayout.doubleColumn =>
@@ -226,8 +226,8 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
     var height = 0.0;
     if (_classicHasFiltersForTab(tab)) height += ShelfTokens.filterStatusHeight;
     if (tab != 1 &&
-        ShelfViewStore.instance.state.source == ShelfSourceFilter.cached &&
-        !_cacheScanComplete) {
+        _shelfState.sourceFilter == ShelfSourceFilter.cached &&
+        !_shelfState.cacheScanComplete) {
       height += shelfCacheStatusHeight(context);
     }
     return height;
@@ -239,17 +239,8 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
     // A selected group is empty only when no shelf entry belongs to it at all.
     // Other active filters must keep the generic "没有符合筛选" copy: the
     // group itself still has books, they are just hidden by source/reading.
-    final groupEmpty =
-        tab == 0 &&
-        category != ShelfCategory.all &&
-        !_shelf.any(
-          (entry) => ShelfGroupStore.instance.matchesKey(
-            entry.contentKey,
-            entry.author,
-            category,
-          ),
-        );
-    if (tab == 0 && _shelf.isEmpty && !groupEmpty) {
+    final groupEmpty = _viewModel.isGroupEmptyForTab(tab);
+    if (tab == 0 && _shelfState.shelfEntries.isEmpty && !groupEmpty) {
       return _ClassicEmptyNotice(
         icon: LucideIcons.book_open,
         title: '书架暂无书籍',
@@ -263,7 +254,7 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
     }
     final filtered = _classicHasFiltersForTab(tab);
     final groupEmptyTitle = groupEmpty
-        ? '「${ShelfGroupStore.instance.nameOf(category)}」暂无书籍'
+        ? '「${_viewModel.groupNameOf(category)}」暂无书籍'
         : null;
     return _ClassicEmptyNotice(
       icon: LucideIcons.search_x,
@@ -293,7 +284,7 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
   }
 
   Widget _classicGrid(
-    List<_ShelfEntry> entries,
+    List<ShelfEntry> entries,
     int tab,
     ScrollController controller,
   ) => LayoutBuilder(
@@ -344,7 +335,7 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
   );
 
   Widget _classicDoubleGrid(
-    List<_ShelfEntry> entries,
+    List<ShelfEntry> entries,
     int tab,
     ScrollController controller,
   ) =>
@@ -396,7 +387,7 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
       );
 
   Widget _classicList(
-    List<_ShelfEntry> entries,
+    List<ShelfEntry> entries,
     int tab,
     ScrollController controller,
   ) {

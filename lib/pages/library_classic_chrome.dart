@@ -3,16 +3,16 @@ part of 'library_page.dart';
 /// Restored from the pre-archive shelf chrome (f329399). Only action wiring and
 /// the compact access to newer filters/groups differ from the original UI.
 mixin _LibraryClassicChrome on _LibraryPageActions {
-  bool get _classicHasFilters => _classicHasFiltersForTab(_tab);
+  bool get _classicHasFilters => _shelfState.hasActiveFilters;
 
-  bool _classicHasFiltersForTab(int tab) =>
-      _activeFiltersForTab(tab) > 0 ||
-      _categoryForTab(tab) != ShelfCategory.all ||
-      (tab == 0 && _shelfKindFilter != null);
+  bool _classicHasFiltersForTab(int tab) => _shelfState.hasFiltersForTab(tab);
 
   void _setClassicLayout(BookshelfLayout layout) {
     unawaited(
-      _persist(() => _classicLayout.setLayout(layout), message: '布局已更新，但未能保存'),
+      _persist(
+        () => _viewModel.setLayoutMode(ShelfLayoutMode.values[layout.index]),
+        message: '布局已更新，但未能保存',
+      ),
     );
   }
 
@@ -93,7 +93,7 @@ mixin _LibraryClassicChrome on _LibraryPageActions {
         IconButton(
           key: const Key('library-refresh-button'),
           tooltip: '刷新书架',
-          onPressed: () => unawaited(_refreshUpdates(force: true)),
+          onPressed: () => unawaited(_viewModel.refreshUpdates(force: true)),
           style: IconButton.styleFrom(
             foregroundColor: palette.ink,
             padding: const EdgeInsets.all(6),
@@ -129,9 +129,9 @@ mixin _LibraryClassicChrome on _LibraryPageActions {
                   key: Key('library-menu-${action.name}'),
                   value: action,
                   enabled: action.layout != null
-                      ? action.layout != _classicLayout.value
+                      ? action.layout != _bookshelfLayout
                       : action == _ClassicMenuAction.clearHistory
-                      ? _browseHistory.isNotEmpty
+                      ? _shelfState.recentEntries.isNotEmpty
                       : action == _ClassicMenuAction.clearFilters
                       ? _classicHasFilters
                       : action == _ClassicMenuAction.edit
@@ -227,7 +227,7 @@ mixin _LibraryClassicChrome on _LibraryPageActions {
               ],
             );
             final layouts = _ClassicLayoutSegments(
-              current: _classicLayout.value,
+              current: _bookshelfLayout,
               palette: palette,
               onChanged: _setClassicLayout,
             );
@@ -267,8 +267,8 @@ mixin _LibraryClassicChrome on _LibraryPageActions {
         if (tab == 0) ...[
           const SizedBox(height: 2),
           ShelfKindFilter(
-            selected: _shelfKindFilter,
-            onChanged: (value) => setState(() => _shelfKindFilter = value),
+            selected: _shelfState.kindFilter,
+            onChanged: _viewModel.setKindFilter,
           ),
         ],
       ],
@@ -284,7 +284,7 @@ mixin _LibraryClassicChrome on _LibraryPageActions {
       _classicGroupChip(palette, tab, showChevron: true),
       _classicTodayText(palette),
       _ClassicLayoutPicker(
-        current: _classicLayout.value,
+        current: _bookshelfLayout,
         palette: palette,
         onChanged: _setClassicLayout,
       ),
@@ -292,7 +292,7 @@ mixin _LibraryClassicChrome on _LibraryPageActions {
   );
 
   Widget _classicTodayText(HomePalette palette) => Text(
-    '今日已读$_todayMinutes分钟',
+    '今日已读${_shelfState.todayMinutes}分钟',
     style: TextStyle(
       fontSize: ShelfTokens.subtitle,
       fontWeight: FontWeight.w400,
@@ -317,7 +317,7 @@ mixin _LibraryClassicChrome on _LibraryPageActions {
         ),
         const SizedBox(width: 5),
         Text(
-          '今日已读$_todayMinutes分钟',
+          '今日已读${_shelfState.todayMinutes}分钟',
           style: TextStyle(
             fontSize: ShelfTokens.subtitle,
             fontWeight: FontWeight.w500,
@@ -339,7 +339,7 @@ mixin _LibraryClassicChrome on _LibraryPageActions {
       constraints: const BoxConstraints(maxWidth: 148),
       child: _ClassicGroupChip(
         key: const Key('shelf-group-chip'),
-        label: ShelfGroupStore.instance.nameOf(category),
+        label: _viewModel.groupNameOf(category),
         active: category != ShelfCategory.all,
         palette: palette,
         showChevron: showChevron,
@@ -370,7 +370,7 @@ mixin _LibraryClassicChrome on _LibraryPageActions {
             const SizedBox(width: 5),
             Expanded(
               child: Text(
-                '已筛选${_categoryForTab(tab) == ShelfCategory.all ? '' : ' · ${ShelfGroupStore.instance.nameOf(_categoryForTab(tab))}'}',
+                '已筛选${_categoryForTab(tab) == ShelfCategory.all ? '' : ' · ${_viewModel.groupNameOf(_categoryForTab(tab))}'}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -435,7 +435,7 @@ mixin _LibraryClassicChrome on _LibraryPageActions {
 
   Widget _classicEditBottomBar(HomePalette palette) {
     final removing = _tab != 1;
-    final enabled = _selected.isNotEmpty && !_assigningCategory;
+    final enabled = _selected.isNotEmpty && !_shelfState.isAssigningCategory;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: palette.surface,

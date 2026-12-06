@@ -1,51 +1,50 @@
-import '../widgets/tablet_layout.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../app/providers.dart';
+import '../data/repositories/repositories.dart';
 import '../models/media_item.dart';
 import '../models/shelf_categories.dart';
 import '../models/shelf_identity.dart';
 import '../models/shelf_view_state.dart';
 import '../models/shuqi_book.dart';
 import '../services/app_log.dart';
-import '../services/fanqie_sync_service.dart';
 import '../services/app_theme.dart';
 import '../services/book_open_preferences.dart';
 import '../services/book_updates.dart';
-import '../services/chapter_cache_store.dart';
 import '../services/cached_library.dart';
-import '../services/shell_visibility.dart';
-import '../services/classic_shelf_layout.dart';
+import '../services/chapter_cache_store.dart';
 import '../services/connectivity_status.dart';
+import '../services/fanqie_sync_service.dart';
 import '../services/imported_book_store.dart';
-import '../services/haptic_preferences.dart';
 import '../services/library_store.dart';
-import '../services/media_history_store.dart';
 import '../services/reader_history.dart';
 import '../services/shelf_group_store.dart';
-import '../services/shelf_projection.dart';
 import '../services/shelf_store.dart';
 import '../services/shelf_view_store.dart';
-import '../services/update_check_gate.dart';
+import '../services/shell_visibility.dart';
 import '../ui/core/eink/eink_ui.dart';
+import '../ui/features/shelf/view_models/shelf_view_model.dart';
 import '../widgets/bookshelf_card.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/shelf/shelf_design.dart';
 import '../widgets/shelf/shelf_groups_sheet.dart';
 import '../widgets/shelf/shelf_kind_filter.dart';
-import '../widgets/tab_swipe_area.dart';
 import '../widgets/sliding_tab_indicator.dart';
+import '../widgets/tab_swipe_area.dart';
+import '../widgets/tablet_layout.dart';
 import '../widgets/wenku/shelf_options_sheet.dart';
 import '../widgets/wenku/src/app_text.dart';
 import '../widgets/wenku/wenku_overlay.dart';
 import 'cached_book_reader.dart';
-import 'library_cached_view.dart';
 import 'detail_page.dart';
+import 'library_cached_view.dart';
 import 'reader_page.dart';
 import 'search_page.dart';
 
@@ -53,29 +52,17 @@ part 'library_classic_chrome.dart';
 part 'library_classic_views.dart';
 part 'library_classic_widgets.dart';
 part 'library_page_actions.dart';
-part 'library_shelf_entry.dart';
 
-/// 经典主题 tab 下划线在两个标签之间滑动所需的时间。它比文字动画长，因为
-/// 下划线要走过一段看得见的距离。
+/// 经典主题 tab 下划线在两个标签之间滑动所需的时间。
 const _classicUnderlineDuration = Duration(milliseconds: 300);
 
-/// 书架页（统一经典 E-Ink 布局）。
-///
-/// 经典版式由 [ClassicShelfLayout] 独立持久化，使用原三档卡片与页头；
-/// 档案版式、排序、阅读状态、来源、分类、宫格密度与立体书架参数来自
-/// [ShelfViewStore]；分组来自 [ShelfGroupStore]；排序/筛选由
-/// [ShelfProjection] 完成。视觉按上游 1:1（WenkuPage / ShelfToolbar /
-/// ArchiveFileCarousel / ShelfNovelRow / ShelfBookGridTile / showJellySheet /
-/// GlassMenuAnchor），fqapp 专有行为（长按编辑、多选移出与撤销、历史删除
-/// 确认、续读分流、离线直读、更新检测、本地导入、下拉刷新、编辑态拦截返回、
-/// 隐藏 tab 不重建）全部保留。
+/// 书架页（统一经典 E-Ink 布局），通过 [ShelfViewModel] 与仓储层解耦。
 class LibraryPage extends StatefulWidget {
   /// 空书架上的「去书城找书」要切到首页 tab；由 RootShell 注入，测试里可以为
   /// 空，此时按钮不响应。
   final VoidCallback? onBrowse;
 
-  /// 离线直读要用的三件外部依赖；都缺省走真实实现，注入后测试可完全离线
-  /// （与缓存页、详情页的注入同一套路）。
+  /// 离线直读与更新检测的可选测试接缝；缺省走 Riverpod 仓储实现。
   final ChapterCache? cacheStore;
   final CachedLibrary? cachedLibrary;
   final ReaderStore? readerStore;
@@ -83,14 +70,14 @@ class LibraryPage extends StatefulWidget {
   final BookDirectoryLoader? directoryLoader;
   final BookChapterCountLoader? chapterCountLoader;
 
-  /// 后台检查目录更新的最短间隔；下拉刷新总是强制检查。测试可传
-  /// [Duration.zero]，让每次可见 / 回前台都真正重查。
+  /// 后台检查目录更新的最短间隔；下拉刷新总是强制检查。
   final Duration updateCheckInterval;
 
   /// 本页在壳层里的下标，用来判断 [shellVisibleTab] 是否指向自己。
-  ///
-  /// 独立页面/测试把它设成宿主的下标即可；默认按主壳层的顺序取 2。
   final int shellIndex;
+
+  /// 可选预构建 ViewModel（供单测或自定义 DI 作用域使用）。
+  final ShelfViewModel? viewModel;
 
   const LibraryPage({
     super.key,
@@ -103,19 +90,71 @@ class LibraryPage extends StatefulWidget {
     this.chapterCountLoader,
     this.updateCheckInterval = const Duration(minutes: 10),
     this.shellIndex = 1,
+    this.viewModel,
   });
 
   @override
   State<LibraryPage> createState() => _LibraryPageState();
 }
 
-/// 书架页状态的共享字段与生命周期。拆出去的动作 / 页头 / 内容区 mixin
-/// （library_page_actions.dart、library_shelf_chrome.dart、
-/// library_shelf_views.dart）都 `on` 这个 mixin，从而共用同一份状态。
+/// Bridges [ShelfViewStore] to [ShelfViewModel]'s pure-data preferences port.
+class _ShelfViewStoreAdapter implements ShelfViewPreferencesAdapter {
+  const _ShelfViewStoreAdapter(this._store);
+
+  final ShelfViewStore _store;
+
+  @override
+  Listenable get listenable => _store;
+
+  @override
+  ShelfSort get sort => _store.state.sort;
+
+  @override
+  ShelfReadingFilter get filter => _store.state.filter;
+
+  @override
+  ShelfSourceFilter get source => _store.state.source;
+
+  @override
+  String categoryOf(ShelfTabScope scope) => _store.categoryOf(scope);
+
+  @override
+  Future<void> load() => _store.load();
+
+  @override
+  Future<void> setSort(ShelfSort value) => _store.setSort(value);
+
+  @override
+  Future<void> setFilter(ShelfReadingFilter value) => _store.setFilter(value);
+
+  @override
+  Future<void> setSource(ShelfSourceFilter value) => _store.setSource(value);
+
+  @override
+  Future<void> setCategoryOf(ShelfTabScope scope, String value) =>
+      _store.setCategoryOf(scope, value);
+}
+
+/// 书架页状态的共享 UI 字段与生命周期。业务聚合、分组筛选、批量选择与更新
+/// 刷新均由 [_viewModel] 负责。
 mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
   List<String> get _tabTitles => const ['书架', '浏览历史', '已缓存'];
 
-  int get _cachedTabIndex => _tabTitles.length - 1;
+  int get _cachedTabIndex => ShelfState.cachedTabIndex;
+
+  late final ShelfViewModel _viewModel;
+  late final bool _ownsViewModel;
+  late final ReadingHistoryRepository _readingHistoryRepository;
+  late final ChapterCacheRepository _chapterCacheRepository;
+  late final ShelfGroupStore _shelfGroupStore;
+
+  ShelfState get _shelfState => _viewModel.state;
+  int get _tab => _shelfState.activeTab;
+  bool get _editing => _shelfState.editMode;
+  Set<String> get _selected => _shelfState.selectedIds;
+  BookshelfLayout get _bookshelfLayout =>
+      BookshelfLayout.values[_shelfState.layoutMode.index];
+
   late final CachedLibrary _cachedLibrary =
       widget.cachedLibrary ??
       CachedLibrary(
@@ -142,19 +181,11 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
 
   /// The anchors of the classic tab buttons, used to place the underline.
   List<GlobalKey> _classicTabKeys = const [];
-
-  /// The measured centres of the classic tabs.
   List<double> _classicTabCentres = const [];
   List<double> _classicTabWidths = const [];
 
   double get _classicTabGap => _tabTitles.length > 3 ? 10 : 20;
 
-  /// The reserved width of every classic tab.
-  ///
-  /// Every tab is measured with the *selected* typography (18sp), so the row
-  /// keeps the same geometry whichever tab is active. Measuring with the
-  /// live typography would make the active tab wider and shift every tab
-  /// after it - the row would jump on every swipe.
   double _classicTabWidth(int index) {
     if (index < 0 || index >= _tabTitles.length) return 0;
     final painter = TextPainter(
@@ -170,13 +201,11 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
     )..layout();
-    // 4dp of padding on each side.
     final width = painter.width + 8;
     painter.dispose();
     return width;
   }
 
-  /// Rebuild the anchors when the tab count changes.
   void _syncClassicTabKeys() {
     if (_classicTabKeys.length == _tabTitles.length) return;
     _classicTabKeys = [
@@ -184,7 +213,6 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
     ];
   }
 
-  /// Measure the tabs once the layout is done.
   void _scheduleClassicMeasure() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -192,14 +220,6 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
     });
   }
 
-  /// Measure the classic tab buttons so the underline can sit on them.
-  ///
-  /// 宽度只跟文案 + 字体缩放有关，缓存下来：下划线宽度在横滑期间是逐帧
-  /// 求值的，每次重排全部 `TextPainter` 等于每帧做几次文本布局。
-  ///
-  /// 测量结果变了要 `setState`：标签按**实时**字号排版、下划线读的是这份
-  /// 缓存，只写字段不重建会让系统字号变化后两者一直错位（直到用户再点一次
-  /// 标签才自愈）。
   void _measureClassicTabs() {
     final widths = <double>[
       for (var index = 0; index < _tabTitles.length; index++)
@@ -212,21 +232,11 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
     if (changed && mounted) setState(() {});
   }
 
-  /// The width of the classic tab underline, centred on each tab.
-  ///
-  /// 26dp is the width the old per-tab underline used; it stays the floor so
-  /// two-character labels look unchanged, and longer labels ("浏览历史") grow
-  /// up to 40dp instead of being clipped at the old fixed 26.
   static const double _classicIndicatorMinWidth = 26;
   static const double _classicIndicatorMaxWidth = 40;
 
-  /// The underline width at the floating [position].
-  ///
-  /// Scales with the reserved tab widths so long labels (e.g. "浏览历史")
-  /// get a proportionally longer underline.
   double _classicIndicatorWidth(double position) {
     if (_tabTitles.isEmpty) return _classicIndicatorMinWidth;
-    // 测量结果由 [_measureClassicTabs] 缓存；还没测过时退回现算一次。
     final widths = _classicTabWidths.length == _tabTitles.length
         ? _classicTabWidths
         : <double>[
@@ -242,17 +252,12 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
     );
   }
 
-  /// The floating tab position (selected + progress, fractional).
   double _classicFloatingPosition(double progress) => SlidingTabStrip.position(
     index: _tab,
     progress: progress,
     count: _tabTitles.length,
   );
 
-  /// The underline's x (left edge) at the floating [position].
-  ///
-  /// Delegates to [SlidingTabStrip] for the shared position→left-edge math.
-  /// [indicatorWidth] is the full width of the underline bar.
   double? _classicUnderlineLeftForPosition(
     double position,
     double indicatorWidth,
@@ -267,47 +272,16 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
 
   bool get _reduceMotion => MediaQuery.disableAnimationsOf(context);
 
-  int _tab = 0;
-
-  /// The live horizontal swipe progress, handed from the swipe area to the
-  /// classic tab row so the underline follows the finger.
-  ///
-  /// A notifier rather than a plain field: the row is rebuilt on every frame
-  /// of the drag, and rebuilding the whole shelf page for that would drop
-  /// its scroll positions and the edit selection.
   final ValueNotifier<double> _tabProgress = ValueNotifier<double>(0);
-  bool _editing = false;
-  bool _importingBook = false;
-  bool _assigningCategory = false;
-  final Set<String> _selected = {};
-  int _todayMinutes = 0;
-  List<_ShelfEntry> _shelf = const [];
-  List<_ShelfEntry> _browseHistory = const [];
-
-  /// 书架 tab 的媒介类型筛选:null 全部 / book 小说 / manga 漫画。
-  String? _shelfKindFilter;
   bool _visible = false;
-  final Map<String, int> _latestChapterCounts = {};
-  final _updateChecks = UpdateCheckGate();
 
-  /// 离线缓存扫描结果（源限定键，如 `book:123`）。扫描完成前「已缓存」
-  /// 来源筛选不匹配任何行，页面显示「正在检查离线缓存…」；扫描失败时
-  /// 保持未完成并显示「离线缓存暂不可用」。
-  Set<String> _cachedContentKeys = const {};
-  bool _cacheScanComplete = false;
-  bool _cacheScanFailed = false;
-
-  late final Listenable _historyChanges;
-  late final Listenable _readTimeChanges;
-  late final ValueListenable<int> _shelfChanges;
-  late final Listenable _viewChanges;
-  late final ClassicShelfLayout _classicLayout;
-  late final ValueListenable<int> _groupChanges;
-
-  /// 立体书架宽屏信息栏的按钮文案取决于「书架点书直达阅读器」偏好。
-  /// 页面必须在冷启动时加载它并跟随变化，否则用户关掉开关后仍显示
-  /// 「继续阅读 / 开始阅读」（design §2.5：传实际值）。
-  late final ValueNotifier<bool> _shelfDirectReader;
+  ProviderContainer? _maybeContainer() {
+    try {
+      return ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   void initState() {
@@ -316,36 +290,57 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
     shellVisibleTab.addListener(_onShellVisibility);
     _syncClassicTabKeys();
     _scheduleClassicMeasure();
-    _historyChanges = LibraryStore.instance.historyListenable
-      ..addListener(_storeChanged);
-    _readTimeChanges = LibraryStore.instance.readTimeListenable
-      ..addListener(_readTimeChanged);
-    _shelfChanges = ShelfStore.instance.listenable..addListener(_storeChanged);
-    _viewChanges = ShelfViewStore.instance..addListener(_storeChanged);
-    _classicLayout = ClassicShelfLayout.instance..addListener(_storeChanged);
-    unawaited(_classicLayout.load());
-    _groupChanges = ShelfGroupStore.instance.listenable
-      ..addListener(_storeChanged);
-    _shelfDirectReader = BookOpenPreferences.instance.shelfDirectReader
-      ..addListener(_storeChanged);
-    unawaited(BookOpenPreferences.instance.load());
-    unawaited(_loadViewPreferences());
-    unawaited(_scanCache());
+
+    final container = _maybeContainer();
+    _readingHistoryRepository =
+        container?.read(readingHistoryRepositoryProvider) ??
+        HiveReadingHistoryRepository();
+    _chapterCacheRepository =
+        container?.read(chapterCacheRepositoryProvider) ??
+        HiveChapterCacheRepository();
+    _shelfGroupStore =
+        container?.read(shelfGroupStoreProvider) ?? ShelfGroupStore.instance;
+
+    final provided = widget.viewModel;
+    if (provided != null) {
+      _viewModel = provided;
+      _ownsViewModel = false;
+    } else {
+      final shelfRepository =
+          container?.read(shelfRepositoryProvider) ?? HiveShelfRepository();
+      final catalogRepository =
+          container?.read(catalogRepositoryProvider) ?? ApiCatalogRepository();
+      final preferencesRepository =
+          container?.read(preferencesRepositoryProvider) ??
+          SharedPreferencesRepository();
+      final fanqieSync = container?.read(fanqieSyncProvider) ?? FanqieSync.instance;
+      _viewModel = ShelfViewModel(
+        shelfRepository: shelfRepository,
+        readingHistoryRepository: _readingHistoryRepository,
+        chapterCacheRepository: _chapterCacheRepository,
+        catalogRepository: catalogRepository,
+        preferencesRepository: preferencesRepository,
+        viewPreferences: _ShelfViewStoreAdapter(ShelfViewStore.instance),
+        cacheStoreOverride: widget.cacheStore,
+        connectivity: widget.connectivity,
+        chapterCountLoader: widget.chapterCountLoader,
+        updateCheckInterval: widget.updateCheckInterval,
+        onShelfSyncChanged: fanqieSync.shelfChanged,
+        initiallyVisible: false,
+      );
+      _ownsViewModel = true;
+      unawaited(_viewModel.initialize());
+    }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // 可见性由壳层的 [shellVisibleTab] 通知，不再读 `TickerMode`：后者会让
-    // 整页在每次底部切页时 `didChangeDependencies` → 重建。
     final shown = shellVisibleTab.value;
     _applyVisibility(shown == null || shown == widget.shellIndex);
-    // 字号（textScaler）与方向变了要重新量标签：按钮按实时字号排版，
-    // 下划线读的是这份测量缓存，不重量就会一直错位。
     _scheduleClassicMeasure();
   }
 
-  /// 壳层切走/切回：只补数据与刷新，不触发整页重建。
   void _onShellVisibility() {
     if (!mounted) return;
     final shown = shellVisibleTab.value;
@@ -355,222 +350,29 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
   void _applyVisibility(bool visible) {
     if (_visible == visible) return;
     _visible = visible;
-    // Catch up once when returning from another tab or an opaque route.
-    if (visible) {
-      _load();
-      unawaited(_refreshUpdates());
-      if (!_cacheScanComplete) unawaited(_scanCache());
-    }
-  }
-
-  void _storeChanged() {
-    if (_visible) _load();
-  }
-
-  void _readTimeChanged() {
-    if (!_visible) return;
-    final minutes = _todayReadMinutes();
-    if (_todayMinutes != minutes) setState(() => _todayMinutes = minutes);
-  }
-
-  Future<void> _loadViewPreferences() async {
-    try {
-      await ShelfViewStore.instance.load();
-    } catch (_) {
-      // ShelfViewStore.load keeps defaults and marks itself loaded.
-    }
-    if (mounted) _load();
-  }
-
-  /// 一次扫描得到「已缓存」来源筛选需要的源限定键。扫描失败保持未完成，
-  /// 页面显示「离线缓存暂不可用」，绝不把未扫描当成「没缓存」。
-  Future<void> _scanCache() async {
-    if (mounted && _cacheScanFailed) {
-      setState(() => _cacheScanFailed = false);
-    }
-    final cache = widget.cacheStore;
-    try {
-      final List<CachedBookSummary> books;
-      if (cache is ChapterCacheStore) {
-        books = await cache.books();
-      } else if (cache == null) {
-        books = await ChapterCacheStore.instance.books();
-      } else {
-        // An injected cache without the summary API cannot answer the scan;
-        // mark it complete so the filter is usable with an empty set.
-        if (mounted) {
-          _cacheScanComplete = true;
-          _load();
-        }
-        return;
-      }
-      if (!mounted) return;
-      _cachedContentKeys = {
-        for (final summary in books)
-          ShelfIdentity.contentKeyFor('book', summary.book.id),
-      };
-      _cacheScanComplete = true;
-      // Rebuild the rows: `cached` is folded into each entry at load time.
-      _load();
-    } catch (error, stack) {
-      AppLog.w('shelf', '离线缓存扫描失败', error: error, stack: stack);
-      if (mounted) setState(() => _cacheScanFailed = true);
-    }
-  }
-
-  /// 可见 / 回前台的重查走最短间隔；下拉刷新用 `force: true` 绕过。
-  Future<void> _refreshUpdates({bool force = false}) => _updateChecks.run(
-    _checkUpdates,
-    interval: widget.updateCheckInterval,
-    force: force,
-  );
-
-  Future<void> _checkUpdates() async {
-    final cache = widget.cacheStore ?? ChapterCacheStore.instance;
-    // 更新检测只处理番茄小说：书旗走只读会话、本地导入没有上游目录。
-    final books = [
-      for (final entry in _shelf)
-        if (entry.item.kind == 'book' &&
-            entry.item.source == ShelfIdentity.fanqie &&
-            !ImportedBookStore.isLocalBookId(entry.item.id))
-          entry.item,
-    ];
-    var changed = false;
-    for (final item in books) {
-      final key = ShelfIdentity.contentKeyOf(item);
-      try {
-        final book = await cache.savedCatalogue(item.id);
-        if (!mounted) return;
-        if (book != null &&
-            book.chapters.length > (_latestChapterCounts[key] ?? 0)) {
-          _latestChapterCounts[key] = book.chapters.length;
-          changed = true;
-        }
-      } catch (_) {}
-    }
-    if (!mounted) return;
-    // 本地缓存扫描不需要网络：先发现的变化马上刷新，不跟着整轮网络探测等。
-    if (changed && _visible) {
-      _load();
-      changed = false;
-    }
-    if (widget.cacheStore == null || widget.chapterCountLoader != null) {
-      final network = await (widget.connectivity ?? probeConnectivity)();
-      if (network?.online == true) {
-        for (var i = 0; i < books.length; i += 3) {
-          if (!mounted || !_visible) break;
-          await Future.wait(
-            books.skip(i).take(3).map((item) async {
-              final key = ShelfIdentity.contentKeyOf(item);
-              try {
-                final count =
-                    await (widget.chapterCountLoader ?? loadBookChapterCount)(
-                      item.id,
-                    );
-                if (!mounted || count <= 0) return;
-                if (_latestChapterCounts[key] != count) changed = true;
-                _latestChapterCounts[key] = count;
-              } catch (_) {
-                // 单本更新检测失败不清空进度或阻止其他书籍更新。
-              }
-            }),
-          );
-        }
-      }
-    }
-    // One rebuild for the whole sweep instead of one per batch.
-    if (!mounted) return;
-    if (changed && _visible) _load();
+    _viewModel.setVisible(visible);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_visible && state == AppLifecycleState.resumed) {
-      unawaited(_refreshUpdates());
+      unawaited(_viewModel.refreshUpdates());
     }
-  }
-
-  void _load() {
-    if (!mounted) return;
-    final history = LibraryStore.instance.historySnapshot();
-    final byIdentity = <String, Map<String, dynamic>>{
-      for (final entry in history)
-        ShelfIdentity.contentKeyFor(
-          entry['kind']?.toString() ?? 'book',
-          historyContentId(entry),
-          source: historySource(entry),
-        ): entry,
-    };
-    setState(() {
-      final records = ShelfStore.instance.records();
-      // 书架 tab 收全部条目(小说 / 漫画),媒介区分交给 `_shelfKindFilter`。
-      _shelf = _shelfEntries(records, byIdentity);
-      _browseHistory = [
-        for (final entry in history) _ShelfEntry.fromHistory(entry),
-      ];
-      // 选中集合随数据回真：条目在别处被移出 / 删除后，它的键不该继续占着
-      // 「已选择 N 本」，也不该把全选判定带偏。
-      final available = {
-        for (final entry in switch (_tab) {
-          1 => _browseHistory,
-          _ => _shelf,
-        })
-          entry.selectionKey,
-      };
-      _selected.removeWhere((key) => !available.contains(key));
-      _todayMinutes = _todayReadMinutes();
-    });
-  }
-
-  /// 书架条目（关联阅读历史取进度/时间），按 contentKey 关联历史，避免
-  /// 同数字 id 的番茄 / 书旗互相串进度（design D-M6）。
-  List<_ShelfEntry> _shelfEntries(
-    List<ShelfRecord> records,
-    Map<String, Map<String, dynamic>> byIdentity,
-  ) => [
-    for (final record in records)
-      _ShelfEntry.fromRecord(
-        record,
-        byIdentity[ShelfIdentity.contentKeyOf(record.item)],
-        latestChapterCount:
-            _latestChapterCounts[ShelfIdentity.contentKeyOf(record.item)],
-        cached: _isCached(record.item),
-      ),
-  ];
-
-  bool _isCached(MediaItem item) =>
-      _cacheScanComplete &&
-      item.kind == 'book' &&
-      item.source == ShelfIdentity.fanqie &&
-      _cachedContentKeys.contains(ShelfIdentity.contentKeyOf(item));
-
-  int _todayReadMinutes() {
-    final now = DateTime.now();
-    final key = '${now.year}-${now.month}-${now.day}';
-    var seconds = 0.0;
-    for (final days in LibraryStore.instance.readTimeSnapshot().values) {
-      seconds += days[key] ?? 0;
-    }
-    return seconds ~/ 60;
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     shellVisibleTab.removeListener(_onShellVisibility);
-    _historyChanges.removeListener(_storeChanged);
-    _readTimeChanges.removeListener(_readTimeChanged);
-    _shelfChanges.removeListener(_storeChanged);
-    _viewChanges.removeListener(_storeChanged);
-    _classicLayout.removeListener(_storeChanged);
-    _groupChanges.removeListener(_storeChanged);
-    _shelfDirectReader.removeListener(_storeChanged);
+    _tabProgress.dispose();
+    if (_ownsViewModel) {
+      _viewModel.dispose();
+    }
     super.dispose();
   }
 }
 
-/// 书架页状态：共享字段与生命周期在 [_LibraryPageStateBase]，动作 / 页头 /
-/// 内容区分别由三个 part 文件里的 mixin 提供；这里只留 build。
+/// 书架页状态：通过 [ListenableBuilder] 订阅 [ShelfViewModel] 状态快照。
 class _LibraryPageState extends State<LibraryPage>
     with
         WidgetsBindingObserver,
@@ -580,16 +382,15 @@ class _LibraryPageState extends State<LibraryPage>
         _LibraryClassicViews {
   @override
   Widget build(BuildContext context) {
-    return PopScope<Object?>(
-      // 编辑态拦下系统返回 / 侧滑：先退出编辑态，而不是把整页 pop 掉。
-      // 书架页是 RootShell 保活容器（移动端 Stack+Offstage / 桌面
-      // LazyIndexedStack）的一个 child、不是独立路由，
-      // 不拦的话返回事件会一路冒泡到根路由 —— 表现就是「侧滑直接退出应用」。
-      canPop: !_editing,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _editing) _exitEdit();
-      },
-      child: _classicPage(context),
+    return ListenableBuilder(
+      listenable: _viewModel,
+      builder: (context, _) => PopScope<Object?>(
+        canPop: !_editing,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && _editing) _exitEdit();
+        },
+        child: _classicPage(context),
+      ),
     );
   }
 }

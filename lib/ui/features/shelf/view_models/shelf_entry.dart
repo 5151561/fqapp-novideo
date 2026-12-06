@@ -1,45 +1,21 @@
-part of 'library_page.dart';
+import 'package:flutter/foundation.dart';
 
-/// 书架 / 浏览历史 / 收藏行共用的展示模型与历史字段读取。
+import '../../../../models/media_item.dart';
+import '../../../../models/shelf_identity.dart';
+import '../../../../services/imported_book_store.dart';
+import '../../../../services/library_store.dart';
+import '../../../../services/media_history_store.dart';
+import '../../../../services/shelf_projection.dart';
+import '../../../../services/shelf_store.dart';
+
+/// Immutable presentation entry shared by bookshelf and reading history rows.
 ///
-/// 实现 [ShelfProjectable]，排序 / 阅读状态 / 来源筛选由
-/// [ShelfProjection] 统一完成；[contentKey] 与 `ShelfStore.keyOf`、
-/// 分组 assignment、立体书架 identity 同源（design §1.3 #5）。
-class _ShelfEntry implements ShelfProjectable {
-  final MediaItem item;
-
-  /// 历史 / 删除 API 用的内容标识（`kind:contentId` 的 contentId 部分）：
-  /// 历史条目取存储记录的 `contentId ?? id`（与 LibraryStore 的
-  /// _historyIdentity 一致），书架条目取 `id`。
-  @override
-  final String contentId;
-
-  /// Last read time in milliseconds; null when the work has no history yet.
-  @override
-  final int? readTime;
-
-  /// 加入书架时间，仅书架条目有值。
-  @override
-  final int addedAt;
-  final double? progress;
-  final int? episode;
-
-  /// 目录总章数。旧历史没有这个字段（null），书架回退到百分比显示。
-  final int? chapterCount;
-  final int? latestChapterCount;
-  final bool importedResume;
-
-  /// 番茄历史导入标记（fqapp 专有行为，tile meta 显示「番茄导入」）。
-  final bool fanqieImported;
-
-  /// 离线缓存扫描命中（仅番茄小说）。
-  final bool cached;
-
-  /// 历史条目的身份以 `LibraryStore._historyIdentity`（contentId ?? id）为准；
-  /// 书架条目直接由 [MediaItem] 推导。历史侧必须与历史索引保持同一把键。
-  final String? contentKeyOverride;
-
-  const _ShelfEntry({
+/// Implements [ShelfProjectable] so sorting and filtering are handled uniformly
+/// by [ShelfProjection]. [contentKey] matches `ShelfStore.keyOf` and group
+/// assignments.
+@immutable
+class ShelfEntry implements ShelfProjectable {
+  const ShelfEntry({
     required this.item,
     required this.contentId,
     required this.addedAt,
@@ -54,12 +30,12 @@ class _ShelfEntry implements ShelfProjectable {
     this.contentKeyOverride,
   });
 
-  factory _ShelfEntry.fromRecord(
+  factory ShelfEntry.fromRecord(
     ShelfRecord record,
     Map<String, dynamic>? history, {
     int? latestChapterCount,
     bool cached = false,
-  }) => _ShelfEntry(
+  }) => ShelfEntry(
     item: record.item,
     contentId: record.item.id,
     addedAt: record.addedAt.millisecondsSinceEpoch,
@@ -76,9 +52,10 @@ class _ShelfEntry implements ShelfProjectable {
     cached: cached,
   );
 
-  factory _ShelfEntry.fromHistory(Map<String, dynamic> history) {
+  factory ShelfEntry.fromHistory(Map<String, dynamic> history) {
+    final contentId = historyContentId(history);
     final item = MediaItem(
-      id: historyContentId(history),
+      id: contentId,
       title: history['title']?.toString() ?? '未知作品',
       cover: history['cover']?.toString() ?? '',
       author: history['author']?.toString() ?? '',
@@ -87,9 +64,9 @@ class _ShelfEntry implements ShelfProjectable {
       kind: history['kind']?.toString() ?? 'book',
       source: historySource(history),
     );
-    return _ShelfEntry(
+    return ShelfEntry(
       item: item,
-      contentId: historyContentId(history),
+      contentId: contentId,
       addedAt: 0,
       readTime: _timeOf(history),
       progress: _progressOf(history),
@@ -102,18 +79,36 @@ class _ShelfEntry implements ShelfProjectable {
       fanqieImported: history['fanqieImported'] == true,
       contentKeyOverride: ShelfIdentity.contentKeyFor(
         item.kind,
-        historyContentId(history),
+        contentId,
         source: item.source,
       ),
     );
   }
 
-  /// 源限定身份键：番茄 `book:123`，书旗 `shuqi/book:123`。
+  final MediaItem item;
+
+  @override
+  final String contentId;
+
+  @override
+  final int? readTime;
+
+  @override
+  final int addedAt;
+
+  final double? progress;
+  final int? episode;
+  final int? chapterCount;
+  final int? latestChapterCount;
+  final bool importedResume;
+  final bool fanqieImported;
+  final bool cached;
+  final String? contentKeyOverride;
+
   @override
   String get contentKey =>
       contentKeyOverride ?? ShelfIdentity.contentKeyOf(item);
 
-  /// 行 / 选中 / 立体书架共用的稳定键。
   String get selectionKey => contentKey;
 
   @override
@@ -130,11 +125,6 @@ class _ShelfEntry implements ShelfProjectable {
 
   bool get isLocal => ImportedBookStore.isLocalBookId(item.id);
 
-  /// 是否读到最后一章（含章内进度）。
-  ///
-  /// 官方用「共 N 章·已读完」（strings `bm6`）表达这个状态，而不是把百分比
-  /// 四舍五入成 100%——总章数多、剩余章数少时 100% 无法区分「差一点」和
-  /// 「读完了」（issue #110 第 3 条）。
   @override
   bool get finished {
     final total = _totalChapterCount;
@@ -145,44 +135,7 @@ class _ShelfEntry implements ShelfProjectable {
     return value == null || value >= 1;
   }
 
-  /// 新增章节优先显示「更新」，其余情况显示真实进度。
-  ///
-  /// 读完时不再显示 100%，让「已读完」只由 [readingText] 表达一次。
-  String? get badgeText {
-    if (_hasUpdate) return '更新';
-    if (finished) return null;
-    final total = _totalChapterCount;
-    final chapter = episode;
-    // 有总章数时用章序号，读者能看出「还剩多少章」。
-    if (total != null && chapter != null && chapter >= 0) {
-      return '${chapter + 1}/$total';
-    }
-    final value = progress;
-    if (value == null || value <= 0) return null;
-    return '${(value * 100).round()}%';
-  }
-
-  /// 宫格副信息 / 列表进度行。
-  ///
-  /// 有总章数时对齐官方：“第12章 · 共84章”，读完则是“共84章·已读完”
-  /// （strings `bm6`）。旧历史没有总章数，回退到原来的百分比。
-  String? get readingText {
-    final total = _totalChapterCount;
-    final chapter = episode;
-    if (total != null && chapter != null && chapter >= 0) {
-      if (finished) return '共$total章·已读完';
-      return '${_hasUpdate ? '更新 · ' : ''}第${chapter + 1}章 · 共$total章';
-    }
-    final parts = <String>[];
-    if (chapter != null && chapter >= 0) parts.add('第${chapter + 1}章');
-    final value = progress;
-    if (value != null && value > 0) {
-      parts.add('${(value * 100).round()}%');
-    }
-    return parts.isEmpty ? null : parts.join(' · ');
-  }
-
-  bool get _hasUpdate =>
+  bool get hasUpdate =>
       chapterCount != null &&
       latestChapterCount != null &&
       latestChapterCount! > chapterCount!;
@@ -193,20 +146,55 @@ class _ShelfEntry implements ShelfProjectable {
       ? chapterCount
       : latestChapterCount;
 
+  String? get badgeText {
+    if (hasUpdate) return '更新';
+    if (finished) return null;
+    final total = _totalChapterCount;
+    final chapter = episode;
+    if (total != null && chapter != null && chapter >= 0) {
+      return '${chapter + 1}/$total';
+    }
+    final value = progress;
+    if (value == null || value <= 0) return null;
+    return '${(value * 100).round()}%';
+  }
+
+  String? get readingText {
+    final total = _totalChapterCount;
+    final chapter = episode;
+    if (total != null && chapter != null && chapter >= 0) {
+      if (finished) return '共$total章·已读完';
+      return '${hasUpdate ? '更新 · ' : ''}第${chapter + 1}章 · 共$total章';
+    }
+    final parts = <String>[];
+    if (chapter != null && chapter >= 0) parts.add('第${chapter + 1}章');
+    final value = progress;
+    if (value != null && value > 0) {
+      parts.add('${(value * 100).round()}%');
+    }
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
+
   String? get metaText {
     if (item.author.trim().isNotEmpty) return item.author.trim();
     final relative = _relativeTime(readTime);
     if (relative != null) return relative;
-    return bookshelfKindLabel(item.kind);
+    return _kindLabel(item.kind);
   }
 
   String? get infoText =>
-      readingText ?? _relativeTime(readTime) ?? bookshelfKindLabel(item.kind);
+      readingText ?? _relativeTime(readTime) ?? _kindLabel(item.kind);
 
   String? get subtitleText => item.author.trim().isEmpty
-      ? bookshelfKindLabel(item.kind)
+      ? _kindLabel(item.kind)
       : item.author.trim();
 }
+
+String _kindLabel(String kind) => switch (kind) {
+  'book' => '小说',
+  'manga' => '漫画',
+  _ => kind,
+};
 
 double? _progressOf(Map<String, dynamic>? history) {
   final value = history?['progress'];
@@ -219,7 +207,6 @@ int? _episodeOf(Map<String, dynamic>? history) {
   return value is num && value >= 0 ? value.toInt() : null;
 }
 
-/// 目录总章数，用于区分「读到末尾」与「全书读完」（issue #110）。
 int? _chapterCountOf(Map<String, dynamic>? history) {
   final value = history?['chapterCount'];
   return value is num && value > 0 ? value.toInt() : null;
