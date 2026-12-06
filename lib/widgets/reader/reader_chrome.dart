@@ -1,12 +1,7 @@
 // Ported from Wenku8_Flutter@ebcd7f1, lib/reader_chrome.dart.
 // ReaderChromeLayer retains paint-only translation/scale (no opacity saveLayer).
-// NativeGlassGroup / NativeScrollEdgeGroup are replaced by the already-vendored
-// LiquidGlassBatch and EasyScrollEdge. fqapp retains its text viewport geometry.
+// All blur/shader edge overlays are removed for zero-shader E-Ink rendering.
 import 'package:material_ui/material_ui.dart';
-import 'package:liquid_glass_easy/liquid_glass_easy.dart' as easy;
-
-import '../wenku/src/easy_glass.dart';
-import '../wenku/wenku_ui.dart';
 
 class ReaderChromeLayer extends StatelessWidget {
   const ReaderChromeLayer({
@@ -44,16 +39,13 @@ class ReaderChromeLayer extends StatelessWidget {
         ignoring: inactive,
         child: ExcludeSemantics(
           excluding: inactive,
-          child: easy.LiquidGlassBatch.inherit(
-            enabled: false,
-            child: ClipRect(
-              clipBehavior: clip ? Clip.hardEdge : Clip.none,
-              child: FractionalTranslation(
-                translation: slide * (1 - progress),
-                child: Transform.scale(
-                  scale: scaleFrom + (1 - scaleFrom) * progress,
-                  child: Padding(padding: paintPadding, child: child),
-                ),
+          child: ClipRect(
+            clipBehavior: clip ? Clip.hardEdge : Clip.none,
+            child: FractionalTranslation(
+              translation: slide * (1 - progress),
+              child: Transform.scale(
+                scale: scaleFrom + (1 - scaleFrom) * progress,
+                child: Padding(padding: paintPadding, child: child),
               ),
             ),
           ),
@@ -73,7 +65,8 @@ class ReaderChromeLayer extends StatelessWidget {
   );
 }
 
-/// The reader's paper stays untouched; only the visible controls own live edges.
+/// Retained as a no-op placeholder so the reader's paper stays completely
+/// untouched with zero blur or gradient edge shaders.
 class ReaderEdgeBlur extends StatelessWidget {
   const ReaderEdgeBlur({
     super.key,
@@ -87,66 +80,5 @@ class ReaderEdgeBlur extends StatelessWidget {
   final double bottomExtent;
 
   @override
-  Widget build(BuildContext context) {
-    final effects = PerformanceScope.of(context);
-    if (!effects.edgeBlur || MediaQuery.highContrastOf(context)) {
-      return const SizedBox.shrink();
-    }
-    final safe = MediaQuery.viewPaddingOf(context);
-    final blur = GlassAppearance.of(context).blur;
-    return AnimatedBuilder(
-      animation: animation,
-      builder: (context, _) {
-        final strength = Curves.easeInOut.transform(animation.value);
-        if (strength == 0) return const SizedBox.shrink();
-        Widget edge({required bool bottom}) {
-          final color = Colors.black.withValues(
-            alpha:
-                (bottom
-                    ? DockLayout.edgeShadeOpacity
-                    : DockLayout.topEdgeShadeOpacity) *
-                strength,
-          );
-          return EasyScrollEdge(
-            blur: blur * strength,
-            plateau: bottom ? safe.bottom + 12 : safe.top + headerExtent,
-            fromBottom: bottom,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: bottom ? Alignment.bottomCenter : Alignment.topCenter,
-                  end: bottom ? Alignment.topCenter : Alignment.bottomCenter,
-                  colors: [color, color.withValues(alpha: 0)],
-                ),
-              ),
-            ),
-          );
-        }
-
-        return IgnorePointer(
-          child: easy.LiquidGlassScrollEdgeGroup(
-            enabled: animation.value == 1,
-            child: Stack(
-              children: [
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: safe.top + headerExtent + 48,
-                  child: edge(bottom: false),
-                ),
-                Positioned(
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  height: safe.bottom + bottomExtent,
-                  child: edge(bottom: true),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

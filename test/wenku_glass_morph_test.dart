@@ -1,9 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:liquid_glass_easy/liquid_glass_easy.dart' show LiquidGlassLens;
 
-import 'package:fqapp/widgets/wenku/src/easy_glass.dart';
 import 'package:fqapp/widgets/wenku/src/glass_morph.dart';
+import 'package:fqapp/widgets/wenku/wenku_glass.dart';
 
 Widget _wrap(Widget child) => MaterialApp(
   home: Scaffold(
@@ -11,19 +10,27 @@ Widget _wrap(Widget child) => MaterialApp(
   ),
 );
 
-EasyGlassSurface _surface({WenkuGlassMorph? morph, bool physical = true}) =>
-    EasyGlassSurface(
+LiquidGlass _surface({WenkuGlassMorph? morph, bool physical = true}) =>
+    LiquidGlass(
       radius: 24,
       thickness: 20,
       blur: 0,
-      refractiveIndex: 1.45,
-      tint: const Color(0x00000000),
-      emission: 0,
-      activation: 0,
-      physicalOptics: physical,
+      preserveOptics: physical,
       morph: morph,
       child: const Text('菜单内容'),
     );
+
+RoundedRectangleBorder _plateShape(WidgetTester tester) {
+  final plate = tester
+      .widgetList<Material>(
+        find.descendant(
+          of: find.byType(LiquidGlass),
+          matching: find.byType(Material),
+        ),
+      )
+      .firstWhere((material) => material.shape is RoundedRectangleBorder);
+  return plate.shape! as RoundedRectangleBorder;
+}
 
 void main() {
   test('resolve interpolates the material from control to overlay', () {
@@ -57,7 +64,7 @@ void main() {
     expect(morph.resolve(3, 12), closeTo(3 + 9 * progress, 1e-9));
   });
 
-  testWidgets('preserveOptics keeps menu content above a morphing lens', (
+  testWidgets('morphing surface renders a crisp flat bordered plate with no blur', (
     tester,
   ) async {
     final controller = AnimationController(
@@ -80,15 +87,15 @@ void main() {
     );
 
     expect(find.text('菜单内容'), findsOneWidget);
-    expect(find.byType(LiquidGlassLens), findsOneWidget);
-    final settled = tester.widget<LiquidGlassLens>(
-      find.byType(LiquidGlassLens),
-    );
-    expect(settled.style.shape!.cornerRadius, 24);
-    expect(settled.style.refractionWidth, 20);
+    expect(find.byType(BackdropFilter), findsNothing);
+    final shape = _plateShape(tester);
+    expect(shape.borderRadius, BorderRadius.circular(24));
+    expect(shape.side.width, 1.0);
   });
 
-  testWidgets('the lens follows the morph clock each frame', (tester) async {
+  testWidgets('the flat plate radius follows the morph clock each frame', (
+    tester,
+  ) async {
     final controller = AnimationController(
       vsync: const TestVSync(),
       duration: const Duration(milliseconds: 300),
@@ -109,35 +116,33 @@ void main() {
 
     controller.value = .5;
     await tester.pump();
-    final mid = tester.widget<LiquidGlassLens>(find.byType(LiquidGlassLens));
     final progress = Curves.easeOutCubic.transform(.5);
-    expect(mid.style.shape!.cornerRadius, closeTo(12 + 12 * progress, 1e-9));
-    expect(mid.style.refractionWidth, closeTo(6 + 14 * progress, 1e-9));
-    expect(mid.style.blur, closeTo(6 * (1 - progress), 1e-9));
+    final midRadius = _plateShape(tester).borderRadius
+        .resolve(TextDirection.ltr)
+        .topLeft
+        .x;
+    expect(midRadius, closeTo(12 + 12 * progress, 1e-9));
 
     controller.value = 1;
     await tester.pump();
-    final end = tester.widget<LiquidGlassLens>(find.byType(LiquidGlassLens));
-    expect(end.style.shape!.cornerRadius, 24);
-    expect(end.style.refractionWidth, 20);
-    expect(end.style.blur, 0);
+    expect(_plateShape(tester).borderRadius, BorderRadius.circular(24));
   });
 
-  testWidgets('a null morph keeps the previous static material', (
+  testWidgets('a null morph keeps the static flat bordered plate', (
     tester,
   ) async {
     await tester.pumpWidget(_wrap(_surface()));
     expect(find.text('菜单内容'), findsOneWidget);
-    final lens = tester.widget<LiquidGlassLens>(find.byType(LiquidGlassLens));
-    expect(lens.style.shape!.cornerRadius, 24);
-    expect(lens.style.refractionWidth, 20);
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(_plateShape(tester).borderRadius, BorderRadius.circular(24));
   });
 
-  testWidgets('non-physical optics still show the menu content', (
+  testWidgets('non-physical flag still renders the flat bordered menu content', (
     tester,
   ) async {
     await tester.pumpWidget(_wrap(_surface(physical: false)));
     expect(find.text('菜单内容'), findsOneWidget);
-    expect(find.byType(LiquidGlassLens), findsOneWidget);
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(_plateShape(tester).side.width, 1.0);
   });
 }

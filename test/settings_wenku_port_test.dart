@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:liquid_glass_easy/liquid_glass_easy.dart' as easy;
 
 import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/widgets/settings/settings_archive_rows.dart';
@@ -184,22 +183,20 @@ void main() {
     await tester.tap(find.byType(AppGlassSwitch));
     await tester.pump();
     await tester.pump();
-    // 回调还挂着时，传给玻璃开关的仍是持久化的 false。
-    expect(
-      tester
-          .widget<easy.LiquidGlassSwitch>(find.byType(easy.LiquidGlassSwitch))
-          .value,
-      isFalse,
+    // 回调还挂着时，开关呈现的仍是持久化的 false。
+    Semantics switchSemantics() => tester.widget<Semantics>(
+      find
+          .descendant(
+            of: find.byType(AppGlassSwitch),
+            matching: find.byType(Semantics),
+          )
+          .first,
     );
+    expect(switchSemantics().properties.toggled, isFalse);
 
     gate.complete();
     await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<easy.LiquidGlassSwitch>(find.byType(easy.LiquidGlassSwitch))
-          .value,
-      isFalse,
-    );
+    expect(switchSemantics().properties.toggled, isFalse);
   });
 
   testWidgets('墨水屏下玻璃开关仍是黑白两态', (tester) async {
@@ -250,5 +247,109 @@ void main() {
     // 开态拇指与关态轨道同色：两态在灰度上完全相反。
     expect(on.thumbColor, off.inactiveColor);
     expect(on.activeColor, off.thumbColor);
+  });
+
+  testWidgets('墨水屏下 WenkuControls.toggle 开关两态轨道区分清晰', (tester) async {
+    einkModeNotifier.value = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.createTheme(Brightness.light),
+        home: WenkuScope(
+          child: Scaffold(
+            body: Builder(
+              builder: (context) => Row(
+                children: [
+                  WenkuControls.toggle(
+                    context,
+                    key: const ValueKey('wenku-toggle-off'),
+                    value: false,
+                    onChanged: (_) {},
+                  ),
+                  WenkuControls.toggle(
+                    context,
+                    key: const ValueKey('wenku-toggle-on'),
+                    value: true,
+                    onChanged: (_) {},
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final off = tester.widget<AppGlassSwitch>(
+      find.byKey(const ValueKey('wenku-toggle-off')),
+    );
+    final on = tester.widget<AppGlassSwitch>(
+      find.byKey(const ValueKey('wenku-toggle-on')),
+    );
+    expect(off.inactiveColor, Colors.white);
+    expect(off.thumbColor, Colors.black);
+    expect(on.activeColor, Colors.black);
+    expect(on.thumbColor, Colors.white);
+    expect(on.activeColor, isNot(off.inactiveColor));
+  });
+
+  testWidgets('墨水屏下 GlassControls.chip 选中态反色填充且与未选中态清晰区分', (
+    tester,
+  ) async {
+    einkModeNotifier.value = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.createTheme(Brightness.light),
+        home: WenkuScope(
+          child: Scaffold(
+            body: Builder(
+              builder: (context) => Row(
+                children: [
+                  GlassControls.chip(
+                    context,
+                    key: const ValueKey('chip-selected'),
+                    selected: true,
+                    onPressed: () {},
+                    child: const Text('已选中'),
+                  ),
+                  GlassControls.chip(
+                    context,
+                    key: const ValueKey('chip-unselected'),
+                    selected: false,
+                    onPressed: () {},
+                    child: const Text('未选中'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Material chipPlate(Key key) => tester
+        .widgetList<Material>(
+          find.descendant(of: find.byKey(key), matching: find.byType(Material)),
+        )
+        .firstWhere((m) => m.shape is RoundedRectangleBorder);
+
+    final selectedPlate = chipPlate(const ValueKey('chip-selected'));
+    final unselectedPlate = chipPlate(const ValueKey('chip-unselected'));
+    expect(selectedPlate.color, Colors.black);
+    expect(unselectedPlate.color, Colors.white);
+    expect(
+      (unselectedPlate.shape! as RoundedRectangleBorder).side.color,
+      Colors.black,
+    );
+
+    final selectedTextStyle = DefaultTextStyle.of(
+      tester.element(find.text('已选中')),
+    ).style;
+    final unselectedTextStyle = DefaultTextStyle.of(
+      tester.element(find.text('未选中')),
+    ).style;
+    expect(selectedTextStyle.color, Colors.white);
+    expect(unselectedTextStyle.color, Colors.black);
   });
 }

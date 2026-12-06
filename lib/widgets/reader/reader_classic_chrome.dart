@@ -1,7 +1,6 @@
 // Classic reader chrome. Chapter scrubbing only previews locally; the reader
 // loads and persists the target once, on release.
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
@@ -253,24 +252,27 @@ class _ReaderClassicControlsState extends State<ReaderClassicControls> {
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(16),
               ),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                child: Material(
-                  key: const ValueKey('reader-classic-controls-panel'),
-                  color: preset.panelColor.withValues(alpha: .86),
-                  surfaceTintColor: Colors.transparent,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.sizeOf(context).height * .62,
-                    ),
-                    child: SingleChildScrollView(
-                      child: SafeArea(
-                        top: false,
-                        minimum: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [_chapterSeek(preset), _actions()],
-                        ),
+              child: Material(
+                key: const ValueKey('reader-classic-controls-panel'),
+                color: preset.panelColor,
+                surfaceTintColor: Colors.transparent,
+                shape: RoundedRectangleBorder(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(16),
+                  ),
+                  side: BorderSide(color: preset.borderColor, width: 1.0),
+                ),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * .62,
+                  ),
+                  child: SingleChildScrollView(
+                    child: SafeArea(
+                      top: false,
+                      minimum: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [_chapterSeek(preset), _actions()],
                       ),
                     ),
                   ),

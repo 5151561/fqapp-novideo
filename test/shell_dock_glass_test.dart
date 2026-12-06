@@ -5,7 +5,7 @@ import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/widgets/shell_dock.dart';
 import 'package:fqapp/widgets/wenku/glass_dock.dart';
-import 'package:fqapp/widgets/wenku/src/easy_glass.dart';
+import 'package:fqapp/widgets/wenku/wenku_glass.dart';
 
 void main() {
   setUp(() {
@@ -63,7 +63,7 @@ void main() {
     );
   }
 
-  testWidgets('classic dock keeps its backdrop filter during page motion', (
+  testWidgets('classic dock renders flat opaque surface without backdrop blur', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -83,33 +83,34 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(BackdropFilter), findsOneWidget);
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.byKey(const ValueKey('classic-dock-surface')), findsOneWidget);
   });
 
-  testWidgets('档案 dock 切页期间保持折射和边缘模糊', (tester) async {
+  testWidgets('档案 dock 切页期间保持扁平实色底板与状态不丢失', (tester) async {
     final animating = ValueNotifier<bool>(false);
     addTearDown(animating.dispose);
     await tester.pumpWidget(app(animating));
     await tester.pumpAndSettle();
 
-    // 静止态：underlay 边缘模糊与胶囊实时折射都在。
-    expect(find.byKey(const ValueKey('dock-underlay')), findsOneWidget);
-    expect(find.byType(EasyGlassSurface), findsOneWidget);
+    // 无边缘模糊和折射着色器，保留扁平实色底板。
+    expect(find.byKey(const ValueKey('dock-underlay')), findsNothing);
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.byType(LiquidGlass), findsOneWidget);
     final stateBefore = tester.state(find.byType(GlassDock));
 
     animating.value = true;
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('dock-underlay')), findsOneWidget);
-    expect(find.byType(EasyGlassSurface), findsOneWidget);
-    // 预设切换只换材质分支，不能把 dock 的 State 换掉（选中/拖动状态
-    // 会在动画结束后丢失）。
+    expect(find.byKey(const ValueKey('dock-underlay')), findsNothing);
+    expect(find.byType(LiquidGlass), findsOneWidget);
+    // 切换期间保留 dock 的 State（选中/拖动状态不丢失）。
     expect(tester.state(find.byType(GlassDock)), same(stateBefore));
 
     // The same dock stays mounted after the transition.
     animating.value = false;
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('dock-underlay')), findsOneWidget);
-    expect(find.byType(EasyGlassSurface), findsOneWidget);
+    expect(find.byKey(const ValueKey('dock-underlay')), findsNothing);
+    expect(find.byType(LiquidGlass), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

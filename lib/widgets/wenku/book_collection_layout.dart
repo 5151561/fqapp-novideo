@@ -11,11 +11,8 @@
 //   `Clip.hardEdge`, and the row-glass "reflow active" guard becomes the
 //   constant `true` (batch enabled). The wrapper only added relocation and a
 //   RepaintBoundary; it never changed layout or spacing.
-// - `native_effects.dart` NativeGlassGroup: replaced by the vendored
-//   liquid_glass_easy LiquidGlassBatch, exactly as fqapp's ADAPTATIONS.md maps
-//   NativeGlassGroup (default constructor = a fresh, non-inherited batch;
-//   `preserveMemberClip` and `enabled` are forwarded; `GLASS_BATCH` keeps the
-//   upstream env gate).
+// - `native_effects.dart` NativeGlassGroup is omitted (controls use flat,
+//   zero-shader bordered surfaces).
 // - `book_grid_density.dart`: BookGridSize, BookGridDensity,
 //   BookGridViewport, BookGridGeometry and BookGridScope are ported verbatim
 //   below; fqapp has no equivalent file. Their breakpoints, gaps and sizing
@@ -34,7 +31,6 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:liquid_glass_easy/liquid_glass_easy.dart' as easy;
 
 /// A collection's presentation is independent from its current device budget.
 /// Keep the requested mode when the runtime temporarily suppresses 3D effects.
@@ -340,20 +336,7 @@ class _BookCollectionSliverState extends State<BookCollectionSliver> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final rows = _buildRows();
-    if (!widget.shareRowGlass || !BookCollectionLayout.rowGlassSharingEnabled) {
-      return rows;
-    }
-    // Upstream wraps this in NativeGlassGroup(inherit: false, ...). The
-    // vendored batch's default constructor is the same fresh, non-inherited
-    // group; reflow is not ported, so its active guard is always true here.
-    return easy.LiquidGlassBatch(
-      enabled: const bool.fromEnvironment('GLASS_BATCH', defaultValue: true),
-      preserveMemberClip: true,
-      child: rows,
-    );
-  }
+  Widget build(BuildContext context) => _buildRows();
 
   Widget _buildRows() => SliverLayoutBuilder(
     builder: (context, constraints) {

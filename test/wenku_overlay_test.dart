@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:liquid_glass_easy/liquid_glass_easy.dart' show LiquidGlassLens;
 
 import 'package:fqapp/widgets/wenku/src/glass_overlay_motion.dart';
 import 'package:fqapp/widgets/wenku/src/performance_preferences.dart';
@@ -510,13 +509,27 @@ void main() {
     expect(find.text('菜单内容'), findsOneWidget);
   });
 
-  testWidgets('high contrast and e-ink render an opaque plate', (tester) async {
+  testWidgets('standard, high contrast and e-ink render an opaque bordered plate', (
+    tester,
+  ) async {
+    Material sheetPlate() => tester
+        .widgetList<Material>(
+          find.descendant(
+            of: find.byType(GlassOverlaySurface),
+            matching: find.byType(Material),
+          ),
+        )
+        .firstWhere((m) => m.shape is RoundedRectangleBorder);
+
     await tester.pumpWidget(_host(const SizedBox.shrink()));
     await _openSheet<void>(
       tester,
-      (_) => const SizedBox(height: 120, child: Text('玻璃弹层')),
+      (_) => const SizedBox(height: 120, child: Text('标准弹层')),
     );
-    expect(find.byType(LiquidGlassLens), findsOneWidget);
+    expect(find.text('标准弹层'), findsOneWidget);
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(sheetPlate().color?.a, 1.0);
+    expect((sheetPlate().shape! as RoundedRectangleBorder).side.width, 1.0);
     Navigator.of(tester.element(find.byKey(const Key('anchor')))).pop();
     await tester.pumpAndSettle();
 
@@ -526,7 +539,8 @@ void main() {
       (_) => const SizedBox(height: 120, child: Text('高对比弹层')),
     );
     expect(find.text('高对比弹层'), findsOneWidget);
-    expect(find.byType(LiquidGlassLens), findsNothing);
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(sheetPlate().color?.a, 1.0);
     Navigator.of(tester.element(find.byKey(const Key('anchor')))).pop();
     await tester.pumpAndSettle();
 
@@ -541,7 +555,8 @@ void main() {
       (_) => const SizedBox(height: 120, child: Text('墨水屏弹层')),
     );
     expect(find.text('墨水屏弹层'), findsOneWidget);
-    expect(find.byType(LiquidGlassLens), findsNothing);
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(sheetPlate().color?.a, 1.0);
     Navigator.of(tester.element(find.byKey(const Key('anchor')))).pop();
     await tester.pumpAndSettle();
   });

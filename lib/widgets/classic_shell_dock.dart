@@ -1,7 +1,6 @@
 // Restored from fqapp-backup@f329399 (issue #288), RootShell bottom navigation.
 // Only presentation is copied; selection and the retained tabs stay in RootShell.
 import 'dart:math' show cos, exp, sin, sqrt;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:material_ui/material_ui.dart';
@@ -296,13 +295,13 @@ class _ClassicShellDockState extends State<ClassicShellDock> {
         : oled
         ? const Color(0xFF0C0C0E)
         : glassDark
-        ? const Color(0xFF161619).withValues(alpha: .72)
-        : Colors.white.withValues(alpha: .82);
+        ? const Color(0xFF161619)
+        : Colors.white;
     final borderColor = eink
         ? Colors.black
         : glassDark
         ? Colors.white.withValues(alpha: .16)
-        : Colors.white.withValues(alpha: .75);
+        : Theme.of(context).dividerColor;
     final indicatorColor = eink
         ? Colors.black
         : HomePalette.accent.withValues(alpha: glassDark ? .20 : .12);
@@ -385,7 +384,7 @@ class _ClassicShellDockState extends State<ClassicShellDock> {
       foregroundDecoration: ShapeDecoration(
         shape: RoundedSuperellipseBorder(
           borderRadius: borderRadius,
-          side: BorderSide(color: borderColor, width: .8),
+          side: BorderSide(color: borderColor, width: 1.0),
         ),
       ),
       child: navBar,
@@ -428,12 +427,7 @@ class _ClassicShellDockState extends State<ClassicShellDock> {
                 ),
                 child: ClipRSuperellipse(
                   borderRadius: borderRadius,
-                  child: eink || oled
-                      ? bar
-                      : BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                          child: bar,
-                        ),
+                  child: bar,
                 ),
               ),
             ),

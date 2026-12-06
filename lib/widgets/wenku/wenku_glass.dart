@@ -1,17 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:liquid_glass_easy/liquid_glass_easy.dart' as easy;
 
 import '../../services/app_style_tokens.dart';
 
 import 'src/app_haptics.dart';
 import 'src/app_text.dart';
 import 'src/dock_layout.dart';
-import 'src/easy_glass.dart';
 import 'src/glass_morph.dart';
-import 'src/glass_optics.dart';
-import 'src/performance_preferences.dart';
 import 'wenku_archive.dart';
 import 'wenku_icons.dart';
 import 'wenku_theme.dart';
@@ -92,14 +88,8 @@ class Atmosphere extends StatelessWidget {
             ],
           )
         : content;
-    final grouped = easy.LiquidGlassScrollEdgeGroup(
-      enabled: !plain && PerformanceScope.of(context).edgeBlur,
-      child: shareGlass && PerformanceScope.of(context).glass
-          ? easy.LiquidGlassBatch(child: background)
-          : background,
-    );
     if (plain) {
-      return ColoredBox(color: theme.colorScheme.surface, child: grouped);
+      return ColoredBox(color: theme.colorScheme.surface, child: background);
     }
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -111,7 +101,7 @@ class Atmosphere extends StatelessWidget {
               : [theme.scaffoldBackgroundColor, theme.scaffoldBackgroundColor],
         ),
       ),
-      child: grouped,
+      child: background,
     );
   }
 }
@@ -190,7 +180,7 @@ class FrostedHeader extends StatelessWidget {
   });
 
   static const toolbarHeight = 56.0;
-  static const featherHeight = 56.0;
+  static const featherHeight = 0.0;
   final Widget child;
   final bool blurBackground;
   final double extraHeight;
@@ -202,72 +192,29 @@ class FrostedHeader extends StatelessWidget {
       padding.top,
       MediaQuery.viewPaddingOf(context).top,
     );
-    final appearance = GlassAppearance.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final highContrast = MediaQuery.highContrastOf(context);
     final eink = WenkuTheme.isEinkOf(context);
-    final performance = PerformanceScope.of(context);
-    // The black edge falloff is upstream chrome, not part of the blur pass.
-    final showShade =
-        blurBackground && !highContrast && !eink && appearance.blur > 0;
-    final showBlur = showShade && performance.edgeBlur;
+    final borderColor = highContrast || eink
+        ? scheme.outline
+        : theme.dividerColor;
     return SizedBox(
       key: const ValueKey('frosted-navigation-plane'),
-      height:
-          statusHeight +
-          toolbarHeight +
-          extraHeight +
-          (highContrast || eink ? 0 : featherHeight),
+      height: statusHeight + toolbarHeight + extraHeight,
       child: Stack(
         children: [
-          if (showShade)
+          if (blurBackground)
             Positioned.fill(
               child: IgnorePointer(
-                child: LayoutBuilder(
-                  builder: (context, constraints) => Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (showBlur)
-                        EasyScrollEdge(
-                          blur: appearance.blur,
-                          plateau: statusHeight,
-                          fromBottom: false,
-                          child: const SizedBox.expand(),
-                        ),
-                      if (DockLayout.topEdgeShadeOpacity > 0)
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.black.withValues(
-                                  alpha: DockLayout.topEdgeShadeOpacity,
-                                ),
-                                Colors.black.withValues(
-                                  alpha: DockLayout.topEdgeShadeOpacity,
-                                ),
-                                Colors.transparent,
-                              ],
-                              stops: [
-                                0,
-                                (statusHeight / constraints.maxHeight).clamp(
-                                  0.0,
-                                  1.0,
-                                ),
-                                1,
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: scheme.surface,
+                    border: Border(
+                      bottom: BorderSide(color: borderColor, width: 1.0),
+                    ),
                   ),
                 ),
-              ),
-            ),
-          if (highContrast || eink)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: ColoredBox(color: Theme.of(context).colorScheme.surface),
               ),
             ),
           Positioned(
@@ -275,7 +222,7 @@ class FrostedHeader extends StatelessWidget {
             left: padding.left + 24,
             right: padding.right + 24,
             height: toolbarHeight + extraHeight,
-            child: easy.LiquidGlassBatch(child: GlassForeground(child: child)),
+            child: GlassForeground(child: child),
           ),
         ],
       ),
@@ -452,19 +399,17 @@ class _LiquidGlassState extends State<LiquidGlass> {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final media = MediaQuery.of(context);
-    final appearance = GlassAppearance.of(context);
-    final settings = PerformanceScope.of(context);
     final highContrast = media.highContrast;
     final eink = WenkuTheme.isEinkOf(context);
-    final opaque =
-        !widget.transparent && (highContrast || eink || !settings.glass);
-    final surface = Theme.of(context).colorScheme.surface;
-    final tintOpacity = widget.tintOpacity ?? appearance.opacity;
-    final tint =
-        widget.tintColor ??
-        GlassAppearance.tintOf(context, opacity: tintOpacity);
+    final fillColor = widget.tintColor != null
+        ? Color.alphaBlend(widget.tintColor!, scheme.surface)
+        : scheme.surface;
+    final borderColor = highContrast || eink
+        ? scheme.outline
+        : theme.dividerColor;
     final interaction = Material(
       color: Colors.transparent,
       child: Semantics(
@@ -506,35 +451,24 @@ class _LiquidGlassState extends State<LiquidGlass> {
     final Widget material;
     if (widget.transparent) {
       material = interaction;
-    } else if (opaque) {
-      material = Material(
-        color: highContrast || eink
-            ? surface
-            : tint.withValues(alpha: tintOpacity),
+    } else {
+      Widget buildPlate(double resolvedRadius) => Material(
+        color: fillColor,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(widget.radius),
-          side: highContrast || eink
-              ? BorderSide(color: Theme.of(context).colorScheme.outline)
-              : BorderSide.none,
+          borderRadius: BorderRadius.circular(resolvedRadius),
+          side: BorderSide(color: borderColor, width: 1.0),
         ),
         clipBehavior: Clip.antiAlias,
         child: interaction,
       );
-    } else {
-      material = EasyGlassSurface(
-        radius: widget.radius,
-        thickness: widget.thickness,
-        blur: widget.blur ?? 0,
-        refractiveIndex: GlassOptics.refractiveIndex,
-        tint: tint.withValues(alpha: tintOpacity),
-        emission:
-            (dark ? .024 : .010) *
-            (1 + .12 * math.max(widget.activation, _pressed ? 1 : 0)),
-        activation: widget.activation,
-        physicalOptics: widget.preserveOptics,
-        morph: widget.morph,
-        child: interaction,
-      );
+      final morph = widget.morph;
+      material = morph == null
+          ? buildPlate(widget.radius)
+          : AnimatedBuilder(
+              animation: morph.animation,
+              builder: (context, _) =>
+                  buildPlate(morph.resolve(morph.radius, widget.radius)),
+            );
     }
     return AnimatedScale(
       scale: _pressed && !media.disableAnimations ? .97 : 1,
@@ -677,19 +611,24 @@ class _PaintedIconActionState extends State<_PaintedIconAction> {
 
   @override
   Widget build(BuildContext context) {
-    final appearance = GlassAppearance.of(context);
-    final fill = widget.transparent
-        ? Colors.transparent
-        : MediaQuery.highContrastOf(context) || WenkuTheme.isEinkOf(context)
-        ? Theme.of(context).colorScheme.surface
-        : GlassAppearance.tintOf(
-            context,
-            opacity: appearance.opacity,
-          ).withValues(alpha: appearance.opacity);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final highContrast =
+        MediaQuery.highContrastOf(context) || WenkuTheme.isEinkOf(context);
+    final fill = widget.transparent ? Colors.transparent : scheme.surface;
+    final borderSide = widget.transparent
+        ? BorderSide.none
+        : BorderSide(
+            color: highContrast ? scheme.outline : theme.dividerColor,
+            width: 1.0,
+          );
     return Semantics(
       label: widget.label,
       child: DecoratedBox(
-        decoration: ShapeDecoration(color: fill, shape: const CircleBorder()),
+        decoration: ShapeDecoration(
+          color: fill,
+          shape: CircleBorder(side: borderSide),
+        ),
         child: Material(
           type: MaterialType.transparency,
           child: IconButton(
@@ -1006,6 +945,18 @@ class GlassTextButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final smallFace = compactMainPage;
     final geometry = _compactControlGeometry(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final eink =
+        WenkuTheme.isEinkOf(context) || MediaQuery.highContrastOf(context);
+    final action = theme.extension<WenkuTonalColors>()?.action ?? scheme.onSurface;
+    final isSelected = selected == true;
+    final fillColor = isSelected
+        ? (eink ? scheme.onSurface : Color.lerp(scheme.surface, action, .10))
+        : null;
+    final textColor =
+        (isSelected ? (eink ? scheme.surface : action) : scheme.onSurface)
+            .withValues(alpha: onPressed == null ? .45 : 1);
     return Padding(
       padding: EdgeInsets.symmetric(vertical: smallFace ? 0 : 4),
       child: Semantics(
@@ -1018,17 +969,7 @@ class GlassTextButton extends StatelessWidget {
           child: LiquidGlass(
             radius: 22,
             elevated: false,
-            tintColor: selected == true
-                ? Color.lerp(
-                    GlassAppearance.tintOf(
-                      context,
-                      opacity: GlassAppearance.of(context).opacity,
-                    ),
-                    Theme.of(context).extension<WenkuTonalColors>()?.action ??
-                        Theme.of(context).colorScheme.onSurface,
-                    .10,
-                  )
-                : null,
+            tintColor: fillColor,
             onTap: onPressed,
             haptic: selected != null && haptic == HapticCue.action
                 ? HapticCue.selection
@@ -1053,21 +994,17 @@ class GlassTextButton extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 14,
                         height: 1.4,
-                        fontWeight: FontWeight.w500,
-                        color:
-                            ((selected == true
-                                        ? Theme.of(context)
-                                              .extension<WenkuTonalColors>()
-                                              ?.action
-                                        : null) ??
-                                    Theme.of(context).colorScheme.onSurface)
-                                .withValues(alpha: onPressed == null ? .45 : 1),
+                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                        color: textColor,
                       ),
-                      child: ArchivePart(
-                        start: .24,
-                        end: .88,
-                        travel: const Offset(0, 6),
-                        child: child,
+                      child: IconTheme.merge(
+                        data: IconThemeData(color: textColor),
+                        child: ArchivePart(
+                          start: .24,
+                          end: .88,
+                          travel: const Offset(0, 6),
+                          child: child,
+                        ),
                       ),
                     ),
                   ),

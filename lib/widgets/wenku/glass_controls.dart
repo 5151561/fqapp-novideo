@@ -30,18 +30,19 @@
 //   matching the reader's previous prefixed adapter.
 // - `MediaQuery.disableAnimationsOf(context)` supplies the reduce-motion flag,
 //   exactly as the upstream call sites do.
-// - `liquid_glass_easy` is the vendored third_party path package fqapp already
-//   depends on, so the package API is used unchanged.
+// - Controls use flat, zero-shader, crisp bordered pure-Flutter rendering
+//   suitable for E-Ink displays.
 // - fqapp-only knobs on the adapter: `optimistic` lets confirmation /
 //   permission flows keep the persisted value until the callback commits,
 //   `semanticLabel` restores the accessible label the previous SettingsSwitch
 //   carried, and `semanticFormatter` names the unit of a reader slider value.
 
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:liquid_glass_easy/liquid_glass_easy.dart' as easy;
 
 import 'src/performance_preferences.dart';
 import 'wenku_archive.dart';
@@ -82,51 +83,8 @@ abstract final class GlassControls {
       Theme.of(context).extension<WenkuTonalColors>()?.thumb ??
       ArchiveDesign.milk;
 
-  /// Upstream `AppControls._material`. [tint] keeps a reader sheet on its own
-  /// paper colour instead of the archive's neutral milk.
-  static easy.LiquidGlassStyle material(
-    BuildContext context, {
-    Color? tint,
-    bool plate = false,
-    bool plain = false,
-  }) {
-    final appearance = GlassAppearance.of(context);
-    final highContrast = MediaQuery.highContrastOf(context);
-    final color =
-        tint ??
-        GlassAppearance.tintOf(
-          context,
-          opacity: appearance.opacity,
-        ).withValues(alpha: 1);
-    return easy.LiquidGlassStyle(
-      shape: const easy.LiquidGlassShape.continuousRoundedRectangle(
-        cornerRadius: 100,
-      ),
-      specular: const easy.LiquidGlassLight.specular(
-        intensity: 0,
-        thickness: 0,
-      ),
-      glow: const easy.LiquidGlassLight.glow(intensity: 0, thickness: 0),
-      refractionIndex: 1.03,
-      refractionWidth: plate ? 16 : 8,
-      dispersion: 0,
-      blur: 0,
-      color: color.withValues(
-        alpha: highContrast
-            ? 1
-            : plate
-            ? appearance.opacity
-            : .10,
-      ),
-      shadow: plate
-          ? null
-          : const easy.LiquidGlassShadow(blur: 6, opacity: .12, inset: 3),
-      liteGlass: !PerformanceScope.of(context).glass || plain || highContrast,
-    );
-  }
-
-  /// E-ink / high-contrast / performance-lite hosts do not get a lens; a plain
-  /// ink control is both cheaper and ghost-free. Only reader surfaces opt in.
+  /// E-ink / high-contrast / performance-lite hosts use a plain ink switch
+  /// when reader surfaces opt in.
   static bool _isPlain(BuildContext context) =>
       MediaQuery.highContrastOf(context) ||
       WenkuTheme.isEinkOf(context) ||
@@ -190,7 +148,6 @@ abstract final class GlassControls {
       activeColor: active,
       inactiveColor: inactive,
       thumbColor: thumb,
-      style: material(context, tint: tint),
       reduceMotion: MediaQuery.disableAnimationsOf(context),
     );
   }
@@ -241,24 +198,14 @@ abstract final class GlassControls {
       activeColor: active,
       inactiveColor: inactive,
       thumbColor: thumb,
-      // Reader surfaces keep the previous prefixed adapter's lite lens on
-      // e-ink; archive surfaces only drop the lens for high contrast.
-      style: material(
-        context,
-        tint: tint,
-        plain:
-            customPalette &&
-            (WenkuTheme.isEinkOf(context) ||
-                MediaQuery.highContrastOf(context)),
-      ),
       reduceMotion: MediaQuery.disableAnimationsOf(context),
       semanticFormatter: semanticFormatter,
     );
   }
 
-  /// A compact glass chip for dense reader settings rows. Same lens material as
-  /// the upstream `GlassTextButton`, but sized for the sheet's one-screen
-  /// layout (34 px minimum instead of the 48 px action target).
+  /// A compact flat bordered chip for dense reader settings rows. Selected
+  /// chips use an inverted high-contrast fill (black fill / white text in
+  /// e-ink) so selection stays unmistakable against unselected bordered chips.
   static Widget chip(
     BuildContext context, {
     Key? key,
@@ -268,19 +215,16 @@ abstract final class GlassControls {
     Color? tint,
   }) {
     final scheme = Theme.of(context).colorScheme;
-    final base =
-        tint ??
-        GlassAppearance.tintOf(
-          context,
-          opacity: GlassAppearance.of(context).opacity,
-        );
+    final base = tint ?? scheme.surface;
+    final fillColor = selected ? scheme.onSurface : base;
+    final foregroundColor = selected ? scheme.surface : scheme.onSurface;
     return Semantics(
       selected: selected,
       button: true,
       child: LiquidGlass(
         key: key,
         radius: 100,
-        tintColor: selected ? Color.lerp(base, scheme.onSurface, .10) : base,
+        tintColor: fillColor,
         onTap: onPressed,
         haptic: selected ? HapticCue.selection : HapticCue.action,
         child: ConstrainedBox(
@@ -292,11 +236,14 @@ abstract final class GlassControls {
               heightFactor: 1,
               child: DefaultTextStyle.merge(
                 style: TextStyle(
-                  color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+                  color: foregroundColor,
                   fontSize: 12,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                 ),
-                child: child,
+                child: IconTheme.merge(
+                  data: IconThemeData(color: foregroundColor),
+                  child: child,
+                ),
               ),
             ),
           ),
@@ -321,7 +268,6 @@ class AppGlassSlider extends StatefulWidget {
     required this.activeColor,
     required this.inactiveColor,
     required this.thumbColor,
-    required this.style,
     required this.reduceMotion,
     this.semanticFormatter,
   });
@@ -331,7 +277,6 @@ class AppGlassSlider extends StatefulWidget {
   final bool compact;
   final ValueChanged<double>? onChanged, onChangeStart, onChangeEnd;
   final Color activeColor, inactiveColor, thumbColor;
-  final easy.LiquidGlassStyle style;
   final bool reduceMotion;
 
   /// Accessibility text for the current value. Defaults to a percentage;
@@ -440,40 +385,109 @@ class _AppGlassSliderState extends State<AppGlassSlider> {
             ignoring: !enabled,
             child: ExcludeSemantics(
               child: LayoutBuilder(
-                builder: (context, constraints) => easy.LiquidGlassSlider(
-                  value: _draft,
-                  enableHaptics: false,
-                  horizontalDragOnly: true,
-                  minimumValue: widget.min,
-                  maximumValue: widget.max,
-                  onChanged: _change,
-                  onChangeStart: _start,
-                  onChangeEnd: _end,
-                  width: constraints.maxWidth,
-                  height: widget.compact ? 48 : 52,
-                  minimumTouchHeight: 48,
-                  layout: widget.compact
-                      ? const easy.LiquidGlassSliderLayout(
-                          thumbWidth: 24,
-                          thumbHeight: 24,
-                          liftedThumbWidth: 36,
-                          liftedThumbHeight: 36,
-                          horizontalInset: 8,
-                        )
-                      : const easy.LiquidGlassSliderLayout(),
-                  motion: widget.compact
-                      ? const easy.LiquidGlassLensMotionSpec(maxDeformation: 0)
-                      : const easy.LiquidGlassLensMotionSpec(),
-                  activeColor: enabled
+                builder: (context, constraints) {
+                  final totalWidth = constraints.maxWidth.isFinite
+                      ? constraints.maxWidth
+                      : 240.0;
+                  final height = widget.compact ? 48.0 : 52.0;
+                  final thumbWidth = widget.compact ? 24.0 : 28.0;
+                  const thumbHeight = 24.0;
+                  const trackHeight = 6.0;
+                  final inset = thumbWidth / 2;
+                  final travel = math.max(1.0, totalWidth - inset * 2);
+                  final fraction = span > 0
+                      ? ((_draft - widget.min) / span).clamp(0.0, 1.0)
+                      : 0.0;
+                  final thumbCenterX = inset + travel * fraction;
+                  final active = enabled
                       ? widget.activeColor
-                      : widget.activeColor.withValues(alpha: .4),
-                  inactiveColor: widget.inactiveColor,
-                  thumbColor: enabled
+                      : widget.activeColor.withValues(alpha: .4);
+                  final thumb = enabled
                       ? widget.thumbColor
-                      : widget.thumbColor.withValues(alpha: .55),
-                  style: widget.style,
-                  reduceMotion: widget.reduceMotion,
-                ),
+                      : widget.thumbColor.withValues(alpha: .55);
+                  final scheme = Theme.of(context).colorScheme;
+                  final highContrast =
+                      WenkuTheme.isEinkOf(context) ||
+                      MediaQuery.highContrastOf(context);
+                  double valueAt(double dx) =>
+                      widget.min +
+                      ((dx - inset) / travel).clamp(0.0, 1.0) * span;
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    dragStartBehavior: DragStartBehavior.down,
+                    onTapUp: (details) {
+                      final next = valueAt(details.localPosition.dx);
+                      _start(next);
+                      _change(next);
+                      _end(next);
+                    },
+                    onHorizontalDragStart: (details) {
+                      final next = valueAt(details.localPosition.dx);
+                      _start(next);
+                      _change(next);
+                    },
+                    onHorizontalDragUpdate: (details) {
+                      _change(valueAt(details.localPosition.dx));
+                    },
+                    onHorizontalDragEnd: (_) => _end(_draft),
+                    onHorizontalDragCancel: () => _end(_draft),
+                    child: SizedBox(
+                      width: totalWidth,
+                      height: height,
+                      child: Stack(
+                        alignment: Alignment.centerLeft,
+                        children: [
+                          Positioned(
+                            left: inset,
+                            right: inset,
+                            height: trackHeight,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: widget.inactiveColor,
+                                borderRadius: BorderRadius.circular(
+                                  trackHeight / 2,
+                                ),
+                                border: highContrast
+                                    ? Border.all(
+                                        color: scheme.outline,
+                                        width: 1.0,
+                                      )
+                                    : null,
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left: inset,
+                            width: travel * fraction,
+                            height: trackHeight,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: active,
+                                borderRadius: BorderRadius.circular(
+                                  trackHeight / 2,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left: thumbCenterX - thumbWidth / 2,
+                            width: thumbWidth,
+                            height: thumbHeight,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: thumb,
+                                borderRadius: BorderRadius.circular(
+                                  thumbHeight / 2,
+                                ),
+                                border: Border.all(color: active, width: 1.5),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ),

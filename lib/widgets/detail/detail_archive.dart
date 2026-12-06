@@ -31,7 +31,6 @@ import '../../models/media_item.dart';
 import '../../services/app_style_tokens.dart';
 import '../copyable_text.dart';
 import '../home/home_media_card.dart';
-import '../wenku/src/easy_glass.dart';
 import '../wenku/wenku_ui.dart';
 import 'detail_cover_tile.dart' show showDetailCover;
 import 'detail_style.dart' show detailNumericFeatures;
@@ -958,57 +957,15 @@ class DetailArchiveDock extends StatelessWidget {
   }
 }
 
-/// Scroll-edge blur and black falloff behind the [DetailArchiveDock].
+/// Bottom dock underlay spacer (zero blur, zero gradient shader for E-Ink).
 class DetailArchiveDockUnderlay extends StatelessWidget {
   const DetailArchiveDockUnderlay({super.key, required this.height});
 
   final double height;
 
   @override
-  Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final plain =
-        WenkuTheme.isEinkOf(context) ||
-        media.highContrast ||
-        !PerformanceScope.of(context).edgeBlur;
-    final plateau = DockLayout.bottomPaddingOf(context, viewPadding: true);
-    return SizedBox(
-      height: height,
-      child: IgnorePointer(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (!plain)
-              EasyScrollEdge(
-                blur: GlassAppearance.of(context).blur,
-                plateau: plateau,
-                fromBottom: true,
-                child: const SizedBox.expand(),
-              ),
-            if (!plain && DockLayout.edgeShadeOpacity > 0)
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [
-                      Colors.black.withValues(
-                        alpha: DockLayout.edgeShadeOpacity,
-                      ),
-                      Colors.black.withValues(
-                        alpha: DockLayout.edgeShadeOpacity,
-                      ),
-                      Colors.transparent,
-                    ],
-                    stops: [0, (plateau / height).clamp(0.0, 1.0), 1],
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      SizedBox(height: height, child: const IgnorePointer());
 }
 
 class _RankLabel extends StatelessWidget {

@@ -235,19 +235,23 @@ void main() {
     }
   });
 
-  testWidgets('经典磨砂底板在各阅读预设下沿用表面色和前景色', (tester) async {
+  testWidgets('经典扁平实色底板在各阅读预设下沿用表面色、描边和前景色且无模糊滤镜', (tester) async {
     for (final preset in ReaderThemePreset.values) {
       await tester.pumpWidget(
         _chromeHarness(const Size(390, 844), [], preset: preset),
       );
       await tester.pumpAndSettle();
       final panel = find.byKey(const ValueKey('reader-classic-controls-panel'));
-      final color = tester.widget<Material>(panel).color!;
-      expect(color.a, inExclusiveRange(0, 1));
-      expect(color.withValues(alpha: 1), preset.panelColor);
+      final material = tester.widget<Material>(panel);
+      expect(material.color, preset.panelColor);
+      expect(material.color!.a, 1.0);
+      expect(
+        (material.shape! as RoundedRectangleBorder).side,
+        BorderSide(color: preset.borderColor, width: 1.0),
+      );
       expect(
         find.ancestor(of: panel, matching: find.byType(BackdropFilter)),
-        findsOneWidget,
+        findsNothing,
       );
       final clip = tester.widget<ClipRRect>(
         find.ancestor(of: panel, matching: find.byType(ClipRRect)).first,

@@ -10,19 +10,17 @@ The following source files are copied or closely adapted into `src/`:
 - `archive_icon_art.dart`
 - `archive_icon_fold_art.dart`
 - `archive_icon_motion.dart`
-- `easy_glass.dart`
-- `glass_optics.dart` (the current renderer's refractive-index constant only)
 - `dock_layout.dart`
 - `performance_preferences.dart`
 
 Non-identical mechanical substitutions:
 
-- `NativeBackdrop` / `NativeGlassGroup` are replaced by the vendored
-  `liquid_glass_easy` shader lens, its batch widget, and
-  `LiquidGlassScrollEdgeGroup`. No Wenku Android method channel is referenced.
-- `scroll_edge_blur.dart` is not imported. `FrostedHeader` drives the package's
-  live scroll-edge blur directly while retaining the upstream black shade
-  gradient and plateau.
+- `NativeBackdrop` / `NativeGlassGroup` / scroll-edge blur shaders are replaced
+  by flat, opaque, crisp `1.0dp`-bordered E-Ink surfaces with zero fragment
+  shaders and zero backdrop blur. No Wenku Android method channel is
+  referenced.
+- `scroll_edge_blur.dart` is not imported. `FrostedHeader` paints an opaque
+  surface with a crisp `1.0dp` bottom hairline border.
 - `app_text.dart` returns Chinese input unchanged; the upstream locale lookup,
   OpenCC conversion, and language persistence are intentionally absent.
 - `app_haptics.dart` maps the upstream cues to Flutter `HapticFeedback`, gated

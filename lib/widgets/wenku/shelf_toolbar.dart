@@ -4,10 +4,8 @@
 //   lib/pages.dart (today-reading pill) -> ShelfTodayReadingPill
 //
 // Mechanical substitutions for dependencies fqapp does not carry:
-// - `native_effects.dart` NativeGlassGroup -> the vendored
-//   `liquid_glass_easy` LiquidGlassBatch (same fresh, non-inherited batch;
-//   `preserveMemberClip` and `enabled` forwarded). This is the same mapping
-//   already used by `book_collection_layout.dart`.
+// - `native_effects.dart` NativeGlassGroup is omitted (controls use flat,
+//   zero-shader bordered surfaces).
 // - `CompactMainPageControls` -> constant false (fqapp has no compact
 //   main-page scope). The narrow/large-text count wrap is kept as a plain
 //   width+text-scale rule so the toolbar still never overflows.
@@ -27,7 +25,6 @@
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:liquid_glass_easy/liquid_glass_easy.dart' as easy;
 
 import 'src/app_text.dart';
 import 'wenku_archive.dart';
@@ -79,104 +76,91 @@ class ShelfToolbar extends StatelessWidget {
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           );
-    // These clear controls occupy separate lanes over the same completed row
-    // background. Share its input while keeping each original outline clip.
-    // The group is local: pushed sheets keep their own backdrop and sizing.
-    return easy.LiquidGlassBatch(
-      enabled: const bool.fromEnvironment('GLASS_BATCH', defaultValue: true),
-      preserveMemberClip: true,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final separateCount =
-              constraints.maxWidth < 340 && textScaler.scale(14) > 17;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  if (leading != null) ...[leading!, const SizedBox(width: 10)],
-                  if (showCategory)
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: GlassTextButton(
-                          key: categoryKey,
-                          compact: true,
-                          onPressed: onCategory,
-                          // fqapp has no compact main-page scope, so the
-                          // upstream `!compact || width >= 100` guard is
-                          // always true: the folder glyph stays visible.
-                          child: Row(
-                            children: [
-                              const ArchiveIcon(
-                                CupertinoIcons.folder,
-                                size: 16,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: AppText(
-                                  category,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    height: 1.4,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final separateCount =
+            constraints.maxWidth < 340 && textScaler.scale(14) > 17;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                if (leading != null) ...[leading!, const SizedBox(width: 10)],
+                if (showCategory)
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: GlassTextButton(
+                        key: categoryKey,
+                        compact: true,
+                        onPressed: onCategory,
+                        // fqapp has no compact main-page scope, so the
+                        // upstream `!compact || width >= 100` guard is
+                        // always true: the folder glyph stays visible.
+                        child: Row(
+                          children: [
+                            const ArchiveIcon(CupertinoIcons.folder, size: 16),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: AppText(
+                                category,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  height: 1.4,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
-                              const SizedBox(width: 6),
-                              const ArchiveIcon(
-                                CupertinoIcons.chevron_down,
-                                size: 11,
-                              ),
-                            ],
-                          ),
+                            ),
+                            const SizedBox(width: 6),
+                            const ArchiveIcon(
+                              CupertinoIcons.chevron_down,
+                              size: 11,
+                            ),
+                          ],
                         ),
                       ),
-                    )
-                  else
-                    const Spacer(),
-                  if (!separateCount) ...[
-                    const SizedBox(width: 12),
-                    countLabel,
-                  ],
-                  if (showFilter) ...[
-                    const SizedBox(width: 8),
-                    Semantics(
-                      value: activeFilters == 0 ? '未筛选' : '$activeFilters 项筛选',
-                      child: GlassIconButton(
-                        key: filterKey,
-                        icon: CupertinoIcons.line_horizontal_3_decrease,
-                        label: '筛选',
-                        onPressed: onFilter,
-                      ),
                     ),
-                  ],
-                  if (showView) ...[
-                    const SizedBox(width: 4),
-                    GlassIconButton(
-                      key: viewKey,
-                      icon: CupertinoIcons.rectangle_grid_1x2,
-                      label: '视图',
-                      onPressed: onView,
+                  )
+                else
+                  const Spacer(),
+                if (!separateCount) ...[const SizedBox(width: 12), countLabel],
+                if (showFilter) ...[
+                  const SizedBox(width: 8),
+                  Semantics(
+                    value: activeFilters == 0 ? '未筛选' : '$activeFilters 项筛选',
+                    child: GlassIconButton(
+                      key: filterKey,
+                      icon: CupertinoIcons.line_horizontal_3_decrease,
+                      label: '筛选',
+                      onPressed: onFilter,
                     ),
-                  ],
-                ],
-              ),
-              if (separateCount)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4, right: 4),
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: countLabel,
                   ),
+                ],
+                if (showView) ...[
+                  const SizedBox(width: 4),
+                  GlassIconButton(
+                    key: viewKey,
+                    icon: CupertinoIcons.rectangle_grid_1x2,
+                    label: '视图',
+                    onPressed: onView,
+                  ),
+                ],
+              ],
+            ),
+            if (separateCount)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, right: 4),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: countLabel,
                 ),
-            ],
-          );
-        },
-      ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

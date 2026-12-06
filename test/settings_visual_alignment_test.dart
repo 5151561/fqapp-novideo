@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:liquid_glass_easy/liquid_glass_easy.dart' as easy;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fqapp/pages/about_page.dart';
@@ -236,8 +235,16 @@ void main() {
     expect(find.text('开启局域网共享'), findsOneWidget);
     expect(
       tester
-          .widget<easy.LiquidGlassSwitch>(find.byType(easy.LiquidGlassSwitch))
-          .value,
+          .widget<Semantics>(
+            find
+                .descendant(
+                  of: switchFinder,
+                  matching: find.byType(Semantics),
+                )
+                .first,
+          )
+          .properties
+          .toggled,
       isFalse,
     );
 
@@ -246,8 +253,16 @@ void main() {
     expect(tester.widget<AppGlassSwitch>(switchFinder).value, isFalse);
     expect(
       tester
-          .widget<easy.LiquidGlassSwitch>(find.byType(easy.LiquidGlassSwitch))
-          .value,
+          .widget<Semantics>(
+            find
+                .descendant(
+                  of: switchFinder,
+                  matching: find.byType(Semantics),
+                )
+                .first,
+          )
+          .properties
+          .toggled,
       isFalse,
     );
   });

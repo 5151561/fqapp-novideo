@@ -50,8 +50,6 @@ dependencies:
   xml: ^7.0.1
   flutter_lucide: 1.59.0
   cupertino_icons: ^1.0.8
-  liquid_glass_easy:
-    path: third_party/liquid_glass_easy
   flutter_rust_bridge: 2.13.0
   connectivity_plus: ^7.3.1
   image: ^4.12.0

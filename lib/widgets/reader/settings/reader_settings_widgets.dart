@@ -362,6 +362,22 @@ class ReaderSettingsChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final preset = ReaderSettingsTheme.of(context);
     final compact = ReaderSettingsFormLayout.isCompact(context);
+    if (!AppUiScope.isClassic(context)) {
+      return GlassControls.chip(
+        context,
+        selected: selected,
+        onPressed: onTap,
+        tint: preset.panelColor,
+        child: Text(
+          this.label,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: compact ? 13 : 12,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+          ),
+        ),
+      );
+    }
     final label = Text(
       this.label,
       textAlign: TextAlign.center,
@@ -375,15 +391,6 @@ class ReaderSettingsChip extends StatelessWidget {
         fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
       ),
     );
-    if (!AppUiScope.isClassic(context)) {
-      return GlassControls.chip(
-        context,
-        selected: selected,
-        onPressed: onTap,
-        tint: preset.panelColor,
-        child: label,
-      );
-    }
     if (compact) {
       return Semantics(
         selected: selected,
