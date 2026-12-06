@@ -1,9 +1,10 @@
-import '../widgets/tablet_layout.dart';
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../app/router.dart';
 import '../models/media_item.dart';
 import '../models/reading_stats.dart';
 import '../services/book_open_preferences.dart';
@@ -16,6 +17,7 @@ import '../widgets/mine/classic_mine_heatmap.dart';
 import '../widgets/mine/classic_mine_summary.dart';
 import '../widgets/mine/classic_mine_top_books.dart';
 import '../widgets/mine/fanqie_account_card.dart';
+import '../widgets/tablet_layout.dart';
 import 'detail_page.dart';
 import 'settings_page.dart';
 
@@ -86,6 +88,18 @@ class _MinePageState extends State<MinePage> {
     super.dispose();
   }
 
+  void _openSettings(BuildContext context) {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push(AppRoutes.settings);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
+    );
+  }
+
   void _openEntry(Map<String, dynamic> entry) => openBookDetail(
     context,
     MediaItem(
@@ -120,10 +134,7 @@ class _MinePageState extends State<MinePage> {
               key: const ValueKey('classic-mine-settings'),
               tooltip: '应用设置',
               icon: const Icon(LucideIcons.settings, size: 21),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
-              ),
+              onPressed: () => _openSettings(context),
             ),
             const SizedBox(width: 4),
           ],
@@ -227,10 +238,7 @@ class _MinePageState extends State<MinePage> {
             key: const ValueKey('classic-mine-settings'),
             tooltip: '应用设置',
             icon: const Icon(LucideIcons.settings, size: 21),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
-            ),
+            onPressed: () => _openSettings(context),
           ),
           const SizedBox(width: 4),
         ],

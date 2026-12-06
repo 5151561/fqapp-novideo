@@ -1,0 +1,305 @@
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:fqapp/app/router.dart';
+import 'package:fqapp/models/homepage_page.dart';
+import 'package:fqapp/models/search_discovery.dart';
+import 'package:fqapp/pages/about_page.dart';
+import 'package:fqapp/pages/api_service_page.dart';
+import 'package:fqapp/pages/cached_books_page.dart';
+import 'package:fqapp/pages/home_page.dart';
+import 'package:fqapp/pages/home_provider.dart';
+import 'package:fqapp/pages/library_page.dart';
+import 'package:fqapp/pages/mine_page.dart';
+import 'package:fqapp/pages/settings_page.dart';
+import 'package:fqapp/services/app_theme.dart';
+import 'package:fqapp/services/library_store.dart';
+import 'package:fqapp/services/shelf_group_store.dart';
+import 'package:fqapp/services/shelf_store.dart';
+import 'package:fqapp/services/shelf_view_store.dart';
+import 'package:fqapp/services/shell_visibility.dart';
+import 'package:fqapp/services/tablet_preferences.dart';
+import 'package:fqapp/ui/features/shell/app_shell_scaffold.dart';
+import 'package:fqapp/widgets/shell_dock.dart';
+import 'package:fqapp/widgets/tablet_layout.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Directory hiveDirectory;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    resetShellVisibility();
+    hiveDirectory = await Directory.systemTemp.createTemp('fqapp-router-test-');
+    Hive.init(hiveDirectory.path);
+    await LibraryStore.instance.init();
+    await ShelfStore.instance.init();
+    await ShelfGroupStore.instance.init();
+    await ShelfViewStore.instance.load();
+  });
+
+  tearDown(() async {
+    resetShellVisibility();
+    await Hive.close();
+    if (hiveDirectory.existsSync()) {
+      await hiveDirectory.delete(recursive: true);
+    }
+  });
+
+  Widget buildRoutedApp(GoRouter router) => ProviderScope(
+    overrides: [
+      homeProvider.overrideWith(
+        () => HomeNotifier(
+          usesLocalTabs: true,
+          homepageLoader:
+              ({int tabType = 2, int offset = 0, String? sessionId}) async =>
+                  const HomepagePage(
+                    items: [],
+                    cells: [],
+                    nextOffset: null,
+                    sessionId: null,
+                  ),
+          searchLoader: (query, {int page = 1}) async => const [],
+        ),
+      ),
+    ],
+    child: MaterialApp.router(
+      routerConfig: router,
+      theme: AppTheme.createTheme(Brightness.light),
+      themeAnimationDuration: Duration.zero,
+      locale: const Locale('zh', 'CN'),
+      supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: TabletLayout(
+          preference: TabletPreferences.instance.enabled,
+          child: child ?? const SizedBox.shrink(),
+        ),
+      ),
+    ),
+  );
+
+  testWidgets(
+    'StatefulShellRoute switches across /home, /library, /mine with zero animation and syncs shellVisibleTab',
+    (tester) async {
+      final homeScroll = ScrollController();
+      final router = createAppRouter(
+        homeScrollController: homeScroll,
+        backendStarter: () async {},
+        cueLoader: () async => SearchCue.empty,
+      );
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        router.dispose();
+        homeScroll.dispose();
+      });
+
+      await tester.pumpWidget(buildRoutedApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AppShellScaffold), findsOneWidget);
+      expect(find.byType(ShellDock), findsOneWidget);
+      expect(find.byType(HomePage), findsOneWidget);
+      expect(shellVisibleTab.value, 0);
+      expect(router.state.uri.path, AppRoutes.home);
+
+      final shellContext = tester.element(find.byType(AppShellScaffold));
+      expect(ModalRoute.of(shellContext)?.settings, isA<NoTransitionPage>());
+
+      // Switch to Library tab (single frame — no transition animation).
+      await tester.tap(
+        find.descendant(of: find.byType(ShellDock), matching: find.text('书架')),
+      );
+      await tester.pump();
+      expect(shellVisibleTab.value, 1);
+      expect(router.state.uri.path, AppRoutes.library);
+      expect(find.byType(LibraryPage), findsOneWidget);
+      final shellState = tester.widget<AppShellScaffold>(
+        find.byType(AppShellScaffold),
+      );
+      expect(shellState.navigationShell.currentIndex, 1);
+
+      // Switch to Mine tab.
+      await tester.tap(
+        find.descendant(of: find.byType(ShellDock), matching: find.text('我的')),
+      );
+      await tester.pump();
+      expect(shellVisibleTab.value, 2);
+      expect(router.state.uri.path, AppRoutes.mine);
+      expect(find.byType(MinePage), findsOneWidget);
+
+      // Switch back to Home tab.
+      await tester.tap(
+        find.descendant(of: find.byType(ShellDock), matching: find.text('首页')),
+      );
+      await tester.pump();
+      expect(shellVisibleTab.value, 0);
+      expect(router.state.uri.path, AppRoutes.home);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'declarative top-level routes use NoTransitionPage and pop cleanly back to shell',
+    (tester) async {
+      final homeScroll = ScrollController();
+      final router = createAppRouter(
+        homeScrollController: homeScroll,
+        backendStarter: () async {},
+        cueLoader: () async => SearchCue.empty,
+      );
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        router.dispose();
+        homeScroll.dispose();
+      });
+
+      await tester.pumpWidget(buildRoutedApp(router));
+      await tester.pumpAndSettle();
+
+      Future<void> verifyRoute(String path, Type pageType) async {
+        router.push(path);
+        await tester.pump();
+        expect(find.byType(pageType), findsOneWidget);
+        final pageContext = tester.element(find.byType(pageType));
+        expect(ModalRoute.of(pageContext)?.settings, isA<NoTransitionPage>());
+
+        router.pop();
+        await tester.pump();
+        expect(find.byType(pageType), findsNothing);
+        expect(find.byType(AppShellScaffold), findsOneWidget);
+      }
+
+      await verifyRoute(AppRoutes.settings, SettingsPage);
+      await verifyRoute(AppRoutes.apiService, ApiServicePage);
+      await verifyRoute(AppRoutes.about, AboutPage);
+      await verifyRoute(AppRoutes.cachedBooks, CachedBooksPage);
+
+      // CachedBooksPage starts a SecureKeyProvider timeout timer in test envs.
+      await tester.pump(const Duration(seconds: 11));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('MinePage settings button navigates declaratively via GoRouter', (
+    tester,
+  ) async {
+    final homeScroll = ScrollController();
+    final router = createAppRouter(
+      homeScrollController: homeScroll,
+      backendStarter: () async {},
+      initialLocation: AppRoutes.mine,
+      cueLoader: () async => SearchCue.empty,
+    );
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      router.dispose();
+      homeScroll.dispose();
+    });
+
+    await tester.pumpWidget(buildRoutedApp(router));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MinePage), findsOneWidget);
+    expect(shellVisibleTab.value, 2);
+
+    await tester.tap(find.byKey(const ValueKey('classic-mine-settings')));
+    await tester.pump();
+    expect(find.byType(SettingsPage), findsOneWidget);
+    expect(router.state.uri.path, AppRoutes.settings);
+
+    router.pop();
+    await tester.pump();
+    expect(find.byType(SettingsPage), findsNothing);
+    expect(find.byType(MinePage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'unknown route renders error fallback page and recovers to /home',
+    (tester) async {
+      final homeScroll = ScrollController();
+      final router = createAppRouter(
+        homeScrollController: homeScroll,
+        backendStarter: () async {},
+        initialLocation: '/does-not-exist',
+        cueLoader: () async => SearchCue.empty,
+      );
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        router.dispose();
+        homeScroll.dispose();
+      });
+
+      await tester.pumpWidget(buildRoutedApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.text('页面不存在'), findsOneWidget);
+      expect(find.text('/does-not-exist'), findsOneWidget);
+      expect(find.text('返回首页'), findsOneWidget);
+
+      await tester.tap(find.text('返回首页'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AppShellScaffold), findsOneWidget);
+      expect(find.byType(HomePage), findsOneWidget);
+      expect(router.state.uri.path, AppRoutes.home);
+      expect(shellVisibleTab.value, 0);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'AppShellScaffold backend failure navigates to /api-service via GoRouter and recovers on retry',
+    (tester) async {
+      var attempts = 0;
+      final homeScroll = ScrollController();
+      final router = createAppRouter(
+        homeScrollController: homeScroll,
+        backendStarter: () async {
+          attempts++;
+          if (attempts == 1) throw StateError('backend failed');
+        },
+        cueLoader: () async => SearchCue.empty,
+      );
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        router.dispose();
+        homeScroll.dispose();
+      });
+
+      await tester.pumpWidget(buildRoutedApp(router));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.text('启动失败'), findsOneWidget);
+      expect(find.textContaining('backend failed'), findsOneWidget);
+
+      await tester.tap(find.text('服务面板'));
+      await tester.pump();
+      expect(find.byType(ApiServicePage), findsOneWidget);
+      expect(router.state.uri.path, AppRoutes.apiService);
+
+      router.pop();
+      await tester.pump();
+      expect(find.text('启动失败'), findsOneWidget);
+
+      await tester.tap(find.text('重试'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(attempts, 2);
+      expect(find.text('启动失败'), findsNothing);
+      expect(find.byType(HomePage), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}

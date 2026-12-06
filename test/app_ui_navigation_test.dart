@@ -13,22 +13,16 @@ import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_group_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
+import 'package:fqapp/services/shell_visibility.dart';
 import 'package:fqapp/services/tablet_preferences.dart';
+import 'package:fqapp/ui/features/shell/app_shell_scaffold.dart';
 import 'package:fqapp/widgets/tablet_layout.dart';
 import 'package:fqapp/widgets/shell_dock.dart';
 
-/// 移动端壳层的页面容器是 Stack + Offstage：当前 tab 是唯一 offstage=false
-/// 的页（替代原 LazyIndexedStack.index / PageController.page）。
-int rootTab(WidgetTester tester, {bool skipOffstage = true}) {
-  for (var i = 0; i < 3; i++) {
-    final finder = find.byKey(
-      ValueKey('root-tab-offstage-$i'),
-      skipOffstage: skipOffstage,
-    );
-    if (finder.evaluate().isEmpty) continue;
-    if (!tester.widget<Offstage>(finder).offstage) return i;
-  }
-  fail('no visible root tab found');
+/// Reads the active branch index from [AppShellScaffold]'s [StatefulNavigationShell].
+int rootTab(WidgetTester tester) {
+  final shell = tester.widget<AppShellScaffold>(find.byType(AppShellScaffold));
+  return shell.navigationShell.currentIndex;
 }
 
 void main() {
@@ -76,7 +70,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final shell = tester.state(find.byType(RootShell));
+    final shell = tester.state(find.byType(AppShellScaffold));
     expect(find.byType(ShellDock), findsOneWidget);
 
     await preferences.setEnabled(true);
@@ -87,6 +81,7 @@ void main() {
     await tester.tap(find.descendant(of: rail, matching: find.text('书架')));
     await tester.pumpAndSettle();
     expect(rootTab(tester), 1);
+    expect(shellVisibleTab.value, 1);
     expect(tester.takeException(), isNull);
 
     tester.view.physicalSize = const Size(500, 768);
@@ -94,7 +89,7 @@ void main() {
     expect(rail, findsNothing);
     expect(find.byType(ShellDock), findsOneWidget);
     expect(rootTab(tester), 1);
-    expect(identical(tester.state(find.byType(RootShell)), shell), isTrue);
+    expect(identical(tester.state(find.byType(AppShellScaffold)), shell), isTrue);
     expect(tester.takeException(), isNull);
   });
 }

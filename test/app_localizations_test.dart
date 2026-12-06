@@ -9,10 +9,10 @@ import 'package:flutter_test/flutter_test.dart';
 /// 的 MaterialLocalizations——与系统语言无关。这组用例钉住两件事：配置还在
 /// （防止回归），以及这套配置确实产出中文菜单文案。
 void main() {
-  test('main.dart keeps the Chinese localization wiring (#79)', () {
+  test('app.dart keeps the Chinese localization wiring (#79)', () {
     // 源码扫描只关心接线是否还在，不关心 dart format 怎么折行：先归一化空白。
     final source = File(
-      'lib/main.dart',
+      'lib/app/app.dart',
     ).readAsStringSync().replaceAll(RegExp(r'\s+'), ' ');
     expect(
       source,
