@@ -27,6 +27,7 @@ import '../../models/media_item.dart';
 import '../../services/ai_reading/ai_controller.dart';
 import '../../services/ai_reading/ai_models.dart';
 import '../../services/reader_preferences.dart';
+import '../../ui/core/eink/eink_ui.dart';
 import 'reader_directory_fast_scroll.dart';
 import 'reader_theme.dart';
 import 'settings/reader_settings_widgets.dart';
@@ -437,33 +438,37 @@ class _ReaderDirectorySheetState extends State<ReaderDirectorySheet> {
                       style: TextStyle(color: preset.mutedTextColor),
                     ),
                   )
-                : ReaderDirectoryFastScroll(
+                : EinkStepScrollPager(
+                    key: const ValueKey('reader-directory-pager'),
                     controller: _scrollController,
-                    chapters: widget.chapters,
-                    indexes: _rowAnchors,
-                    preset: preset,
-                    child: CustomScrollView(
-                      key: const ValueKey('reader-directory-scroll'),
+                    child: ReaderDirectoryFastScroll(
                       controller: _scrollController,
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      semanticChildCount: _rows.length,
-                      slivers: [
-                        SliverPadding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          sliver: SliverGrid.builder(
-                            gridDelegate: _DirectoryRowsDelegate(_rowOffsets),
-                            itemCount: _rows.length,
-                            itemBuilder: (context, position) {
-                              final row = _rows[position];
-                              if (row.chapter case final index?) {
-                                return _classicRow(context, index, preset);
-                              }
-                              return _classicVolumeRow(row.volume, preset);
-                            },
+                      chapters: widget.chapters,
+                      indexes: _rowAnchors,
+                      preset: preset,
+                      child: CustomScrollView(
+                        key: const ValueKey('reader-directory-scroll'),
+                        controller: _scrollController,
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        semanticChildCount: _rows.length,
+                        slivers: [
+                          SliverPadding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            sliver: SliverGrid.builder(
+                              gridDelegate: _DirectoryRowsDelegate(_rowOffsets),
+                              itemCount: _rows.length,
+                              itemBuilder: (context, position) {
+                                final row = _rows[position];
+                                if (row.chapter case final index?) {
+                                  return _classicRow(context, index, preset);
+                                }
+                                return _classicVolumeRow(row.volume, preset);
+                              },
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
           ),

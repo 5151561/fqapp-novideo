@@ -155,12 +155,7 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
             ),
             child: _cacheStatus(),
           ),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: () => _refreshUpdates(force: true),
-            child: _classicContent(context, tab),
-          ),
-        ),
+        Expanded(child: _classicContent(context, tab)),
       ],
     );
   }
@@ -190,27 +185,38 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
       // Shrink the scroll viewport itself so its clipped content cannot paint
       // behind the root dock. The inner sliver remains scrollable for large
       // text and keeps pull-to-refresh working when filters hide every entry.
-      return Padding(
-        padding: EdgeInsets.only(bottom: _classicEmptyBottomClearance),
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: _classicEmptyState(tab),
-            ),
-          ],
+      return RefreshIndicator(
+        onRefresh: () => _refreshUpdates(force: true),
+        child: Padding(
+          padding: EdgeInsets.only(bottom: _classicEmptyBottomClearance),
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: _classicEmptyState(tab),
+              ),
+            ],
+          ),
         ),
       );
     }
     // All three old-style tabs share this independent three-layout choice.
     // The archive's fixed history list and four-mode setting are untouched.
     final layout = _classicLayout.value;
-    return switch (layout) {
-      BookshelfLayout.grid => _classicGrid(entries, tab),
-      BookshelfLayout.doubleColumn => _classicDoubleGrid(entries, tab),
-      BookshelfLayout.list => _classicList(entries, tab),
-    };
+    return _ClassicShelfScrollHost(
+      key: ValueKey('classic-shelf-pager-$tab-${layout.name}'),
+      barBottomInset: MediaQuery.paddingOf(context).bottom,
+      builder: (context, controller) => RefreshIndicator(
+        onRefresh: () => _refreshUpdates(force: true),
+        child: switch (layout) {
+          BookshelfLayout.grid => _classicGrid(entries, tab, controller),
+          BookshelfLayout.doubleColumn =>
+            _classicDoubleGrid(entries, tab, controller),
+          BookshelfLayout.list => _classicList(entries, tab, controller),
+        },
+      ),
+    );
   }
 
   /// 空态锚点补偿用的动态头部总高：筛选状态栏定高（行内文字已钳制
@@ -286,7 +292,11 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
         _classicRootDockBreathingRoom;
   }
 
-  Widget _classicGrid(List<_ShelfEntry> entries, int tab) => LayoutBuilder(
+  Widget _classicGrid(
+    List<_ShelfEntry> entries,
+    int tab,
+    ScrollController controller,
+  ) => LayoutBuilder(
     builder: (context, constraints) {
       final columns = TabletLayout.activeOf(context)
           ? ((constraints.maxWidth - ShelfTokens.screenPadding * 2) / 168)
@@ -294,6 +304,7 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
                 .clamp(ShelfTokens.gridColumns, 8)
           : ShelfTokens.gridColumns;
       return GridView.builder(
+        controller: controller,
         physics: const AlwaysScrollableScrollPhysics(),
         key: PageStorageKey('classic-shelf-grid-$tab'),
         padding: EdgeInsets.fromLTRB(
@@ -332,7 +343,11 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
     },
   );
 
-  Widget _classicDoubleGrid(List<_ShelfEntry> entries, int tab) =>
+  Widget _classicDoubleGrid(
+    List<_ShelfEntry> entries,
+    int tab,
+    ScrollController controller,
+  ) =>
       LayoutBuilder(
         builder: (context, constraints) {
           final columns = TabletLayout.activeOf(context)
@@ -341,6 +356,7 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
                     .clamp(2, 4)
               : 2;
           return GridView.builder(
+            controller: controller,
             physics: const AlwaysScrollableScrollPhysics(),
             key: PageStorageKey('classic-shelf-double-$tab'),
             padding: EdgeInsets.fromLTRB(
@@ -379,8 +395,13 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
         },
       );
 
-  Widget _classicList(List<_ShelfEntry> entries, int tab) {
+  Widget _classicList(
+    List<_ShelfEntry> entries,
+    int tab,
+    ScrollController controller,
+  ) {
     final list = ListView.separated(
+      controller: controller,
       physics: const AlwaysScrollableScrollPhysics(),
       key: PageStorageKey('classic-shelf-list-$tab'),
       padding: EdgeInsets.only(
@@ -419,6 +440,43 @@ mixin _LibraryClassicViews on _LibraryClassicChrome {
         constraints: const BoxConstraints(maxWidth: 1080),
         child: list,
       ),
+    );
+  }
+}
+
+/// Owns a per-tab, per-layout [ScrollController] and attaches a discrete
+/// [EinkStepScrollPager] around the classic shelf scroll view.
+class _ClassicShelfScrollHost extends StatefulWidget {
+  const _ClassicShelfScrollHost({
+    super.key,
+    required this.barBottomInset,
+    required this.builder,
+  });
+
+  final double barBottomInset;
+  final Widget Function(BuildContext context, ScrollController controller)
+  builder;
+
+  @override
+  State<_ClassicShelfScrollHost> createState() =>
+      _ClassicShelfScrollHostState();
+}
+
+class _ClassicShelfScrollHostState extends State<_ClassicShelfScrollHost> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return EinkStepScrollPager(
+      controller: _controller,
+      barBottomInset: widget.barBottomInset,
+      child: widget.builder(context, _controller),
     );
   }
 }

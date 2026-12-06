@@ -91,17 +91,27 @@ mixin _LibraryClassicChrome on _LibraryPageActions {
           ),
         ),
         IconButton(
+          key: const Key('library-refresh-button'),
+          tooltip: '刷新书架',
+          onPressed: () => unawaited(_refreshUpdates(force: true)),
+          style: IconButton.styleFrom(
+            foregroundColor: palette.ink,
+            padding: const EdgeInsets.all(6),
+            minimumSize: const Size(44, 48),
+          ),
+          icon: const Icon(LucideIcons.refresh_cw, size: 19),
+        ),
+        IconButton(
           key: const Key('library-search-button'),
           tooltip: '搜索',
           onPressed: _openSearch,
           style: IconButton.styleFrom(
             foregroundColor: palette.ink,
-            padding: const EdgeInsets.all(8),
-            minimumSize: const Size(48, 48),
+            padding: const EdgeInsets.all(6),
+            minimumSize: const Size(44, 48),
           ),
           icon: const Icon(LucideIcons.search, size: 21),
         ),
-        const SizedBox(width: 6),
         PopupMenuButton<_ClassicMenuAction>(
           key: const Key('library-more-button'),
           tooltip: '更多',
@@ -140,13 +150,11 @@ mixin _LibraryClassicChrome on _LibraryPageActions {
                 ),
           ],
           child: Padding(
-            padding: const EdgeInsets.only(right: ShelfTokens.screenPadding),
-            // 48×48 matches the M3 IconButton the search button actually
-            // renders as; with the end-aligned row this keeps both glyph
-            // centers on the same baseline (a shorter box would sink the
-            // dots below it).
+            padding: const EdgeInsets.only(right: ShelfTokens.spaceS),
+            // 44×48 matches the M3 IconButtons next to it; with the end-aligned
+            // row this keeps all glyph centers on the same baseline.
             child: SizedBox(
-              width: 48,
+              width: 44,
               height: 48,
               child: Center(
                 child: Icon(LucideIcons.ellipsis, size: 22, color: palette.ink),
