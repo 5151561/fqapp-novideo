@@ -30,6 +30,7 @@ import '../widgets/settings/settings_scroll_anchor.dart';
 import '../widgets/wenku/wenku_ui.dart';
 import 'ai_reading/settings/ai_settings_widgets.dart';
 import 'fanqie_history_import_page.dart';
+import 'fanqie_sync_page.dart';
 import 'multi_device_sync_page.dart';
 import 'webdav_sync_page.dart';
 import '../services/sync/multi_device_sync_service.dart';
@@ -380,6 +381,18 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
           MaterialPageRoute<void>(
             builder: (_) => const FanqieHistoryImportPage(),
           ),
+        ),
+      ),
+      const SizedBox(height: 12),
+      SettingsEntryCard(
+        key: const ValueKey('backup-fanqie-sync'),
+        icon: LucideIcons.refresh_cw,
+        title: '番茄账号同步',
+        subtitle: '进度与书架和番茄账号双向同步',
+        enabled: enabled,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(builder: (_) => const FanqieSyncPage()),
         ),
       ),
       if (preview != null) ...[

@@ -2,6 +2,7 @@ import '../services/drama_feature_preferences.dart';
 import '../widgets/tablet_layout.dart';
 import '../widgets/desktop_chapter_sidebar.dart';
 import '../services/desktop_platform.dart';
+import '../services/fanqie_sync_service.dart';
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -308,6 +309,7 @@ class _DetailPageState extends State<DetailPage> {
             wordNumber: detail.wordNumber > 0 ? detail.wordNumber : null,
           );
     final added = await ShelfStore.instance.toggle(item);
+    FanqieSync.instance.shelfChanged(item, onShelf: added);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

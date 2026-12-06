@@ -2,6 +2,7 @@ import '../widgets/tablet_layout.dart';
 import 'package:flutter/gestures.dart';
 
 import '../services/desktop_platform.dart';
+import '../services/fanqie_sync_service.dart';
 import '../services/audio_floating_routes.dart';
 import '../widgets/desktop_chapter_sidebar.dart';
 import '../widgets/desktop_shell_scope.dart';
@@ -563,6 +564,7 @@ class _ReaderPageState extends State<ReaderPage>
     _settleReadTime();
     _sessionActive = false;
     unawaited(_persistProgress());
+    FanqieSync.instance.flushSoon();
     EinkRefreshService.instance.flashRequest.removeListener(
       _onEinkFlashRequest,
     );

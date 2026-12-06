@@ -16,6 +16,7 @@ import '../models/shelf_identity.dart';
 import '../models/shelf_view_state.dart';
 import '../models/shuqi_book.dart';
 import '../services/app_log.dart';
+import '../services/fanqie_sync_service.dart';
 import '../services/app_style_tokens.dart';
 import '../services/app_theme.dart';
 import '../services/book_open_preferences.dart';

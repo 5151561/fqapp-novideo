@@ -63,6 +63,8 @@ class FanqieAccountPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
         when (call.method) {
             "login" -> showLogin(result, call.argument<Boolean>("dark"), call.argument<Boolean>("eink") == true)
             "cancelLogin" -> { finish(null); result.success(null) }
+            // Silent read of the retained official session for background 番茄同步.
+            "session" -> result.success(if (clearing) null else sessionCookie())
             "clearSession" -> {
                 if (pending != null || clearing) {
                     result.error("LOGIN_BUSY", "登录窗口正在处理", null)

@@ -561,6 +561,11 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     });
     try {
       await ShelfStore.instance.removeKeys(keys);
+      for (final entry in selected) {
+        if (!entry.isLocal) {
+          FanqieSync.instance.shelfChanged(entry.item, onShelf: false);
+        }
+      }
       if (localEntries.isNotEmpty) {
         // Clean every removed identity before slow or unavailable file I/O.
         try {
@@ -608,6 +613,9 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
   Future<void> _undoRemove(List<ShelfRecord> records) async {
     try {
       await ShelfStore.instance.restoreAll(records);
+      for (final record in records) {
+        FanqieSync.instance.shelfChanged(record.item, onShelf: true);
+      }
     } catch (_) {
       if (mounted) {
         _showSnack('撤销失败，请重新添加');

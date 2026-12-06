@@ -408,6 +408,7 @@ extension _ReaderPageProgress on _ReaderPageState {
       'time': DateTime.now().millisecondsSinceEpoch,
     };
     await _history.save(entry, createHistory: createHistory);
+    FanqieSync.instance.recordProgress(entry);
   }
 
   double _chapterProgress({double? position, double? maxScroll, int? index}) {
