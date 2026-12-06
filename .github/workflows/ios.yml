@@ -1,5 +1,11 @@
 name: iOS unsigned IPA
 on:
+  workflow_call:
+    inputs:
+      source_sha:
+        description: 'Exact release commit selected by release.yml'
+        required: true
+        type: string
   workflow_dispatch:
   push:
     branches: [master]
@@ -18,7 +24,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ios-${{ github.ref }}
+  # Keep each release build independent of PR/push checks and other releases.
+  group: ios-${{ github.workflow }}-${{ inputs.source_sha && github.run_id || github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -31,7 +38,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ inputs.source_sha || github.event.pull_request.head.sha || github.sha }}
       - name: Verify Xcode
         run: |
           test -d "$DEVELOPER_DIR"
