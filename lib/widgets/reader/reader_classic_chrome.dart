@@ -275,7 +275,7 @@ class _ReaderClassicControlsState extends State<ReaderClassicControls> {
                 child: SingleChildScrollView(
                   child: SafeArea(
                     top: false,
-                    minimum: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                    minimum: const EdgeInsets.fromLTRB(12, 12, 12, 0),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -404,7 +404,7 @@ class _ReaderClassicControlsState extends State<ReaderClassicControls> {
           ),
           _action(
             'reader-auto-turn-entry',
-            LucideIcons.timer,
+            LucideIcons.circle_play,
             '自动',
             widget.onAutoTurn,
             selected: widget.autoTurnActive,
@@ -415,17 +415,17 @@ class _ReaderClassicControlsState extends State<ReaderClassicControls> {
             '替换',
             widget.onReplace,
           ),
+        ],
+      ),
+      Row(
+        key: const ValueKey('reader-classic-action-row-secondary'),
+        children: [
           _action(
             'reader-night-entry',
             widget.preset.isDark ? LucideIcons.sun : LucideIcons.moon,
             widget.preset.isDark ? '日间' : '夜间',
             widget.onNight,
           ),
-        ],
-      ),
-      Row(
-        key: const ValueKey('reader-classic-action-row-secondary'),
-        children: [
           _action(
             'reader-catalogue-entry',
             LucideIcons.book_open,
@@ -439,6 +439,11 @@ class _ReaderClassicControlsState extends State<ReaderClassicControls> {
             widget.onListen,
             selected: widget.playback != null,
           ),
+        ],
+      ),
+      Row(
+        key: const ValueKey('reader-classic-action-row-tertiary'),
+        children: [
           _action(
             'reader-settings',
             LucideIcons.sliders_horizontal,
@@ -451,18 +456,17 @@ class _ReaderClassicControlsState extends State<ReaderClassicControls> {
             '设置',
             widget.onSettings,
           ),
+          if (widget.onAi != null)
+            _action(
+              'reader-ai',
+              LucideIcons.sparkles,
+              widget.aiLabel,
+              widget.onAi,
+            )
+          else
+            const Spacer(),
         ],
       ),
-      if (widget.onAi != null)
-        Align(
-          alignment: Alignment.centerRight,
-          child: _ClassicAction(
-            key: const ValueKey('reader-ai'),
-            icon: LucideIcons.sparkles,
-            label: widget.aiLabel,
-            onTap: widget.onAi,
-          ),
-        ),
     ],
   );
 

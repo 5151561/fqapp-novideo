@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -113,9 +114,11 @@ void main() {
     }
   });
 
-  testWidgets('经典未朗读菜单只有章节滑杆和两排四列功能入口', (tester) async {
+  testWidgets('经典未朗读菜单只有章节滑杆和三行三列功能入口，底部仅留安全区', (tester) async {
     final semantics = tester.ensureSemantics();
     try {
+      tester.view.padding = const FakeViewPadding(bottom: 24);
+      addTearDown(tester.view.resetPadding);
       final store = AppThemeStyleStore();
       addTearDown(store.dispose);
       await store.select(AppThemeStyle.classic);
@@ -165,31 +168,37 @@ void main() {
       );
       expect(seekSemantics.label, '整书选章');
       expect(seekSemantics.value, '第 1 章 / 共 4 章');
-      final rowTops = <double>[];
-      for (final row in [
-        [
-          'reader-full-search-entry',
-          'reader-auto-turn-entry',
-          'reader-replace-entry',
-          'reader-night-entry',
-        ],
-        [
-          'reader-catalogue-entry',
-          'reader-classic-listen-entry',
-          'reader-settings',
-          'reader-more-settings-entry',
-        ],
+      _expectClassicActionGrid(tester);
+      for (final key in [
+        'reader-full-search-entry',
+        'reader-auto-turn-entry',
+        'reader-replace-entry',
+        'reader-night-entry',
+        'reader-catalogue-entry',
+        'reader-classic-listen-entry',
+        'reader-settings',
+        'reader-more-settings-entry',
       ]) {
-        final tops = <double>{};
-        for (final key in row) {
-          expect(find.byKey(ValueKey(key)), findsOneWidget);
-          expect(_actionEnabled(tester, key), isTrue);
-          tops.add(_topOf(tester, key));
-        }
-        expect(tops, hasLength(1));
-        rowTops.add(tops.single);
+        expect(_actionEnabled(tester, key), isTrue);
       }
-      expect(rowTops.last, greaterThan(rowTops.first));
+      final panel = find.byKey(const ValueKey('reader-classic-controls-panel'));
+      final actions = find.byKey(const ValueKey('reader-classic-actions'));
+      expect(
+        tester.getBottomLeft(panel).dy - tester.getBottomLeft(actions).dy,
+        24,
+      );
+      for (final (key, icon) in [
+        ('reader-auto-turn-entry', LucideIcons.circle_play),
+        ('reader-replace-entry', LucideIcons.replace),
+      ]) {
+        expect(
+          find.descendant(
+            of: find.byKey(ValueKey(key)),
+            matching: find.byIcon(icon),
+          ),
+          findsOneWidget,
+        );
+      }
       expect(
         find.byKey(const ValueKey('reader-classic-playback-layer')),
         findsNothing,
@@ -1532,12 +1541,13 @@ void main() {
         expect(tester.takeException(), isNull);
       }
 
-      // 窄屏/横屏大字号下仍保持第二排的四个入口。
+      _expectClassicActionGrid(tester);
       expect(
-        tester.getTopLeft(find.byKey(const ValueKey('reader-settings'))).dy,
-        tester
-            .getTopLeft(find.byKey(const ValueKey('reader-catalogue-entry')))
-            .dy,
+        find.descendant(
+          of: find.byKey(const ValueKey('reader-ai')),
+          matching: find.text('AI 已校对'),
+        ),
+        findsOneWidget,
       );
 
       await tester.pumpWidget(const SizedBox.shrink());
@@ -1708,6 +1718,7 @@ Widget _chromeHarness(Size size, List<String> fired) => MaterialApp(
             onListen: () => fired.add('listen'),
             onSettings: () => fired.add('settings'),
             onAi: () => fired.add('ai'),
+            aiLabel: 'AI 已校对',
           ),
         ],
       ),
@@ -1716,6 +1727,47 @@ Widget _chromeHarness(Size size, List<String> fired) => MaterialApp(
 );
 
 // ── helpers ─────────────────────────────────────────────────────────────────
+
+void _expectClassicActionGrid(WidgetTester tester) {
+  const rows = [
+    [
+      'reader-full-search-entry',
+      'reader-auto-turn-entry',
+      'reader-replace-entry',
+    ],
+    [
+      'reader-night-entry',
+      'reader-catalogue-entry',
+      'reader-classic-listen-entry',
+    ],
+    ['reader-settings', 'reader-more-settings-entry', 'reader-ai'],
+  ];
+  final actions = tester.getRect(
+    find.byKey(const ValueKey('reader-classic-actions')),
+  );
+  double? previousBottom;
+  for (final row in rows) {
+    final cells = [
+      for (final key in row) tester.getRect(find.byKey(ValueKey(key))),
+    ];
+    if (previousBottom != null) {
+      expect(cells.first.top, closeTo(previousBottom, .01));
+    } else {
+      expect(cells.first.top, actions.top);
+    }
+    for (var column = 0; column < cells.length; column++) {
+      expect(cells[column].top, cells.first.top);
+      expect(cells[column].height, cells.first.height);
+      expect(cells[column].width, closeTo(actions.width / 3, .01));
+      expect(
+        cells[column].left,
+        closeTo(actions.left + actions.width / 3 * column, .01),
+      );
+    }
+    previousBottom = cells.first.bottom;
+  }
+  expect(previousBottom, closeTo(actions.bottom, .01));
+}
 
 void _expectClassicToast(WidgetTester tester, String message) {
   final toast = find.byKey(const ValueKey('reader-toast'));
@@ -1772,9 +1824,6 @@ Future<void> _closeControls(WidgetTester tester) async {
 
 String _textOf(WidgetTester tester, String key) =>
     tester.widget<Text>(find.byKey(ValueKey(key))).data ?? '';
-
-double _topOf(WidgetTester tester, String key) =>
-    tester.getTopLeft(find.byKey(ValueKey(key))).dy;
 
 bool _actionEnabled(WidgetTester tester, String key) =>
     tester
