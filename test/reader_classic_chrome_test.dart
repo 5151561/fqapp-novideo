@@ -556,8 +556,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('reader-share')));
     await tester.pumpAndSettle();
     _expectClassicToast(tester, '暂时无法打开系统分享面板');
-    await tester.tap(find.byKey(const ValueKey('reader-shelf-button')));
-    await _settleShelfWrite(tester, '已加入书架');
+    await _tapShelf(tester, find.byKey(const ValueKey('reader-shelf-button')));
     expect(find.text('暂时无法打开系统分享面板'), findsNothing);
     _expectClassicToast(tester, '已加入书架');
     expect(find.byType(SnackBar), findsNothing);
@@ -1004,8 +1003,11 @@ void main() {
     await tester.pumpAndSettle();
 
     // 入架：真实书架写入 + 提示 + 顶栏状态。
-    await openAction('reader-shelf-button');
-    await _settleShelfWrite(tester, '已加入书架');
+    await _openControls(tester);
+    final shelfButton = find.byKey(const ValueKey('reader-shelf-button'));
+    await tester.ensureVisible(shelfButton);
+    await tester.pumpAndSettle();
+    await _tapShelf(tester, shelfButton);
     expect(ShelfStore.instance.contains('book', bookId), isTrue);
     expect(find.text('已加入书架'), findsOneWidget);
     expect(
@@ -1322,20 +1324,13 @@ Future<void> _openControls(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Waits for Hive's real (non fake-async) shelf write before asserting.
-Future<void> _settleShelfWrite(WidgetTester tester, String expectedText) async {
-  // 头 20 轮快查；全量并发跑时一次 Hive 落盘可能被拖到秒级，后面放慢轮询，
-  // 把真实时间预算从 0.4 秒放到约 5 秒，而不是写入稍慢就直接判失败。
-  for (var attempt = 0; attempt < 70; attempt++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(
-        Duration(milliseconds: attempt < 20 ? 10 : 100),
-      ),
-    );
-    await tester.pump();
-    if (find.text(expectedText).evaluate().isNotEmpty) break;
-    await tester.pump(const Duration(milliseconds: 400));
-  }
+/// 入架的界面反馈不等落盘，点完推一帧就能断言；再推 300ms 让提示胶囊换完。
+///
+/// 点击放进 `runAsync` 只为让 Hive 的文件写入跑在真实事件循环里：留在 fake-async
+/// 里它永远走不完，`tearDown` 的 `Hive.close()` 会一直等到超时。
+Future<void> _tapShelf(WidgetTester tester, Finder button) async {
+  await tester.runAsync(() => tester.tap(button));
+  await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
 }
 

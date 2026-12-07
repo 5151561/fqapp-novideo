@@ -308,11 +308,28 @@ extension _ComicReaderSession on _ComicReaderPageState {
     return _logicalPosition().floor().clamp(0, _images.length - 1).toInt();
   }
 
-  /// 条漫/翻页模式互切，当前页保持不变。
+  /// 恢复上次选的阅读模式。
+  ///
+  /// 不挡章节加载：偏好存储慢或不可用时照常按默认模式开读，读到了再切。
+  /// 那种迟到的情况下只保住当前页，页内的滚动位置不恢复。
+  Future<void> _restorePagedMode() async {
+    final paged = await ComicReaderPreferences.loadPagedMode();
+    if (!mounted || _pagedModeChosen || paged == _pagedMode) return;
+    _applyPagedMode(paged);
+  }
+
+  /// 条漫/翻页模式互切，并记住这次的选择。
   void _togglePagedMode() {
+    _pagedModeChosen = true;
+    final paged = !_pagedMode;
+    _applyPagedMode(paged);
+    unawaited(ComicReaderPreferences.savePagedMode(paged));
+  }
+
+  /// 切到 [paged] 指定的模式，当前页保持不变。
+  void _applyPagedMode(bool paged) {
     final page = _currentPageIndex();
     final stale = _pageController;
-    final paged = !_pagedMode;
     _setState(() {
       _pagedMode = paged;
       if (paged) {
@@ -405,6 +422,16 @@ extension _ComicReaderSession on _ComicReaderPageState {
   void _reloadChapter() {
     _settleReadTime();
     unawaited(_saveProgress());
+    // 「刷新章节」要重新取图。图片按地址缓存在内存里，不先清掉的话刷新只是把
+    // 同一份再摆一遍。
+    for (final image in _images) {
+      unawaited(
+        comicPageImageProvider(
+          image,
+          providerFactory: widget.imageProviderFactory,
+        ).evict(),
+      );
+    }
     unawaited(_loadChapter());
   }
 

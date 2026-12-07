@@ -293,27 +293,22 @@ void main() {
       final pill = find.byKey(const Key('detail_shelf_button'));
       expect(pill, findsOneWidget);
       expect(find.text('＋ 书架'), findsOneWidget);
-      // Tap the real hit target, then let the Hive write (real file I/O) land.
-      // The pill only flips once the write's future completes, which under a
-      // loaded full run can take far longer than a fixed delay: poll for it.
-      Future<void> tapAndSettle(Finder shown) async {
+      // The pill flips before the Hive write lands, so one frame is enough.
+      // The tap runs in runAsync only so that write's file I/O lives on the
+      // real event loop and tearDown's Hive.close() can wait for it.
+      Future<void> tapShelf() async {
         await tester.runAsync(() => tester.tap(pill));
-        for (var i = 0; i < 100 && shown.evaluate().isEmpty; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(Duration(milliseconds: i < 20 ? 10 : 50)),
-          );
-          await tester.pump();
-        }
-        await tester.pumpAndSettle();
+        await tester.pump();
       }
 
-      await tapAndSettle(find.text('✓ 书架'));
+      await tapShelf();
       expect(ShelfStore.instance.containsItem(_book), isTrue);
       expect(find.text('✓ 书架'), findsOneWidget);
 
       // Tapping again removes it.
-      await tapAndSettle(find.text('＋ 书架'));
+      await tapShelf();
       expect(ShelfStore.instance.containsItem(_book), isFalse);
+      expect(find.text('＋ 书架'), findsOneWidget);
     });
 
     testWidgets('目录 failure keeps the preview retryable', (tester) async {

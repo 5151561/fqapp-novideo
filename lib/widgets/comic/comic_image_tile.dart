@@ -27,6 +27,20 @@ ImageProvider<Object> defaultComicImageProvider(ComicImage image) =>
       policy: ResizeImagePolicy.fit,
     );
 
+/// 一页漫画真正交给 [Image] 的 provider：[providerFactory]（缺省为
+/// [defaultComicImageProvider]）外面包一层墨水屏处理。
+///
+/// 图片按地址缓存在内存里，所以要让某一页重新取图，得用这里给出的 provider 去
+/// `evict()`——自己另拼一个，键对不上。
+ImageProvider<Object> comicPageImageProvider(
+  ComicImage image, {
+  ImageProvider<Object> Function(ComicImage image)? providerFactory,
+}) =>
+    // 墨水屏：先转灰度抖动再交给屏幕，避免面板自己量化出彩色噪点。
+    EinkImageProvider(
+      providerFactory?.call(image) ?? defaultComicImageProvider(image),
+    );
+
 /// One comic page with loading / error placeholders in the home palette.
 ///
 /// 墨水屏下图片会在 [ImageProvider] 外面再包一层 [EinkImageProvider]（灰度
@@ -76,13 +90,10 @@ class _ComicImageTileState extends State<ComicImageTile> {
     }
   }
 
-  ImageProvider<Object> _createProvider() {
-    final base =
-        widget.providerFactory?.call(widget.image) ??
-        defaultComicImageProvider(widget.image);
-    // 墨水屏：先转灰度抖动再交给屏幕，避免面板自己量化出彩色噪点。
-    return EinkImageProvider(base);
-  }
+  ImageProvider<Object> _createProvider() => comicPageImageProvider(
+    widget.image,
+    providerFactory: widget.providerFactory,
+  );
 
   void _resolve() {
     final attempt = ++_attempt;

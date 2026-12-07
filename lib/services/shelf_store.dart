@@ -4,6 +4,7 @@ import 'package:hive_ce/hive.dart';
 import '../models/media_item.dart';
 import '../models/shelf_identity.dart';
 import '../models/shuqi_book.dart';
+import 'app_log.dart';
 
 /// One 加入书架 record.
 class ShelfRecord {
@@ -139,20 +140,43 @@ class ShelfStore {
     return records;
   }
 
-  /// Adds the item, or removes it when it is already on the shelf.
+  /// Adds the item, or removes it when it is already on the shelf, without
+  /// making the caller wait for the disk.
+  ///
+  /// Hive applies a write to its in-memory keystore synchronously and only
+  /// then starts the file write, so by the time this returns [containsItem]
+  /// and [listenable] already show the new state. `onShelf` is that state;
+  /// `persisted` completes once the write reached disk. When the write fails
+  /// Hive rolls the keystore back, [listenable] fires again so the UI follows,
+  /// and `persisted` completes with the error — callers must handle it.
+  ({bool onShelf, Future<void> persisted}) toggleNow(MediaItem item) {
+    final box = _openBox;
+    if (box == null) return (onShelf: false, persisted: Future<void>.value());
+    final key = keyOf(item);
+    final removing = box.get(key) is Map;
+    final write = removing
+        ? box.delete(key)
+        : box.put(key, _recordOf(item, DateTime.now()));
+    _revision.value++;
+    return (onShelf: !removing, persisted: _announceRollback(write));
+  }
+
+  Future<void> _announceRollback(Future<void> write) async {
+    try {
+      await write;
+    } catch (error, stack) {
+      AppLog.w('shelf', '书架写入失败，已回滚', error: error, stack: stack);
+      _revision.value++;
+      rethrow;
+    }
+  }
+
+  /// [toggleNow] for callers that only want the answer once it is on disk.
   /// Returns true when the item is on the shelf afterwards.
   Future<bool> toggle(MediaItem item) async {
-    final box = _openBox;
-    if (box == null) return false;
-    final key = keyOf(item);
-    if (box.get(key) is Map) {
-      await box.delete(key);
-      _revision.value++;
-      return false;
-    }
-    await box.put(key, _recordOf(item, DateTime.now()));
-    _revision.value++;
-    return true;
+    final toggled = toggleNow(item);
+    await toggled.persisted;
+    return toggled.onShelf;
   }
 
   Future<void> add(MediaItem item) async {

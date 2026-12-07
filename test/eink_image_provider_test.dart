@@ -28,6 +28,26 @@ void main() {
     expect(find.byType(Image), findsOneWidget);
   });
 
+  // 漫画页自己监听图片尺寸时不带 size，同一页上的 Image 带布局尺寸：两边必须
+  // 落在同一个缓存键上，否则同一张图会被下载、抖动两遍。
+  test('缓存键只跟内层图片走，不随 configuration 的 size 变化', () async {
+    final inner = MemoryImage(Uint8List(0));
+    final provider = EinkImageProvider(inner);
+    final bare = await provider.obtainKey(ImageConfiguration.empty);
+    final sized = await provider.obtainKey(
+      const ImageConfiguration(size: Size(320, 480)),
+    );
+    expect(sized, bare);
+    expect(sized.hashCode, bare.hashCode);
+    expect(bare.innerKey, same(inner));
+    expect(
+      await EinkImageProvider(
+        MemoryImage(Uint8List(0)),
+      ).obtainKey(ImageConfiguration.empty),
+      isNot(bare),
+    );
+  });
+
   testWidgets('EinkImageProvider releases the inner listener clone', (
     tester,
   ) async {

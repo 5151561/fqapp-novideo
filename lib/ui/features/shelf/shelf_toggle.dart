@@ -18,27 +18,35 @@ Future<void> toggleShelf(
   MediaItem item, {
   ValueChanged<String>? onMessage,
 }) async {
-  if (!ShelfStore.instance.isReady) {
-    if (context.mounted) {
-      if (onMessage != null) {
-        onMessage('本地书架暂不可用，请重试');
-      } else {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('本地书架暂不可用，请重试')));
-      }
+  void say(String message, {Duration? duration}) {
+    if (onMessage != null) {
+      onMessage(message);
+      return;
     }
+    ScaffoldMessenger.of(context).showSnackBar(
+      duration == null
+          ? SnackBar(content: Text(message))
+          : SnackBar(content: Text(message), duration: duration),
+    );
+  }
+
+  if (!ShelfStore.instance.isReady) {
+    if (context.mounted) say('本地书架暂不可用，请重试');
     return;
   }
-  final added = await ShelfStore.instance.toggle(item);
-  FanqieSync.instance.shelfChanged(item, onShelf: added);
-  if (!context.mounted) return;
-  final message = added ? '已加入书架' : '已移出书架';
-  if (onMessage != null) {
-    onMessage(message);
-    return;
-  }
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+  // 反馈不等落盘：书架在内存里已经变了（见 [ShelfStore.toggleNow]），按钮和提示
+  // 立刻跟上，磁盘写入在后面走完。
+  final toggled = ShelfStore.instance.toggleNow(item);
+  say(
+    toggled.onShelf ? '已加入书架' : '已移出书架',
+    duration: const Duration(seconds: 2),
   );
+  try {
+    await toggled.persisted;
+  } catch (_) {
+    // 内存已回滚，按钮随 listenable 变回去；这里补一句说明。
+    if (context.mounted) say('书架保存失败，请重试');
+    return;
+  }
+  FanqieSync.instance.shelfChanged(item, onShelf: toggled.onShelf);
 }

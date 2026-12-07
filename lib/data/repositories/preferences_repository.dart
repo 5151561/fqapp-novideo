@@ -28,6 +28,7 @@ abstract final class AppPreferenceKeys {
   static const bookOpenDirectReaderDiscover =
       'book_open_direct_reader_discover';
   static const detailCatalogueReversed = 'detail_catalogue_reversed';
+  static const comicReaderPagedMode = 'comic_reader_paged_mode';
   static const apiLanShareEnabled = 'api_lan_share_enabled';
   static const coreNetworkProxy = 'core_network_proxy_v1';
 }

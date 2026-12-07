@@ -95,6 +95,27 @@ void main() {
       expect(store.containsItem(_item('missing')), isFalse);
     });
 
+    test('toggleNow 在落盘前就更新内存并通知界面', () async {
+      final store = ShelfStore.instance;
+      var notified = 0;
+      void listener() => notified++;
+      store.listenable.addListener(listener);
+      addTearDown(() => store.listenable.removeListener(listener));
+
+      final added = store.toggleNow(_item('a'));
+      expect(added.onShelf, isTrue);
+      expect(store.containsItem(_item('a')), isTrue);
+      expect(notified, 1);
+      await added.persisted;
+
+      final removed = store.toggleNow(_item('a'));
+      expect(removed.onShelf, isFalse);
+      expect(store.containsItem(_item('a')), isFalse);
+      expect(notified, 2);
+      await removed.persisted;
+      expect(notified, 2);
+    });
+
     test('toggle 在加入与移出之间切换，removeKeys 只删指定条目', () async {
       final store = ShelfStore.instance;
       expect(await store.toggle(_item('a')), isTrue);

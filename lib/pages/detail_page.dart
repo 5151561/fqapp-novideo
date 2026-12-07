@@ -265,15 +265,26 @@ class _DetailPageState extends ConsumerState<DetailPage> {
                 : null,
             wordNumber: detail.wordNumber > 0 ? detail.wordNumber : null,
           );
-    final added = await _shelfStore.toggle(item);
-    _fanqieSync.shelfChanged(item, onShelf: added);
-    if (!mounted) return;
+    // 反馈不等落盘：书架在内存里已经变了（见 [ShelfStore.toggleNow]），按钮和提示
+    // 立刻跟上，磁盘写入在后面走完。
+    final toggled = _shelfStore.toggleNow(item);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(added ? '已加入书架' : '已移出书架'),
+        content: Text(toggled.onShelf ? '已加入书架' : '已移出书架'),
         duration: const Duration(seconds: 2),
       ),
     );
+    try {
+      await toggled.persisted;
+    } catch (_) {
+      // 内存已回滚，按钮随 listenable 变回去；这里补一句说明。
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('书架保存失败，请重试')));
+      return;
+    }
+    _fanqieSync.shelfChanged(item, onShelf: toggled.onShelf);
   }
 
   @override

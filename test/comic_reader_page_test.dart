@@ -11,6 +11,7 @@ import 'package:fqapp/pages/comic_reader_page.dart';
 import 'package:fqapp/services/comic_page_layout.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
 import 'support/routed_app.dart';
@@ -29,6 +30,8 @@ void main() {
     landscape.dispose();
   });
   setUp(() {
+    // 阅读模式存在 SharedPreferences 里：每条用例从「没存过」开始。
+    SharedPreferences.setMockInitialValues({});
     TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(
       AppLifecycleState.resumed,
     );
@@ -91,10 +94,7 @@ void main() {
   testWidgets('default provider fetches capability URLs and displays them', (
     tester,
   ) async {
-    final requested = <Uri>[];
-    final previous = HttpOverrides.current;
-    HttpOverrides.global = _FakeImageHttpOverrides(requested);
-    addTearDown(() => HttpOverrides.global = previous);
+    final requested = _fakeImageHttp();
     await tester.pumpWidget(
       MaterialApp(
         home: ComicReaderPage(
@@ -114,19 +114,84 @@ void main() {
         ),
       ),
     );
-    // 图片编解码走真实异步：fake-async 的 pumpAndSettle 等不到它
-    // （且占位里的 CircularProgressIndicator 会让 pumpAndSettle 超时），
-    // 必须用 runAsync 放行真实解码。
-    await tester.pump();
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 200)),
-    );
-    await tester.pump();
+    // 取图、解码、墨水屏抖动（isolate）、再解码是一串真实异步，每一步都要回到
+    // 帧里才接着走：固定等一次不够，用 _settle 等到图片缓存里没有在途加载。
+    await _settle(tester);
     expect(requested, hasLength(1));
     expect(requested.single.path, contains('/_session/cap-launch-1/'));
     expect(find.text('正在加载第 1 页'), findsNothing);
     expect(find.text('第 1 页加载失败'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  // 图片按地址缓存在内存里。下面两条守住这件事的两个后果：失败不能被缓存住，
+  // 「刷新章节」仍然要真的重新取图。
+  testWidgets('a failed page is fetched again the next time it is shown', (
+    tester,
+  ) async {
+    final requested = _fakeImageHttp(failFirst: 1);
+    Widget reader() => MaterialApp(
+      home: ComicReaderPage(
+        bookId: 'comic-test',
+        title: '漫画',
+        chapters: _chapters,
+        startIndex: 0,
+        readerStore: _ComicStore(),
+        cache: MemoryChapterCache(),
+        chapterLoader: (chapter) async => [
+          const ComicImage(
+            url: 'http://127.0.0.1:9/_session/cap-launch-1/src/page-1.jpg',
+          ),
+        ],
+      ),
+    );
+
+    await tester.pumpWidget(reader());
+    await _settle(tester);
+    expect(requested, hasLength(1));
+    expect(find.text('第 1 页加载失败'), findsOneWidget);
+    await _leave(tester);
+
+    await tester.pumpWidget(reader());
+    await _settle(tester);
+    expect(requested, hasLength(2));
+    expect(find.text('第 1 页加载失败'), findsNothing);
+    expect(find.text('正在加载第 1 页'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await _leave(tester);
+  });
+
+  testWidgets('refreshing the chapter fetches its images again', (
+    tester,
+  ) async {
+    final requested = _fakeImageHttp();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ComicReaderPage(
+          bookId: 'comic-test',
+          title: '漫画',
+          chapters: _chapters,
+          startIndex: 0,
+          readerStore: _ComicStore(),
+          cache: MemoryChapterCache(),
+          chapterLoader: (chapter) async => [
+            const ComicImage(
+              url: 'http://127.0.0.1:9/_session/cap-launch-1/src/page-1.jpg',
+            ),
+          ],
+        ),
+      ),
+    );
+    await _settle(tester);
+    expect(requested, hasLength(1));
+
+    await tester.tap(find.byTooltip('刷新章节'));
+    await _settle(tester);
+    expect(requested, hasLength(2));
+    expect(find.text('第 1 页加载失败'), findsNothing);
+    expect(find.text('正在加载第 1 页'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await _leave(tester);
   });
 
   testWidgets('images are lazy and displayed progress has manga page units', (
@@ -174,10 +239,45 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(store.records['manga:comic-test']!['position'], closeTo(1.5, .001));
     await _leave(tester);
-    // 重新打开落在默认的翻页模式：条漫的像素偏移不再恢复，只恢复到页。
+    // 重新打开仍是条漫模式，回到退出时的页内位置。
     await tester.pumpWidget(_app(store: store, provider: provider));
     await _settle(tester);
+    expect(find.byKey(const ValueKey('comic-reader-pages')), findsOneWidget);
+    expect(_scroll(tester).offset, closeTo(2400, 1));
     expect(find.text('第 2 / 6 页'), findsOneWidget);
+    await _leave(tester);
+  });
+
+  testWidgets('the chosen reading mode is remembered across reopens', (
+    tester,
+  ) async {
+    final provider = _providerFor(portrait);
+    final paged = find.byKey(const ValueKey('comic-reader-paged-view'));
+    final strip = find.byKey(const ValueKey('comic-reader-pages'));
+
+    // 没存过偏好：默认翻页。
+    await tester.pumpWidget(_app(store: _ComicStore(), provider: provider));
+    await _settle(tester);
+    expect(paged, findsOneWidget);
+    await tester.tap(find.byTooltip('切换为条漫模式'));
+    await _settle(tester);
+    await _leave(tester);
+
+    // 模式是全局习惯：换一份全新的阅读记录打开，仍是上次选的条漫。
+    await tester.pumpWidget(_app(store: _ComicStore(), provider: provider));
+    await _settle(tester);
+    expect(strip, findsOneWidget);
+    expect(paged, findsNothing);
+    await tester.tap(find.byTooltip('切换为翻页模式'));
+    await _settle(tester);
+    await _leave(tester);
+
+    // 切回翻页同样被记住。
+    await tester.pumpWidget(_app(store: _ComicStore(), provider: provider));
+    await _settle(tester);
+    expect(paged, findsOneWidget);
+    expect(strip, findsNothing);
+    expect(tester.takeException(), isNull);
     await _leave(tester);
   });
 
@@ -196,13 +296,15 @@ void main() {
       store.writeDelay = null;
       await tester.pumpWidget(_app(store: store, provider: provider));
       await tester.pump();
+      expect(find.byKey(const ValueKey('comic-reader-pages')), findsNothing);
       expect(
         find.byKey(const ValueKey('comic-reader-paged-view')),
         findsNothing,
       );
       delayed.complete();
       await _settle(tester);
-      // 2200 / 1600 落在第 2 页：重开的阅读器读到的是退出时那次写入。
+      // 重开的阅读器读到的是退出时那次写入：仍是条漫，停在同一个偏移。
+      expect(_scroll(tester).offset, closeTo(2200, 1));
       expect(find.text('第 2 / 6 页'), findsOneWidget);
       await _leave(tester);
     },
@@ -764,20 +866,25 @@ class _ComicStore implements ReaderStore {
 /// Minimal in-memory HTTP stack for the default comic provider test:
 /// answers every image request with a valid 1x1 PNG so `NetworkImage`
 /// can decode without touching the network or any disk cache.
-class _FakeImageHttpOverrides extends HttpOverrides {
-  _FakeImageHttpOverrides(this.requested);
-
-  final List<Uri> requested;
-
-  @override
-  HttpClient createHttpClient(SecurityContext? context) =>
-      _FakeImageHttpClient(requested);
+/// 把 [NetworkImage] 的请求接到假客户端上，返回它收到的请求列表。
+///
+/// 不能用 `HttpOverrides`：`NetworkImage` 的 `HttpClient` 是进程级静态的，只在第一次
+/// 用到时建一次，后面的用例换了 overrides 也拿不到新的客户端。
+List<Uri> _fakeImageHttp({int failFirst = 0}) {
+  final requested = <Uri>[];
+  final client = _FakeImageHttpClient(requested, failFirst);
+  debugNetworkImageHttpClientProvider = () => client;
+  addTearDown(() => debugNetworkImageHttpClientProvider = null);
+  return requested;
 }
 
 class _FakeImageHttpClient implements HttpClient {
-  _FakeImageHttpClient(this.requested);
+  _FakeImageHttpClient(this.requested, this.failFirst);
 
   final List<Uri> requested;
+
+  /// 前几次请求回 500，之后恢复正常。
+  final int failFirst;
   bool _autoUncompress = true;
 
   @override
@@ -789,7 +896,7 @@ class _FakeImageHttpClient implements HttpClient {
   @override
   Future<HttpClientRequest> getUrl(Uri url) async {
     requested.add(url);
-    return _FakeImageHttpRequest();
+    return _FakeImageHttpRequest(fail: requested.length <= failFirst);
   }
 
   @override
@@ -797,6 +904,9 @@ class _FakeImageHttpClient implements HttpClient {
 }
 
 class _FakeImageHttpRequest implements HttpClientRequest {
+  _FakeImageHttpRequest({required this.fail});
+
+  final bool fail;
   final _headers = _FakeImageHttpHeaders();
 
   @override
@@ -804,7 +914,7 @@ class _FakeImageHttpRequest implements HttpClientRequest {
 
   @override
   Future<HttpClientResponse> close() async =>
-      _FakeImageHttpResponse(_onePixelPng);
+      _FakeImageHttpResponse(_onePixelPng, fail: fail);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null; // Unused members: null is fine (e.g. compressionState means uncompressed).
@@ -823,12 +933,16 @@ class _FakeImageHttpHeaders implements HttpHeaders {
 }
 
 class _FakeImageHttpResponse implements HttpClientResponse {
-  _FakeImageHttpResponse(this._bytes);
+  _FakeImageHttpResponse(this._bytes, {required this.fail});
 
   final Uint8List _bytes;
+  final bool fail;
 
   @override
-  int get statusCode => HttpStatus.ok;
+  int get statusCode => fail ? HttpStatus.internalServerError : HttpStatus.ok;
+
+  @override
+  Future<E> drain<E>([E? futureValue]) async => futureValue as E;
 
   @override
   int get contentLength => _bytes.length;

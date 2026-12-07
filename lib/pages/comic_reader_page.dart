@@ -11,6 +11,7 @@ import '../services/api_client.dart';
 import '../services/backend_transport.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/comic_page_layout.dart';
+import '../services/comic_reader_preferences.dart';
 import '../services/fair_memory.dart';
 import '../services/library_store.dart';
 import '../services/media_history_store.dart';
@@ -24,6 +25,7 @@ import '../ui/features/shelf/shelf_toggle.dart';
 import '../widgets/comic/comic_chapter_bar.dart';
 import '../widgets/comic/comic_chrome_button.dart';
 import '../widgets/comic/comic_directory_sheet.dart';
+import '../widgets/comic/comic_image_tile.dart';
 import '../widgets/comic/comic_image_viewer.dart';
 import '../widgets/comic/comic_reader_toolbar.dart';
 import '../widgets/comic/comic_reader_viewport.dart';
@@ -126,7 +128,10 @@ class _ComicReaderPageState extends State<ComicReaderPage>
   double _lastPosition = 0;
   bool _restoring = true;
   bool _loading = true;
-  bool _pagedMode = true;
+  bool _pagedMode = ComicReaderPreferences.defaultPagedMode;
+
+  /// 本次打开里用户亲手切过模式：迟到的偏好读取不能再把它改回去。
+  bool _pagedModeChosen = false;
   bool _progressReady = false;
   bool _appActive = true;
   bool _routeCurrent = false;
@@ -187,6 +192,8 @@ class _ComicReaderPageState extends State<ComicReaderPage>
           : widget.chapters[_chapterIndex].itemId,
     );
     unawaited(_loadEinkPreferences());
+    // 先于章节加载发起：偏好读取比取图快，正常情况下首帧就是记住的模式。
+    unawaited(_restorePagedMode());
     _scroll.addListener(_onScroll);
     if (widget.chapters.isEmpty) {
       _loading = false;
