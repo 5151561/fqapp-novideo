@@ -16,6 +16,7 @@ import '../services/home_continue_preferences.dart';
 import '../services/home_page_affinity.dart';
 import '../services/library_store.dart';
 import '../ui/core/diagnostics/frame_stats.dart';
+import '../ui/features/book_detail/book_detail_navigation.dart';
 import '../ui/features/shell/shell_visibility.dart';
 import '../widgets/home/classic_home_feed_states.dart';
 import '../widgets/home/classic_home_skeleton.dart';
@@ -30,7 +31,6 @@ import '../widgets/home/home_tab_bar.dart';
 import '../widgets/home/ugc_story_feed.dart';
 import '../widgets/tab_swipe_area.dart';
 import 'cached_book_reader.dart';
-import 'detail_page.dart';
 import 'home_provider.dart';
 
 /// 书城首页：以书为主的书架。
@@ -218,9 +218,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         ..addListener(_onLocalDataChanged);
     }
     // 关闭「继续阅读」是个持久化开关，加载完成后要重画这一行。
-    _homeContinuePreferences.dismissedId.addListener(
-      _onLocalDataChanged,
-    );
+    _homeContinuePreferences.dismissedId.addListener(_onLocalDataChanged);
     unawaited(_homeContinuePreferences.load());
     // listenManual 而不是 watch：切 tab 只动定时器，不重建整页。订阅随 State
     // 一起释放。
@@ -296,9 +294,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   void dispose() {
     _loadMoreTimer?.cancel();
     _historyListenable?.removeListener(_onLocalDataChanged);
-    _homeContinuePreferences.dismissedId.removeListener(
-      _onLocalDataChanged,
-    );
+    _homeContinuePreferences.dismissedId.removeListener(_onLocalDataChanged);
     if (_externalPosition != null) {
       widget.scrollController?.detach(_externalPosition!);
     }
@@ -834,9 +830,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// 流尾三态：加载中 / 追加失败可重试 / 已到底。
   Widget _footer(HomeState state) {
     if (state.isLoadMore) {
-      return const SliverToBoxAdapter(
-        child: ClassicHomeStreamFooter.loading(),
-      );
+      return const SliverToBoxAdapter(child: ClassicHomeStreamFooter.loading());
     }
     if (state.error != null) {
       return SliverToBoxAdapter(

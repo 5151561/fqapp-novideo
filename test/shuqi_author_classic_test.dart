@@ -3,12 +3,12 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/author_profile.dart';
 import 'package:fqapp/pages/author_page.dart';
-import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/pages/shuqi_detail_page.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/ui/core/theme/app_theme.dart';
+import 'package:fqapp/ui/features/book_detail/book_detail.dart';
 import 'package:fqapp/widgets/detail/detail_archive.dart';
 import 'package:fqapp/widgets/home/home_back_button.dart';
 import 'package:fqapp/widgets/home/home_media_card.dart';
@@ -316,10 +316,10 @@ void main() {
       await tester.pump();
       final route = observer.lastRoute;
       expect(route, isA<PageRoute<dynamic>>());
-      final pushed = topRoutedPage(tester);
-      expect(pushed, isA<DetailPage>());
+      expect(topRoutedUri(tester).path, '/book/7676082357077543960');
+      expect(find.byType(BookDetailPage), findsOneWidget);
       expect(
-        (pushed as DetailPage).item.id,
+        tester.widget<BookDetailPage>(find.byType(BookDetailPage)).bookId,
         '7676082357077543960',
         reason: 'the work must go through openBookDetail with its own id',
       );

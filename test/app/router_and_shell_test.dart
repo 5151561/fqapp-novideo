@@ -20,6 +20,7 @@ import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
 import 'package:fqapp/services/tablet_preferences.dart';
 import 'package:fqapp/ui/core/theme/app_theme.dart';
+import 'package:fqapp/ui/features/book_detail/book_detail.dart';
 import 'package:fqapp/ui/features/shell/app_shell_scaffold.dart';
 import 'package:fqapp/ui/features/shell/shell_visibility.dart';
 import 'package:fqapp/widgets/shell_dock.dart';
@@ -28,6 +29,8 @@ import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../support/book_detail_fakes.dart';
 
 /// 壳层发给下面页面的「当前可见 tab」（派生状态，见 shellVisibleTabProvider）。
 int? _shellVisibleTab(WidgetTester tester) => ProviderScope.containerOf(
@@ -115,7 +118,10 @@ void main() {
       expect(router.state.uri.path, AppRoutes.home);
 
       final shellContext = tester.element(find.byType(AppShellScaffold));
-      expect(ModalRoute.of(shellContext)?.settings, isA<NoTransitionPage<void>>());
+      expect(
+        ModalRoute.of(shellContext)?.settings,
+        isA<NoTransitionPage<void>>(),
+      );
 
       // Switch to Library tab (single frame — no transition animation).
       await tester.tap(
@@ -173,7 +179,10 @@ void main() {
         await tester.pump();
         expect(find.byType(pageType), findsOneWidget);
         final pageContext = tester.element(find.byType(pageType));
-        expect(ModalRoute.of(pageContext)?.settings, isA<NoTransitionPage<void>>());
+        expect(
+          ModalRoute.of(pageContext)?.settings,
+          isA<NoTransitionPage<void>>(),
+        );
 
         router.pop();
         await tester.pump();
@@ -259,6 +268,65 @@ void main() {
     expect(find.byType(ShellDock).hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'declarative /book/:bookId deep link without extra mounts BookDetailPage instead of _RouteErrorPage',
+    (tester) async {
+      final homeScroll = ScrollController();
+      final router = createAppRouter(
+        homeScrollController: homeScroll,
+        backendStarter: () async {},
+        initialLocation: '/book/12345',
+        cueLoader: () async => SearchCue.empty,
+      );
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        router.dispose();
+        homeScroll.dispose();
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...bookDetailOverrides(
+              detailLoader: (bookId, {String tab = '小说'}) async => {
+                'data': {
+                  'book_id': bookId,
+                  'book_name': '深链测试书籍',
+                  'abstract': '无需 extra 也能从 /book/:bookId 恢复详情页。',
+                },
+              },
+              directoryLoader: (bookId, {String tab = '小说'}) async => const [],
+            ),
+          ],
+          child: MaterialApp.router(
+            routerConfig: router,
+            theme: AppTheme.createTheme(Brightness.light),
+            themeAnimationDuration: Duration.zero,
+            locale: const Locale('zh', 'CN'),
+            supportedLocales: const [Locale('zh', 'CN')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: TabletLayout(
+                preference: TabletPreferences.instance.enabled,
+                child: child ?? const SizedBox.shrink(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('页面不存在'), findsNothing);
+      expect(find.byType(BookDetailPage), findsOneWidget);
+      final page = tester.widget<BookDetailPage>(find.byType(BookDetailPage));
+      expect(page.bookId, '12345');
+      expect(page.initialItem, isNull);
+      expect(find.text('深链测试书籍'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'unknown route renders error fallback page and recovers to /home',

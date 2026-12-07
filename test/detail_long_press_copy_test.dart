@@ -5,13 +5,14 @@ import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/book_detail.dart';
 import 'package:fqapp/models/comment_reply.dart';
 import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/pages/detail_page.dart';
+import 'package:fqapp/ui/features/book_detail/book_detail.dart';
 import 'package:fqapp/widgets/detail/detail_comment_tile.dart';
 import 'package:fqapp/widgets/detail/detail_description.dart';
 import 'package:fqapp/widgets/detail/detail_hero.dart';
 import 'package:fqapp/widgets/home/home_design.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/book_detail_fakes.dart';
 import 'support/fakes.dart';
 
 const _title = '开局废弃宗门，我召唤了大帝长老';
@@ -94,8 +95,7 @@ void main() {
           useMaterial3: true,
         ),
         home: ProviderScope(
-          child: DetailPage(
-            item: _book,
+          overrides: bookDetailOverrides(
             readerStore: MemoryReaderStore(),
             detailLoader: (id, {String tab = '小说'}) async => {
               'data': {
@@ -106,6 +106,7 @@ void main() {
             },
             directoryLoader: (id, {String tab = '小说'}) async => const [],
           ),
+          child: BookDetailPage(bookId: _book.id, initialItem: _book),
         ),
       ),
     );

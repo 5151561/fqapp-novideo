@@ -11,7 +11,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/app/app.dart';
 import 'package:fqapp/app/providers.dart';
-import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/home_page.dart';
 import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
@@ -19,6 +18,7 @@ import 'package:fqapp/services/api_client.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
+import 'package:fqapp/ui/features/book_detail/book_detail.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
 import 'package:fqapp/widgets/shell_dock.dart';
 import 'package:integration_test/integration_test.dart';
@@ -66,7 +66,7 @@ void smokeMain({
 
     // —— 书城 → 详情：详情页盖住底部 dock，目录来自假后端。
     await tester.tap(card.first);
-    await _pumpUntil(tester, find.byType(DetailPage));
+    await _pumpUntil(tester, find.byType(BookDetailPage));
     await _pumpUntil(tester, find.textContaining('第1章'));
     expect(find.byType(ShellDock).hitTestable(), findsNothing);
 
@@ -117,11 +117,11 @@ void smokeMain({
 
     // —— 返回：阅读器 → 详情 → 书城，dock 回来。
     await _back(tester);
-    await _pumpUntil(tester, find.byType(DetailPage));
+    await _pumpUntil(tester, find.byType(BookDetailPage));
     expect(find.byType(ReaderPage), findsNothing);
     await _back(tester);
     await _pumpUntil(tester, find.byType(ShellDock).hitTestable());
-    expect(find.byType(DetailPage), findsNothing);
+    expect(find.byType(BookDetailPage), findsNothing);
 
     // —— 书架：刚才加入的书在书架里。
     await tester.tap(

@@ -2,10 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/pages/detail_page.dart';
+import 'package:fqapp/ui/features/book_detail/book_detail.dart';
 import 'package:fqapp/widgets/detail/detail_id_row.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/book_detail_fakes.dart';
 import 'support/fakes.dart';
 
 void main() {
@@ -73,13 +74,18 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: ProviderScope(
-            child: DetailPage(
-              item: item,
+            overrides: bookDetailOverrides(
               readerStore: MemoryReaderStore(),
               detailLoader: (id, {String tab = '小说'}) async => const {},
               directoryLoader: (id, {String tab = '小说'}) async => [
                 [Chapter(itemId: 'c1', title: '第1章', volumeName: '正文')],
               ],
+            ),
+            child: BookDetailPage(
+              bookId: item.id,
+              kind: item.kind,
+              source: item.source,
+              initialItem: item,
             ),
           ),
         ),

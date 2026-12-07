@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/app/routes.dart';
-import 'package:fqapp/pages/detail_page.dart';
+import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/mine_page.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/widgets/home/home_sheet.dart';
@@ -39,12 +39,13 @@ void main() {
     () => LibraryStore.instance.accumulateReadTime(id, kind, seconds),
   );
 
-
   testWidgets('the profile card and colored shortcut tiles are gone', (
     tester,
   ) async {
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(const MaterialApp(home: ProviderScope(child: MinePage())));
+    await tester.pumpWidget(
+      const MaterialApp(home: ProviderScope(child: MinePage())),
+    );
     await tester.pumpAndSettle();
     expect(find.text('书友'), findsNothing);
     expect(find.text('沉浸阅读，记录每一个好故事'), findsNothing);
@@ -81,7 +82,9 @@ void main() {
     tester,
   ) async {
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(const MaterialApp(home: ProviderScope(child: MinePage())));
+    await tester.pumpWidget(
+      const MaterialApp(home: ProviderScope(child: MinePage())),
+    );
     await tester.pumpAndSettle();
     final context = tester.element(find.byType(MinePage));
     final list = tester.widget<ListView>(find.byType(ListView).first);
@@ -95,7 +98,9 @@ void main() {
   testWidgets('tapping a heatmap day shows its minutes', (tester) async {
     await readFor(tester, 'today-book', 'book');
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(const MaterialApp(home: ProviderScope(child: MinePage())));
+    await tester.pumpWidget(
+      const MaterialApp(home: ProviderScope(child: MinePage())),
+    );
     await tester.pumpAndSettle();
     await _scrollToCalendar(tester);
     final readout = find.byKey(const ValueKey('reading-heatmap-day'));
@@ -111,7 +116,9 @@ void main() {
     tester,
   ) async {
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(const MaterialApp(home: ProviderScope(child: MinePage())));
+    await tester.pumpWidget(
+      const MaterialApp(home: ProviderScope(child: MinePage())),
+    );
     await tester.pumpAndSettle();
     await _scrollToCalendar(tester);
     final empty = tester.widget<DecoratedBox>(
@@ -130,9 +137,9 @@ void main() {
       tester,
     ) async {
       await readFor(tester, '${media.key}:shared', media.key);
-      final page = await _openRankedTitle(tester, '${media.value} shared');
-      expect(page.item.id, 'shared');
-      expect(page.item.kind, media.key);
+      final target = await _openRankedTitle(tester, '${media.value} shared');
+      expect(target.id, 'shared');
+      expect(target.kind, media.key);
     });
   }
 
@@ -140,9 +147,9 @@ void main() {
     tester,
   ) async {
     await readFor(tester, 'orphan-manga', 'manga');
-    final page = await _openRankedTitle(tester, 'orphan-manga');
-    expect(page.item.id, 'orphan-manga');
-    expect(page.item.kind, 'manga');
+    final target = await _openRankedTitle(tester, 'orphan-manga');
+    expect(target.id, 'orphan-manga');
+    expect(target.kind, 'manga');
   });
 
   testWidgets('全部 lists every ranked book and opens the tapped one', (
@@ -177,9 +184,9 @@ void main() {
     await tester.ensureVisible(last);
     await tester.pumpAndSettle();
     await tester.tap(last);
-    final page = await _pushedDetail(tester);
-    expect(page.item.id, 'book6');
-    expect(page.item.kind, 'manga');
+    final target = await _pushedDetail(tester);
+    expect(target.id, 'book6');
+    expect(target.kind, 'manga');
   });
 }
 
@@ -195,21 +202,27 @@ Future<void> _scrollToCalendar(WidgetTester tester) async {
   );
 }
 
-/// The detail page the last tap asked go_router to push.
+/// The book identity the last tap asked go_router to push to `/book/:bookId`.
 ///
 /// `openBookDetail` waits for the detail preferences before pushing, so the
 /// request lands a few microtask turns after the tap; the page itself is not
 /// built (it would start real network loads).
-Future<DetailPage> _pushedDetail(WidgetTester tester) async {
-  for (var i = 0; i < 20 && topRoutedPage(tester) is! DetailPage; i++) {
+Future<MediaItem> _pushedDetail(WidgetTester tester) async {
+  for (
+    var i = 0;
+    i < 20 && !topRoutedUri(tester).path.startsWith('${AppRoutes.detail}/');
+    i++
+  ) {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.idle();
   }
-  return topRoutedPage(tester)! as DetailPage;
+  final uri = topRoutedUri(tester);
+  expect(uri.path, startsWith('${AppRoutes.detail}/'));
+  return topRoutedExtra(tester)! as MediaItem;
 }
 
-/// Taps a 读得最多 row and returns the detail page it pushed.
-Future<DetailPage> _openRankedTitle(WidgetTester tester, String title) async {
+/// Taps a 读得最多 row and returns the book item pushed to the detail route.
+Future<MediaItem> _openRankedTitle(WidgetTester tester, String title) async {
   addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
   await tester.pumpWidget(const RoutedTestApp(home: MinePage()));
   await tester.pumpAndSettle();

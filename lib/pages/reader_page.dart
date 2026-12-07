@@ -42,6 +42,7 @@ import '../services/system_share.dart';
 import '../services/text_replacement_engine.dart';
 import '../services/text_replacement_store.dart';
 import '../ui/core/eink/eink_loading.dart';
+import '../ui/features/book_detail/book_detail_navigation.dart';
 import '../ui/features/novel_reader/view_models/reader_auto_turn_controller.dart';
 import '../ui/features/novel_reader/view_models/reader_chapter_text_cache.dart';
 import '../ui/features/novel_reader/view_models/reader_chrome_view_model.dart';
@@ -83,7 +84,6 @@ import 'ai_reading/ai_edit_detail_sheet.dart';
 import 'ai_reading/ai_reader_sheet.dart';
 import 'ai_reading/feedback/ai_missed_sheet.dart';
 import 'author_page.dart';
-import 'detail_page.dart';
 import 'shuqi_detail_page.dart';
 import 'text_replacement_page.dart';
 

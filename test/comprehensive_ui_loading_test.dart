@@ -1,11 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
+import 'package:fqapp/ui/features/book_detail/book_detail.dart';
 import 'package:fqapp/widgets/chapter_cache_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/book_detail_fakes.dart';
 import 'support/fakes.dart';
 
 void main() {
@@ -27,19 +28,19 @@ void main() {
             ),
         ];
         final cache = MemoryChapterCache();
+        final item = MediaItem(
+          id: 'book',
+          title: '缓存范围测试',
+          cover: '',
+          author: '',
+          badge: '',
+          ep: '',
+          kind: 'book',
+        );
         await tester.pumpWidget(
           MaterialApp(
             home: ProviderScope(
-              child: DetailPage(
-                item: MediaItem(
-                  id: 'book',
-                  title: '缓存范围测试',
-                  cover: '',
-                  author: '',
-                  badge: '',
-                  ep: '',
-                  kind: 'book',
-                ),
+              overrides: bookDetailOverrides(
                 detailLoader: (_, {String tab = '小说'}) async => {},
                 directoryLoader: (_, {String tab = '小说'}) async => [chapters],
                 readerStore: MemoryReaderStore(
@@ -53,11 +54,13 @@ void main() {
                         },
                 ),
                 chapterCache: cache,
-                chapterLoader: (chapter) async => ChapterContent.fromPlainText(
-                  '正文${chapter.itemId}',
-                  illustrationsChecked: true,
-                ).toCacheText(),
+                contentLoader: (itemId, {String tab = '小说'}) async =>
+                    ChapterContent.fromPlainText(
+                      '正文$itemId',
+                      illustrationsChecked: true,
+                    ).toCacheText(),
               ),
+              child: BookDetailPage(bookId: item.id, initialItem: item),
             ),
           ),
         );

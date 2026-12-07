@@ -2,14 +2,15 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
+import 'package:fqapp/ui/features/book_detail/book_detail.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/book_detail_fakes.dart';
 import 'support/fakes.dart';
 import 'support/routed_app.dart';
 
@@ -22,8 +23,7 @@ void main() {
     var attempts = 0;
     await tester.pumpWidget(
       RoutedTestApp(
-        home: DetailPage(
-          item: _book,
+        overrides: bookDetailOverrides(
           // 目录失败时会去查本地整本缓存；注入空缓存，让这条路径不碰真实存储。
           chapterCache: MemoryChapterCache(),
           detailLoader: (id, {String tab = '小说'}) async => {},
@@ -34,6 +34,7 @@ void main() {
             return [_chapters];
           },
         ),
+        home: BookDetailPage(bookId: _book.id, initialItem: _book),
       ),
     );
     await tester.pumpAndSettle();
@@ -55,12 +56,12 @@ void main() {
     final store = _PendingHistory();
     await tester.pumpWidget(
       RoutedTestApp(
-        home: DetailPage(
-          item: _book,
+        overrides: bookDetailOverrides(
           readerStore: store,
           detailLoader: (id, {String tab = '小说'}) async => {},
           directoryLoader: (id, {String tab = '小说'}) async => [_chapters],
         ),
+        home: BookDetailPage(bookId: _book.id, initialItem: _book),
       ),
     );
     await tester.pumpAndSettle();
@@ -80,8 +81,7 @@ void main() {
     var attempts = 0;
     await tester.pumpWidget(
       RoutedTestApp(
-        home: DetailPage(
-          item: _book,
+        overrides: bookDetailOverrides(
           // 目录失败时会去查本地整本缓存；注入空缓存，让这条路径不碰真实存储。
           chapterCache: MemoryChapterCache(),
           detailLoader: (id, {String tab = '小说'}) async => {},
@@ -90,6 +90,7 @@ void main() {
             return [_chapters];
           },
         ),
+        home: BookDetailPage(bookId: _book.id, initialItem: _book),
       ),
     );
     await tester.pumpAndSettle();
@@ -125,14 +126,14 @@ void main() {
     );
     await tester.pumpWidget(
       RoutedTestApp(
-        home: DetailPage(
-          item: _book,
+        overrides: bookDetailOverrides(
           chapterCache: cache,
           readerStore: MemoryReaderStore(),
           detailLoader: (id, {String tab = '小说'}) async => {},
           directoryLoader: (id, {String tab = '小说'}) async =>
               throw StateError('directory unavailable'),
         ),
+        home: BookDetailPage(bookId: _book.id, initialItem: _book),
       ),
     );
     await tester.pumpAndSettle();
@@ -151,14 +152,14 @@ void main() {
   testWidgets('目录失败且本地没有缓存时，只留重试', (tester) async {
     await tester.pumpWidget(
       RoutedTestApp(
-        home: DetailPage(
-          item: _book,
+        overrides: bookDetailOverrides(
           chapterCache: MemoryChapterCache(),
           readerStore: MemoryReaderStore(),
           detailLoader: (id, {String tab = '小说'}) async => {},
           directoryLoader: (id, {String tab = '小说'}) async =>
               throw StateError('directory unavailable'),
         ),
+        home: BookDetailPage(bookId: _book.id, initialItem: _book),
       ),
     );
     await tester.pumpAndSettle();
@@ -190,14 +191,14 @@ void main() {
     await tester.pumpWidget(
       RoutedTestApp(
         navigatorObservers: [observer],
-        home: DetailPage(
-          item: _book,
+        overrides: bookDetailOverrides(
           chapterCache: cache,
           readerStore: MemoryReaderStore(),
           connectivity: () async => (online: false, metered: false),
           detailLoader: (id, {String tab = '小说'}) async => {},
           directoryLoader: (id, {String tab = '小说'}) => pending.future,
         ),
+        home: BookDetailPage(bookId: _book.id, initialItem: _book),
       ),
     );
     // loading 期间 spinner 一直在动，pumpAndSettle 会超时，只能手动 pump。
@@ -214,22 +215,19 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump();
     }
-    expect(
-      topRoutedPage(tester),
-      isA<ReaderPage>(),
-    );
+    expect(topRoutedPage(tester), isA<ReaderPage>());
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('metadata failure keeps the directory usable', (tester) async {
     await tester.pumpWidget(
       RoutedTestApp(
-        home: DetailPage(
-          item: _book,
+        overrides: bookDetailOverrides(
           detailLoader: (id, {String tab = '小说'}) async =>
               throw StateError('missing metadata'),
           directoryLoader: (id, {String tab = '小说'}) async => [_chapters],
         ),
+        home: BookDetailPage(bookId: _book.id, initialItem: _book),
       ),
     );
     await tester.pumpAndSettle();
@@ -244,14 +242,14 @@ void main() {
     await tester.pumpWidget(
       RoutedTestApp(
         navigatorObservers: [observer],
-        home: DetailPage(
-          item: _book,
+        overrides: bookDetailOverrides(
           readerStore: MemoryReaderStore(
             entry: {'id': 'book', 'chapterId': 'second', 'episode': 0},
           ),
           detailLoader: (id, {String tab = '小说'}) async => {},
           directoryLoader: (id, {String tab = '小说'}) async => [_chapters],
         ),
+        home: BookDetailPage(bookId: _book.id, initialItem: _book),
       ),
     );
     await tester.pumpAndSettle();
@@ -270,11 +268,15 @@ void main() {
         final store = _PendingHistory();
         await tester.pumpWidget(
           RoutedTestApp(
-            home: DetailPage(
-              item: _item(media.kind),
+            overrides: bookDetailOverrides(
               readerStore: store,
               detailLoader: (id, {String tab = '小说'}) async => {},
               directoryLoader: (id, {String tab = '小说'}) async => [_chapters],
+            ),
+            home: BookDetailPage(
+              bookId: _item(media.kind).id,
+              kind: media.kind,
+              initialItem: _item(media.kind),
             ),
           ),
         );
@@ -297,20 +299,20 @@ void main() {
     final fetched = <String>[];
     await tester.pumpWidget(
       RoutedTestApp(
-        home: DetailPage(
-          item: _book,
+        overrides: bookDetailOverrides(
           detailLoader: (id, {String tab = '小说'}) async => {},
           directoryLoader: (id, {String tab = '小说'}) async => [_chapters],
           readerStore: MemoryReaderStore(),
           chapterCache: cache,
-          chapterLoader: (chapter) async {
-            fetched.add(chapter.itemId);
+          contentLoader: (itemId, {String tab = '小说'}) async {
+            fetched.add(itemId);
             return ChapterContent.fromPlainText(
-              '正文${chapter.itemId}',
+              '正文$itemId',
               illustrationsChecked: true,
             ).toCacheText();
           },
         ),
+        home: BookDetailPage(bookId: _book.id, initialItem: _book),
       ),
     );
     await tester.pumpAndSettle();
@@ -336,17 +338,17 @@ void main() {
     final fetched = <String>[];
     await tester.pumpWidget(
       RoutedTestApp(
-        home: DetailPage(
-          item: _book,
+        overrides: bookDetailOverrides(
           detailLoader: (id, {String tab = '小说'}) async => {},
           directoryLoader: (id, {String tab = '小说'}) async => [_chapters],
           readerStore: MemoryReaderStore(),
           chapterCache: cache,
-          chapterLoader: (chapter) {
-            fetched.add(chapter.itemId);
+          contentLoader: (itemId, {String tab = '小说'}) {
+            fetched.add(itemId);
             return pending.future;
           },
         ),
+        home: BookDetailPage(bookId: _book.id, initialItem: _book),
       ),
     );
     await tester.pumpAndSettle();
@@ -379,15 +381,18 @@ void main() {
     await tester.pumpWidget(
       RoutedTestApp(
         navigatorObservers: [observer],
-        home: DetailPage(
-          item: _book,
-          autoOpenReader: true,
+        overrides: bookDetailOverrides(
           detailLoader: (id, {String tab = '小说'}) async => {},
           directoryLoader: (id, {String tab = '小说'}) async => [_chapters],
           readerStore: MemoryReaderStore(),
           // The auto-opened reader mounts for real: a memory cache keeps
           // its chapter load off Hive (uninitialized in tests).
           chapterCache: MemoryChapterCache(),
+        ),
+        home: BookDetailPage(
+          bookId: _book.id,
+          initialItem: _book,
+          autoOpenReader: true,
         ),
       ),
     );
@@ -396,17 +401,15 @@ void main() {
     // reader's own chapter load fails into its error view (live API here).
     for (
       var i = 0;
-      i < 20 && find.byType(DetailPage).evaluate().isNotEmpty;
+      i < 20 && find.byType(BookDetailPage).evaluate().isNotEmpty;
       i++
     ) {
       await tester.pump(const Duration(milliseconds: 100));
       await tester.idle();
     }
     expect(find.byType(ReaderPage), findsOneWidget);
-    expect(find.byType(DetailPage), findsNothing);
-    final page =
-        topRoutedPage(tester)
-            as ReaderPage;
+    expect(find.byType(BookDetailPage), findsNothing);
+    final page = topRoutedPage(tester) as ReaderPage;
     expect(page.bookId, 'book');
     expect(page.startIndex, 0);
     expect(page.chapters.length, 2);
@@ -464,7 +467,7 @@ class _PendingHistory extends MemoryReaderStore {
 /// Pages on the go_router stack (the detail page plus every push), counting a
 /// push as soon as it is requested: the Navigator only builds it a frame later.
 int _stackDepth(WidgetTester tester) => GoRouter.of(
-  tester.element(find.byType(DetailPage)),
+  tester.element(find.byType(BookDetailPage)),
 ).routerDelegate.currentConfiguration.matches.length;
 
 /// The progress ring the 下载 action shows while a whole-book batch runs.

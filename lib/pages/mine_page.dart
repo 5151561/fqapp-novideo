@@ -12,6 +12,7 @@ import '../models/reading_stats.dart';
 import '../services/book_open_preferences.dart';
 import '../services/library_store.dart';
 import '../services/media_history_store.dart';
+import '../ui/features/book_detail/book_detail_navigation.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/home/home_shelf.dart';
 import '../widgets/mine/classic_mine_entries.dart';
@@ -20,7 +21,6 @@ import '../widgets/mine/classic_mine_summary.dart';
 import '../widgets/mine/classic_mine_top_books.dart';
 import '../widgets/mine/fanqie_account_card.dart';
 import '../widgets/tablet_layout.dart';
-import 'detail_page.dart';
 
 class MinePage extends ConsumerStatefulWidget {
   const MinePage({super.key});

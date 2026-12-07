@@ -4,14 +4,14 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/pages/detail_page.dart';
+import 'package:fqapp/ui/features/book_detail/book_detail.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/book_detail_fakes.dart';
 import 'support/fakes.dart';
 
 void main() {
-
   testWidgets('the rating appears exactly once on the page', (tester) async {
     await _pumpBook(
       tester,
@@ -42,12 +42,12 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ProviderScope(
-          child: DetailPage(
-            item: _book,
+          overrides: bookDetailOverrides(
             readerStore: MemoryReaderStore(),
             detailLoader: (id, {String tab = '小说'}) async => {},
             directoryLoader: (id, {String tab = '小说'}) => pending.future,
           ),
+          child: BookDetailPage(bookId: _book.id, initialItem: _book),
         ),
       ),
     );
@@ -60,7 +60,9 @@ void main() {
     expect(
       tester
           .widget<IgnorePointer>(
-            find.ancestor(of: primary, matching: find.byType(IgnorePointer)).first,
+            find
+                .ancestor(of: primary, matching: find.byType(IgnorePointer))
+                .first,
           )
           .ignoring,
       isTrue,
@@ -311,11 +313,11 @@ Future<void> _pumpBook(
 }) async {
   await tester.binding.setSurfaceSize(const Size(393, 852));
   addTearDown(() => tester.binding.setSurfaceSize(null));
+  final target = item ?? _book;
   await tester.pumpWidget(
     MaterialApp(
       home: ProviderScope(
-        child: DetailPage(
-          item: item ?? _book,
+        overrides: bookDetailOverrides(
           readerStore: store ?? MemoryReaderStore(),
           detailLoader: (id, {String tab = '小说'}) async =>
               detailPayload ??
@@ -332,6 +334,12 @@ Future<void> _pumpBook(
               ),
             ),
           ],
+        ),
+        child: BookDetailPage(
+          bookId: target.id,
+          kind: target.kind,
+          source: target.source,
+          initialItem: target,
         ),
       ),
     ),

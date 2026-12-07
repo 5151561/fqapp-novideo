@@ -145,9 +145,11 @@ MVVM + Repository 指南组织的 `app/ + data/ + ui/`。两套并存是过渡�
 - 页面用 `ConsumerStatefulWidget`，依赖在 `initState` 里通过 `ref.read(xxxProvider)` 一次取齐存进
   字段（`dispose` 和跨 `await` 之后不能再碰 `ref`）；不新增 `Xxx.instance` 直接调用，
   测试用 `ProviderScope(overrides: [...])` 替换依赖。
-- 整页跳转一律走 `app/routes.dart` 里的路由：无参页面 `context.push(AppRoutes.x)`，需要运行时对象的
-  页面 `context.pushPage(AppRoutes.x, XxxPage(...))`。弹窗、底部面板仍用 `showDialog` /
-  `showModalBottomSheet` 与 `Navigator.pop`，它们不进路由表。
+- 整页跳转一律走 `app/routes.dart` 里的路由：无参页面 `context.push(AppRoutes.x)`；
+  优先写成带路径参数的声明式路由（如 `AppRoutes.detailPattern` `/book/:bookId` +
+  `AppRoutes.detailLocation(...)`，页面仅靠路径参数也能从仓库恢复，`extra` 只作首帧
+  预填）；仍需运行时对象的旧页面暂用 `context.pushPage(AppRoutes.x, XxxPage(...))`。
+  弹窗、底部面板仍用 `showDialog` / `showModalBottomSheet` 与 `Navigator.pop`，它们不进路由表。
 - 带 `BuildContext` 或返回 Widget 的辅助代码不进 `services/`。
 
 **旧代码何时迁移**
@@ -158,10 +160,11 @@ MVVM + Repository 指南组织的 `app/ + data/ + ui/`。两套并存是过渡�
 | 功能 | ViewModel / 控制器 | 页面与组件 |
 | --- | --- | --- |
 | 壳层（底部导航） | `ui/features/shell/` | 已在 `ui/features/shell/` |
+| 详情（首个端到端垂直切片） | `ui/features/book_detail/view_models/`（`BookDetailNotifier` + `BookDetailState`） | 已迁完：`ui/features/book_detail/views/`（无 `part` 文件、无 `.instance` 直调、声明式 `/book/:bookId` 路由） |
 | 书架 | `ui/features/shelf/view_models/` | 仍在 `pages/library_*.dart`（4 个 part）与 `widgets/shelf/` |
 | 搜索 | `ui/features/search/view_models/` | 仍在 `pages/search_page.dart` 与 `widgets/search/` |
 | 小说阅读器 | `ui/features/novel_reader/view_models/`（外观条、墨水屏刷新、提示条、自动翻页、阅读计时、章节文本缓存、定位高亮） | 仍在 `pages/reader_page.dart`（14 个 part）与 `widgets/reader/`；章节加载、进度、选区、AI 伴读的状态还在 `reader_page_fields.dart` |
-| 详情、首页、设置、AI 设置等 | 尚无 | 仍在 `pages/` 与 `widgets/` |
+| 首页、设置、AI 设置等 | 尚无 | 仍在 `pages/` 与 `widgets/` |
 
 > **仓内核心成品**：核心库只有 Android arm64-v8a 一份，直接随仓分发，见 [prebuilt/core](prebuilt/core/)。Android Gradle 在构建时把它复制到 `jniLibs/arm64-v8a/`；APK 内不再有其它原生媒体库。
 

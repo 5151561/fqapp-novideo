@@ -1,11 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
+import 'package:fqapp/ui/features/book_detail/book_detail.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/book_detail_fakes.dart';
 import 'support/fakes.dart';
 
 void main() {
@@ -32,22 +33,22 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ProviderScope(
-          child: DetailPage(
-            item: _book,
+          overrides: bookDetailOverrides(
             chapterCache: cache,
             readerStore: MemoryReaderStore(),
             detailLoader: (id, {String tab = '小说'}) async => {},
             directoryLoader: (id, {String tab = '小说'}) async => [chapters],
-            chapterLoader: (chapter) async {
-              fetched.add(chapter.itemId);
+            contentLoader: (itemId, {String tab = '小说'}) async {
+              fetched.add(itemId);
               // 让批次停在第一章，好在它进行时读进度文案。
               await Future<void>.delayed(const Duration(milliseconds: 40));
               return ChapterContent.fromPlainText(
-                '下载的正文${chapter.itemId}',
+                '下载的正文$itemId',
                 illustrationsChecked: true,
               ).toCacheText();
             },
           ),
+          child: BookDetailPage(bookId: _book.id, initialItem: _book),
         ),
       ),
     );

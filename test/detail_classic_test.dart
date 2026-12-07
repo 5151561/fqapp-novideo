@@ -1,15 +1,16 @@
 import 'dart:io';
 
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/ai_reading/settings/ai_book_settings_page.dart';
-import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/catalogue_order_preferences.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/ui/core/theme/app_theme.dart';
+import 'package:fqapp/ui/features/book_detail/book_detail.dart';
 import 'package:fqapp/widgets/detail/classic_detail_read_bar.dart';
 import 'package:fqapp/widgets/detail/detail_archive.dart';
 import 'package:fqapp/widgets/detail/detail_chapter_row.dart';
@@ -25,6 +26,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/a11y.dart';
+import 'support/book_detail_fakes.dart';
 import 'support/fakes.dart';
 import 'support/routed_app.dart';
 
@@ -177,11 +179,7 @@ void main() {
 
     testWidgets('the primary pill resumes the saved chapter', (tester) async {
       final observer = _RouteObserver();
-      await _pumpClassic(
-        tester,
-        observer: observer,
-        withProgress: true,
-      );
+      await _pumpClassic(tester, observer: observer, withProgress: true);
 
       expect(find.text('继续阅读 · 第23章'), findsOneWidget);
       await tester.tap(find.byKey(const Key('detail_read_button')));
@@ -270,11 +268,9 @@ void main() {
     ) async {
       await _pumpClassic(
         tester,
-        extras: const DetailExtras(
-          comments: BookCommentPage(
-            comments: [BookComment(id: 'c1', text: '很好看的一本书', userName: '读者甲')],
-            totalCount: 1,
-          ),
+        comments: const BookCommentPage(
+          comments: [BookComment(id: 'c1', text: '很好看的一本书', userName: '读者甲')],
+          totalCount: 1,
         ),
       );
 
@@ -396,11 +392,9 @@ void main() {
     ) async {
       await _pumpClassic(
         tester,
-        extras: const DetailExtras(
-          comments: BookCommentPage(
-            comments: [BookComment(id: 'c1', text: '很好看的一本书', userName: '读者甲')],
-            totalCount: 1,
-          ),
+        comments: const BookCommentPage(
+          comments: [BookComment(id: 'c1', text: '很好看的一本书', userName: '读者甲')],
+          totalCount: 1,
         ),
       );
 
@@ -488,11 +482,9 @@ void main() {
     testWidgets('经典书评标题与正文、条目共用同一条 gutter', (tester) async {
       await _pumpClassic(
         tester,
-        extras: const DetailExtras(
-          comments: BookCommentPage(
-            comments: [BookComment(id: 'c1', text: '很好看的一本书', userName: '读者甲')],
-            totalCount: 1,
-          ),
+        comments: const BookCommentPage(
+          comments: [BookComment(id: 'c1', text: '很好看的一本书', userName: '读者甲')],
+          totalCount: 1,
         ),
       );
 
@@ -611,8 +603,10 @@ Widget _host({
   required Widget home,
   Brightness brightness = Brightness.light,
   List<NavigatorObserver> observers = const [],
+  List<Override> overrides = const [],
 }) => RoutedTestApp(
   navigatorObservers: observers,
+  overrides: overrides,
   theme: AppTheme.createTheme(brightness),
   home: home,
 );
@@ -627,7 +621,7 @@ Future<void> _pumpClassic(
   bool withProgress = false,
   bool directoryFails = false,
   MemoryChapterCache? cache,
-  DetailExtras? extras,
+  BookCommentPage? comments,
   Future<String> Function(Chapter chapter)? chapterLoader,
   int chapters = 30,
   Map<String, dynamic>? detailData,
@@ -638,12 +632,19 @@ Future<void> _pumpClassic(
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
   final book = item ?? _book;
+  final chapterList = List.generate(
+    chapters,
+    (index) => Chapter(
+      itemId: 'chapter-${index + 1}',
+      title: '第${index + 1}章 故事的另一种可能',
+      volumeName: '',
+    ),
+  );
   await tester.pumpWidget(
     _host(
       brightness: brightness,
       observers: observer == null ? const [] : [observer],
-      home: DetailPage(
-        item: book,
+      overrides: bookDetailOverrides(
         readerStore: MemoryReaderStore(
           entry: withProgress
               ? {
@@ -655,8 +656,19 @@ Future<void> _pumpClassic(
               : null,
         ),
         chapterCache: cache ?? MemoryChapterCache(),
-        chapterLoader: chapterLoader,
-        extrasLoader: extras == null ? null : (_) async => extras,
+        contentLoader: chapterLoader == null
+            ? null
+            : (itemId, {String tab = '小说'}) {
+                final chapter = chapterList.firstWhere(
+                  (c) => c.itemId == itemId,
+                  orElse: () =>
+                      Chapter(itemId: itemId, title: '', volumeName: ''),
+                );
+                return chapterLoader(chapter);
+              },
+        commentsLoader: comments == null
+            ? null
+            : (_, {int count = 10, int offset = 0}) async => comments,
         detailLoader: (id, {String tab = '小说'}) async {
           requests?.add('$tab:$id');
           return {
@@ -668,17 +680,14 @@ Future<void> _pumpClassic(
         directoryLoader: (id, {String tab = '小说'}) async {
           requests?.add('$tab:$id');
           if (directoryFails) throw StateError('directory down');
-          return [
-            List.generate(
-              chapters,
-              (index) => Chapter(
-                itemId: 'chapter-${index + 1}',
-                title: '第${index + 1}章 故事的另一种可能',
-                volumeName: '',
-              ),
-            ),
-          ];
+          return [chapterList];
         },
+      ),
+      home: BookDetailPage(
+        bookId: book.id,
+        kind: book.kind,
+        source: book.source,
+        initialItem: book,
       ),
     ),
   );

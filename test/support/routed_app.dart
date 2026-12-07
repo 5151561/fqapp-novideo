@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/app/router.dart';
 import 'package:go_router/go_router.dart';
@@ -27,6 +28,7 @@ class RoutedTestApp extends StatefulWidget {
     this.navigatorObservers = const [],
     this.scaffoldMessengerKey,
     this.extraRoutes = const [],
+    this.overrides = const [],
   });
 
   final Widget home;
@@ -44,6 +46,9 @@ class RoutedTestApp extends StatefulWidget {
 
   /// Routes a test adds on top of the production table.
   final List<RouteBase> extraRoutes;
+
+  /// Riverpod provider overrides applied inside the routed app's [ProviderScope].
+  final List<Override> overrides;
 
   @override
   State<RoutedTestApp> createState() => _RoutedTestAppState();
@@ -77,6 +82,7 @@ class _RoutedTestAppState extends State<RoutedTestApp> {
   // 路由表里的页面多是 Consumer 组件。测试自己包了 ProviderScope 时这一层
   // 只是透传；没包时让被跳转到的页面也能取到默认依赖。
   Widget build(BuildContext context) => ProviderScope(
+    overrides: widget.overrides,
     child: _HomeScope(
       home: widget.home,
       child: MaterialApp.router(
@@ -112,6 +118,13 @@ class _HomeSlot extends StatelessWidget {
       context.dependOnInheritedWidgetOfExactType<_HomeScope>()!.home;
 }
 
+RouteMatchList _topRouteMatches(WidgetTester tester) {
+  final state = tester.state<_RoutedTestAppState>(find.byType(RoutedTestApp));
+  final configuration = state._router.routerDelegate.currentConfiguration;
+  final last = configuration.matches.last;
+  return last is ImperativeRouteMatch ? last.matches : configuration;
+}
+
 /// The page on top of the go_router stack, whether or not it was built yet.
 ///
 /// A push lands in the router's configuration as soon as pending microtasks
@@ -119,14 +132,16 @@ class _HomeSlot extends StatelessWidget {
 /// that only care which page was requested read it here, so they need not
 /// build a whole reader just to check its arguments.
 Widget? topRoutedPage(WidgetTester tester) {
-  final state = tester.state<_RoutedTestAppState>(find.byType(RoutedTestApp));
-  final configuration = state._router.routerDelegate.currentConfiguration;
-  final last = configuration.matches.last;
-  final extra = last is ImperativeRouteMatch
-      ? last.matches.extra
-      : configuration.extra;
+  final extra = _topRouteMatches(tester).extra;
   return extra is Widget ? extra : null;
 }
+
+/// The declarative URI on top of the go_router stack, whether or not the
+/// target page has been built yet.
+Uri topRoutedUri(WidgetTester tester) => _topRouteMatches(tester).uri;
+
+/// The `extra` payload attached to the top route on the go_router stack.
+Object? topRoutedExtra(WidgetTester tester) => _topRouteMatches(tester).extra;
 
 /// The real shell: [createAppRouter] + `AppShellScaffold`, as `FqApp` mounts it.
 ///

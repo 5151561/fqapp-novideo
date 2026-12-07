@@ -2,12 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
+import 'package:fqapp/ui/features/book_detail/book_detail.dart';
 import 'package:fqapp/widgets/detail/detail_chapter_row.dart';
 import 'package:fqapp/widgets/home/home_design.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/book_detail_fakes.dart';
 import 'support/fakes.dart';
 import 'support/routed_app.dart';
 
@@ -238,20 +239,7 @@ Future<void> _pumpBook(
   await tester.pumpWidget(
     RoutedTestApp(
       navigatorObservers: [?observer],
-      theme: ThemeData(
-        brightness: dark ? Brightness.dark : Brightness.light,
-        colorSchemeSeed: HomePalette.accent,
-        useMaterial3: true,
-      ),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: TextScaler.linear(scale),
-          disableAnimations: reducedMotion,
-        ),
-        child: child!,
-      ),
-      home: DetailPage(
-        item: _book,
+      overrides: bookDetailOverrides(
         readerStore: store ?? MemoryReaderStore(),
         detailLoader: (id, {String tab = '小说'}) async => {
           'data': {'abstract': _description},
@@ -267,6 +255,19 @@ Future<void> _pumpBook(
           ),
         ],
       ),
+      theme: ThemeData(
+        brightness: dark ? Brightness.dark : Brightness.light,
+        colorSchemeSeed: HomePalette.accent,
+        useMaterial3: true,
+      ),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(scale),
+          disableAnimations: reducedMotion,
+        ),
+        child: child!,
+      ),
+      home: BookDetailPage(bookId: _book.id, initialItem: _book),
     ),
   );
   await tester.pumpAndSettle();

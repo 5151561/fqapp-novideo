@@ -34,6 +34,11 @@ abstract interface class ShelfRepository {
 
   Future<bool> toggle(MediaItem item);
 
+  /// Optimistically adds or removes [item] on the in-memory shelf without
+  /// waiting for disk persistence. [persisted] completes once written or
+  /// throws after rolling back.
+  ({bool onShelf, Future<void> persisted}) toggleNow(MediaItem item);
+
   Future<void> add(MediaItem item);
 
   Future<void> removeKeys(Iterable<String> keys);
@@ -158,6 +163,10 @@ class HiveShelfRepository implements ShelfRepository {
 
   @override
   Future<bool> toggle(MediaItem item) => _shelfStore.toggle(item);
+
+  @override
+  ({bool onShelf, Future<void> persisted}) toggleNow(MediaItem item) =>
+      _shelfStore.toggleNow(item);
 
   @override
   Future<void> add(MediaItem item) => _shelfStore.add(item);

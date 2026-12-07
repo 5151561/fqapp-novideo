@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/services/book_open_preferences.dart';
+import 'package:fqapp/ui/features/book_detail/book_detail.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'support/routed_app.dart';
@@ -53,7 +53,7 @@ Future<bool> _autoOpenReaderOf(WidgetTester tester, BookOpenEntry entry) async {
   // openBookDetail 先等偏好加载完再 push，两个 pump 才保证路由已建好。
   await tester.pump();
   await tester.pump();
-  final detail = tester.widget<DetailPage>(find.byType(DetailPage));
+  final detail = tester.widget<BookDetailPage>(find.byType(BookDetailPage));
   final autoOpenReader = detail.autoOpenReader;
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pump();

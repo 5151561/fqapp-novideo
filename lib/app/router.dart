@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/media_item.dart';
 import '../models/search_discovery.dart';
 import '../pages/about_page.dart';
 import '../pages/ai_reading/feedback/ai_feedback_manage_page.dart';
@@ -26,7 +27,6 @@ import '../pages/cached_books_page.dart';
 import '../pages/category_page.dart';
 import '../pages/comic_reader_page.dart';
 import '../pages/core_library_page.dart';
-import '../pages/detail_page.dart';
 import '../pages/fanqie_history_import_page.dart';
 import '../pages/fanqie_sync_page.dart';
 import '../pages/home_page.dart';
@@ -46,6 +46,7 @@ import '../pages/sync_folder_picker.dart';
 import '../pages/sync_setup_page.dart';
 import '../pages/text_replacement_page.dart';
 import '../pages/webdav_sync_page.dart';
+import '../ui/features/book_detail/views/book_detail_page.dart';
 import '../ui/features/shell/app_shell_scaffold.dart';
 import 'providers.dart';
 import 'routes.dart';
@@ -85,7 +86,26 @@ List<RouteBase> appPageRoutes() => [
   _page<RankPage>(AppRoutes.rank, orElse: () => const RankPage()),
 
   // Book.
-  _page<DetailPage>(AppRoutes.detail),
+  GoRoute(
+    path: AppRoutes.detailPattern,
+    pageBuilder: (context, state) {
+      final bookId = state.pathParameters['bookId'] ?? '';
+      final query = state.uri.queryParameters;
+      final extra = state.extra;
+      final initialItem = extra is MediaItem ? extra : null;
+      return _einkPage(
+        state,
+        BookDetailPage(
+          bookId: bookId,
+          kind: query['kind'] ?? initialItem?.kind ?? 'book',
+          source: query['source'] ?? initialItem?.source ?? 'fanqie',
+          initialItem: initialItem,
+          autoOpenReader:
+              query['autoOpen'] == '1' || query['autoOpen'] == 'true',
+        ),
+      );
+    },
+  ),
   _page<ShuqiDetailPage>(AppRoutes.shuqiDetail),
   _page<AuthorPage>(AppRoutes.author),
   _page<ReaderPage>(AppRoutes.reader),

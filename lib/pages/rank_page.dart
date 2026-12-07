@@ -9,6 +9,7 @@ import '../services/api_client.dart';
 import '../services/rank_cache.dart';
 import '../services/user_facing_error.dart';
 import '../ui/core/eink/eink_loading.dart';
+import '../ui/features/book_detail/book_detail_navigation.dart';
 import '../widgets/home/home_back_button.dart';
 import '../widgets/home/home_chip.dart';
 import '../widgets/home/home_design.dart';
@@ -18,7 +19,6 @@ import '../widgets/home/home_stream_footer.dart';
 import '../widgets/rank/rank_state_view.dart';
 import '../widgets/rank/rank_tabs.dart';
 import '../widgets/tablet_layout.dart';
-import 'detail_page.dart';
 
 /// Loads the rank catalogue.
 typedef RankCatalogLoader = Future<RankCatalog> Function();

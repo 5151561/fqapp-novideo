@@ -18,7 +18,30 @@ abstract final class AppRoutes {
 
   // Book.
   static const String detail = '/book';
+  static const String detailPattern = '/book/:bookId';
   static const String shuqiDetail = '/shuqi-book';
+
+  /// Builds a declarative GoRouter location for [BookDetailPage].
+  ///
+  /// Carrying the book identity in the path and lightweight flags in query
+  /// parameters lets deep links and Android process-death restoration rebuild
+  /// the page even when `state.extra` is null.
+  static String detailLocation(
+    String bookId, {
+    String kind = 'book',
+    String source = 'fanqie',
+    bool autoOpenReader = false,
+  }) {
+    final encodedId = Uri.encodeComponent(bookId);
+    final query = <String, String>{
+      if (kind != 'book') 'kind': kind,
+      if (source != 'fanqie') 'source': source,
+      if (autoOpenReader) 'autoOpen': '1',
+    };
+    if (query.isEmpty) return '$detail/$encodedId';
+    return Uri(path: '$detail/$encodedId', queryParameters: query).toString();
+  }
+
   static const String author = '/author';
   static const String reader = '/reader';
   static const String recentReader = '/reader/recent';

@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/home_page.dart';
 import 'package:fqapp/pages/home_provider.dart';
 import 'package:fqapp/pages/library_cached_view.dart';
@@ -19,6 +18,7 @@ import 'package:fqapp/services/reader_underline_store.dart';
 import 'package:fqapp/services/secure_key_provider.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
+import 'package:fqapp/ui/features/book_detail/book_detail.dart';
 import 'package:fqapp/widgets/home/home_reading_row.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
@@ -582,7 +582,7 @@ void main() {
         expect(reader.startIndex, 1);
         expect(reader.title, '最近读过的书');
         expect(reader.localOnly, isFalse);
-        expect(find.byType(DetailPage, skipOffstage: false), findsNothing);
+        expect(find.byType(BookDetailPage, skipOffstage: false), findsNothing);
         expect(connectivityChecks, 0);
         final controller = tester
             .widget<ListView>(
@@ -630,7 +630,9 @@ void main() {
       await tester.pump();
       expect(find.byType(ReaderPage, skipOffstage: false), findsNothing);
       expect(
-        tester.widget<DetailPage>(find.byType(DetailPage)).autoOpenReader,
+        tester
+            .widget<BookDetailPage>(find.byType(BookDetailPage))
+            .autoOpenReader,
         isFalse,
       );
       await tester.pumpWidget(const SizedBox.shrink());
@@ -663,9 +665,9 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('shelf-list-book:101')));
       await tester.pump();
       await tester.pump();
-      final detail = tester.widget<DetailPage>(find.byType(DetailPage));
+      final detail = tester.widget<BookDetailPage>(find.byType(BookDetailPage));
       expect(detail.autoOpenReader, true);
-      expect(detail.item.id, '101');
+      expect(detail.bookId, '101');
       expect(
         (await LibraryStore.instance.historyEntry('101'))?['chapterId'],
         '202',
@@ -693,7 +695,10 @@ void main() {
         for (
           var attempt = 0;
           attempt < 20 &&
-              find.byType(DetailPage, skipOffstage: false).evaluate().isEmpty;
+              find
+                  .byType(BookDetailPage, skipOffstage: false)
+                  .evaluate()
+                  .isEmpty;
           attempt++
         ) {
           await tester.runAsync(
@@ -706,7 +711,9 @@ void main() {
       await openPlainBook();
       expect(
         tester
-            .widget<DetailPage>(find.byType(DetailPage, skipOffstage: false))
+            .widget<BookDetailPage>(
+              find.byType(BookDetailPage, skipOffstage: false),
+            )
             .autoOpenReader,
         isTrue,
       );
@@ -716,7 +723,9 @@ void main() {
       await openPlainBook();
       expect(
         tester
-            .widget<DetailPage>(find.byType(DetailPage, skipOffstage: false))
+            .widget<BookDetailPage>(
+              find.byType(BookDetailPage, skipOffstage: false),
+            )
             .autoOpenReader,
         isFalse,
       );
@@ -746,7 +755,7 @@ void main() {
       for (
         var attempt = 0;
         attempt < 20 &&
-            find.byType(DetailPage, skipOffstage: false).evaluate().isEmpty;
+            find.byType(BookDetailPage, skipOffstage: false).evaluate().isEmpty;
         attempt++
       ) {
         await tester.runAsync(
@@ -756,7 +765,9 @@ void main() {
       }
       expect(
         tester
-            .widget<DetailPage>(find.byType(DetailPage, skipOffstage: false))
+            .widget<BookDetailPage>(
+              find.byType(BookDetailPage, skipOffstage: false),
+            )
             .autoOpenReader,
         isFalse,
       );
@@ -788,7 +799,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ReaderPage, skipOffstage: false), findsOneWidget);
       // 详情页要联网取目录，离线时正是它把「已下载」变成读不了。
-      expect(find.byType(DetailPage, skipOffstage: false), findsNothing);
+      expect(find.byType(BookDetailPage, skipOffstage: false), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
@@ -810,7 +821,7 @@ void main() {
       // 详情页会去联网取目录，测试宿主里必然失败；这里只验它被推了出来。
       await tester.pump();
       await tester.pump();
-      expect(find.byType(DetailPage, skipOffstage: false), findsOneWidget);
+      expect(find.byType(BookDetailPage, skipOffstage: false), findsOneWidget);
       expect(find.byType(ReaderPage, skipOffstage: false), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -895,19 +906,17 @@ Widget _app({
   ReaderStore? readerStore,
   Future<ConnectivityView> Function()? connectivity,
 }) => RoutedTestApp(
-  home: ProviderScope(child: LibraryPage(
-    onBrowse: onBrowse,
-    cacheStore: cache,
-    readerStore: readerStore,
-    connectivity: connectivity,
-  )),
+  home: ProviderScope(
+    child: LibraryPage(
+      onBrowse: onBrowse,
+      cacheStore: cache,
+      readerStore: readerStore,
+      connectivity: connectivity,
+    ),
+  ),
 );
 
-MediaItem _item(
-  String id, {
-  String? title,
-  String kind = 'book',
-}) => MediaItem(
+MediaItem _item(String id, {String? title, String kind = 'book'}) => MediaItem(
   id: id,
   title: title ?? id,
   cover: '',

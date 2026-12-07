@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/search_discovery.dart';
-import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/search_page.dart';
 import 'package:fqapp/services/book_open_preferences.dart';
 import 'package:fqapp/services/search_history_store.dart';
+import 'package:fqapp/ui/features/book_detail/book_detail.dart';
 import 'package:fqapp/widgets/home/home_hero.dart';
 import 'package:fqapp/widgets/home/home_media_card.dart';
 import 'package:fqapp/widgets/search/classic_search_content_toolbar.dart';
@@ -37,11 +37,7 @@ void main() {
         ProviderScope(
           child: SearchPage(
             initialQuery: '测试',
-            searchLoader: _loader((
-              query, {
-              required tabType,
-              required offset,
-            }) {
+            searchLoader: _loader((query, {required tabType, required offset}) {
               return [
                 SearchTab(
                   title: '综合',
@@ -65,7 +61,10 @@ void main() {
       // 范围条的分类项：chip 画出来不变，整格 48dp 高都可点。
       final scope = find.byType(ClassicSearchScopeBar);
       final chip = find.descendant(of: scope, matching: find.text('小说'));
-      final cell = find.ancestor(of: chip, matching: find.byType(MergeSemantics));
+      final cell = find.ancestor(
+        of: chip,
+        matching: find.byType(MergeSemantics),
+      );
       expect(tester.getSize(cell.first).height, greaterThanOrEqualTo(48));
     } finally {
       semantics.dispose();
@@ -90,18 +89,20 @@ void main() {
   ) async {
     await tester.pumpWidget(
       _host(
-        ProviderScope(child: SearchPage(
-          initialQuery: '测试',
-          searchLoader: _loader((query, {required tabType, required offset}) {
-            return [
-              SearchTab(
-                title: '综合',
-                items: [_item('one', '第一本'), _item('two', '第二本')],
-                hasMore: false,
-              ),
-            ];
-          }),
-        )),
+        ProviderScope(
+          child: SearchPage(
+            initialQuery: '测试',
+            searchLoader: _loader((query, {required tabType, required offset}) {
+              return [
+                SearchTab(
+                  title: '综合',
+                  items: [_item('one', '第一本'), _item('two', '第二本')],
+                  hasMore: false,
+                ),
+              ];
+            }),
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -136,23 +137,25 @@ void main() {
     final shuqiCalls = <String>[];
     await tester.pumpWidget(
       _host(
-        ProviderScope(child: SearchPage(
-          initialQuery: '测试',
-          searchLoader: _loader((query, {required tabType, required offset}) {
-            requests.add((query, tabType, offset));
-            return [
-              SearchTab(
-                title: tabType == 3 ? '书籍' : '综合',
-                items: [_item('$tabType-$offset', '$tabType 分类作品')],
-                hasMore: false,
-              ),
-            ];
-          }),
-          shuqiSearchLoader: (query) async {
-            shuqiCalls.add(query);
-            return _shuqiPayload('书旗作品');
-          },
-        )),
+        ProviderScope(
+          child: SearchPage(
+            initialQuery: '测试',
+            searchLoader: _loader((query, {required tabType, required offset}) {
+              requests.add((query, tabType, offset));
+              return [
+                SearchTab(
+                  title: tabType == 3 ? '书籍' : '综合',
+                  items: [_item('$tabType-$offset', '$tabType 分类作品')],
+                  hasMore: false,
+                ),
+              ];
+            }),
+            shuqiSearchLoader: (query) async {
+              shuqiCalls.add(query);
+              return _shuqiPayload('书旗作品');
+            },
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -197,21 +200,23 @@ void main() {
   ) async {
     await tester.pumpWidget(
       _host(
-        ProviderScope(child: SearchPage(
-          initialQuery: '评分',
-          searchLoader: _loader((query, {required tabType, required offset}) {
-            return [
-              SearchTab(
-                title: '综合',
-                items: [
-                  _item('low', '低分作品', score: 8.2),
-                  _item('high', '高分作品', score: 9.3),
-                ],
-                hasMore: false,
-              ),
-            ];
-          }),
-        )),
+        ProviderScope(
+          child: SearchPage(
+            initialQuery: '评分',
+            searchLoader: _loader((query, {required tabType, required offset}) {
+              return [
+                SearchTab(
+                  title: '综合',
+                  items: [
+                    _item('low', '低分作品', score: 8.2),
+                    _item('high', '高分作品', score: 9.3),
+                  ],
+                  hasMore: false,
+                ),
+              ];
+            }),
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -238,23 +243,25 @@ void main() {
     final keywords = <String>[];
     await tester.pumpWidget(
       _host(
-        ProviderScope(child: SearchPage(
-          initialQuery: 'ID: 1984',
-          idSearchLoader: (id) async {
-            ids.add(id);
-            return _item(id, 'ID 作品');
-          },
-          searchLoader: _loader((query, {required tabType, required offset}) {
-            keywords.add(query);
-            return [
-              SearchTab(
-                title: '综合',
-                items: [_item('other', '关键词作品')],
-                hasMore: false,
-              ),
-            ];
-          }),
-        )),
+        ProviderScope(
+          child: SearchPage(
+            initialQuery: 'ID: 1984',
+            idSearchLoader: (id) async {
+              ids.add(id);
+              return _item(id, 'ID 作品');
+            },
+            searchLoader: _loader((query, {required tabType, required offset}) {
+              keywords.add(query);
+              return [
+                SearchTab(
+                  title: '综合',
+                  items: [_item('other', '关键词作品')],
+                  hasMore: false,
+                ),
+              ];
+            }),
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -278,20 +285,22 @@ void main() {
     final offsets = <int>[];
     await tester.pumpWidget(
       _host(
-        ProviderScope(child: SearchPage(
-          initialQuery: '分页',
-          searchLoader: _loader((query, {required tabType, required offset}) {
-            offsets.add(offset);
-            return [
-              SearchTab(
-                title: '综合',
-                items: [_item('p$offset', offset == 0 ? '第一页' : '第二页')],
-                hasMore: offset == 0,
-                nextOffset: offset == 0 ? 14 : 0,
-              ),
-            ];
-          }),
-        )),
+        ProviderScope(
+          child: SearchPage(
+            initialQuery: '分页',
+            searchLoader: _loader((query, {required tabType, required offset}) {
+              offsets.add(offset);
+              return [
+                SearchTab(
+                  title: '综合',
+                  items: [_item('p$offset', offset == 0 ? '第一页' : '第二页')],
+                  hasMore: offset == 0,
+                  nextOffset: offset == 0 ? 14 : 0,
+                ),
+              ];
+            }),
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -310,31 +319,33 @@ void main() {
     final requests = <(String, int)>[];
     await tester.pumpWidget(
       _host(
-        ProviderScope(child: SearchPage(
-          initialQuery: '旧',
-          searchLoader:
-              (query, {required int tabType, required int offset}) async {
-                requests.add((query, offset));
-                if (query == '旧' && offset == 0) {
+        ProviderScope(
+          child: SearchPage(
+            initialQuery: '旧',
+            searchLoader:
+                (query, {required int tabType, required int offset}) async {
+                  requests.add((query, offset));
+                  if (query == '旧' && offset == 0) {
+                    return [
+                      SearchTab(
+                        title: '综合',
+                        items: [_item('old', '旧查询作品')],
+                        hasMore: true,
+                        nextOffset: 14,
+                      ),
+                    ];
+                  }
+                  if (query == '旧') return stale.future;
                   return [
                     SearchTab(
                       title: '综合',
-                      items: [_item('old', '旧查询作品')],
-                      hasMore: true,
-                      nextOffset: 14,
+                      items: [_item('new', '新词作品')],
+                      hasMore: false,
                     ),
                   ];
-                }
-                if (query == '旧') return stale.future;
-                return [
-                  SearchTab(
-                    title: '综合',
-                    items: [_item('new', '新词作品')],
-                    hasMore: false,
-                  ),
-                ];
-              },
-        )),
+                },
+          ),
+        ),
       ),
     );
     // 第 2 页一直未返回，加载圈会持续动画，不能等 pumpAndSettle。
@@ -370,28 +381,30 @@ void main() {
     final queries = <String>[];
     await tester.pumpWidget(
       _host(
-        ProviderScope(child: SearchPage(
-          historyStore: _MemoryHistory(['修仙', '夜行司']),
-          suggestLoader: (query) async => const [
-            SearchSuggestion(text: '修仙小说'),
-          ],
-          hotSearchLoader: () async => const HotSearch(
-            entries: [
-              HotSearchEntry(title: '热搜词', badge: '巅峰榜'),
-              HotSearchEntry(title: '第二条热搜'),
+        ProviderScope(
+          child: SearchPage(
+            historyStore: _MemoryHistory(['修仙', '夜行司']),
+            suggestLoader: (query) async => const [
+              SearchSuggestion(text: '修仙小说'),
             ],
+            hotSearchLoader: () async => const HotSearch(
+              entries: [
+                HotSearchEntry(title: '热搜词', badge: '巅峰榜'),
+                HotSearchEntry(title: '第二条热搜'),
+              ],
+            ),
+            searchLoader: _loader((query, {required tabType, required offset}) {
+              queries.add(query);
+              return [
+                SearchTab(
+                  title: '综合',
+                  items: [_item(query, '$query 作品')],
+                  hasMore: false,
+                ),
+              ];
+            }),
           ),
-          searchLoader: _loader((query, {required tabType, required offset}) {
-            queries.add(query);
-            return [
-              SearchTab(
-                title: '综合',
-                items: [_item(query, '$query 作品')],
-                hasMore: false,
-              ),
-            ];
-          }),
-        )),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -431,18 +444,20 @@ void main() {
   ) async {
     await tester.pumpWidget(
       _host(
-        ProviderScope(child: SearchPage(
-          initialQuery: '测试',
-          searchLoader: _loader((query, {required tabType, required offset}) {
-            return [
-              SearchTab(
-                title: tabType == 3 ? '书籍' : '综合',
-                items: [_item('book', '进入详情')],
-                hasMore: false,
-              ),
-            ];
-          }),
-        )),
+        ProviderScope(
+          child: SearchPage(
+            initialQuery: '测试',
+            searchLoader: _loader((query, {required tabType, required offset}) {
+              return [
+                SearchTab(
+                  title: tabType == 3 ? '书籍' : '综合',
+                  items: [_item('book', '进入详情')],
+                  hasMore: false,
+                ),
+              ];
+            }),
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -455,7 +470,7 @@ void main() {
     // openBookDetail 先等偏好加载完再 push，两个 pump 才保证路由已建好。
     await tester.pump();
     await tester.pump();
-    expect(find.byType(DetailPage), findsOneWidget);
+    expect(find.byType(BookDetailPage), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
@@ -466,19 +481,21 @@ void main() {
   ) async {
     await tester.pumpWidget(
       _host(
-        ProviderScope(child: SearchPage(
-          hotSearchLoader: () async =>
-              const HotSearch(entries: [HotSearchEntry(title: '热搜词')]),
-          searchLoader: _loader((query, {required tabType, required offset}) {
-            return [
-              SearchTab(
-                title: '综合',
-                items: [_item('hot-book', '热搜作品')],
-                hasMore: false,
-              ),
-            ];
-          }),
-        )),
+        ProviderScope(
+          child: SearchPage(
+            hotSearchLoader: () async =>
+                const HotSearch(entries: [HotSearchEntry(title: '热搜词')]),
+            searchLoader: _loader((query, {required tabType, required offset}) {
+              return [
+                SearchTab(
+                  title: '综合',
+                  items: [_item('hot-book', '热搜作品')],
+                  hasMore: false,
+                ),
+              ];
+            }),
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -490,7 +507,7 @@ void main() {
     await tester.tap(find.byType(ClassicSearchResultRow).first);
     await tester.pump();
     await tester.pump();
-    expect(find.byType(DetailPage), findsOneWidget);
+    expect(find.byType(BookDetailPage), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();

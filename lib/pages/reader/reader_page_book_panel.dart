@@ -132,10 +132,7 @@ extension _ReaderBookPanel on _ReaderPageState {
               initialCover: widget.cover,
             ),
           )
-        : context.pushPage<void>(
-            AppRoutes.detail,
-            DetailPage(item: _shelfEntry, autoOpenReader: false),
-          ));
+        : pushBookDetail(context, _shelfEntry, autoOpenReader: false));
   }
 
   Future<void> _showClassicBookPanel() async {

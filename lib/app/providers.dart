@@ -9,6 +9,7 @@ import '../services/book_open_preferences.dart';
 import '../services/catalogue_order_preferences.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/classic_shelf_layout.dart';
+import '../services/connectivity_status.dart';
 import '../services/eink_refresh.dart';
 import '../services/fanqie_sync_service.dart';
 import '../services/haptic_preferences.dart';
@@ -139,6 +140,12 @@ final multiDeviceSyncServiceProvider = Provider<MultiDeviceSyncService>(
 
 final fanqieSyncProvider = Provider<FanqieSync>((ref) => FanqieSync.instance);
 
+/// Connectivity probe used by features (e.g. offline cache fallback).
+/// Overridable in tests so offline flows run deterministically without
+/// touching platform channels.
+final connectivityCheckerProvider =
+    Provider<Future<ConnectivityView> Function()>((ref) => currentConnectivity);
+
 final aiReadingControllerProvider = Provider<AiReadingController>(
   (ref) => AiReadingController.instance,
 );
@@ -176,9 +183,8 @@ final readingHistoryRepositoryProvider = Provider<ReadingHistoryRepository>(
 );
 
 final chapterCacheRepositoryProvider = Provider<ChapterCacheRepository>(
-  (ref) => HiveChapterCacheRepository(
-    store: ref.watch(chapterCacheStoreProvider),
-  ),
+  (ref) =>
+      HiveChapterCacheRepository(store: ref.watch(chapterCacheStoreProvider)),
 );
 
 final preferencesRepositoryProvider = Provider<AppPreferencesRepository>(

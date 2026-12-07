@@ -10,12 +10,12 @@ import '../services/api_client.dart';
 import '../services/poster_cache.dart';
 import '../services/user_facing_error.dart';
 import '../ui/core/eink/eink_loading.dart';
+import '../ui/features/book_detail/book_detail_navigation.dart';
 import '../widgets/home/home_back_button.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/home/home_feed_states.dart';
 import '../widgets/home/home_media_card.dart';
 import '../widgets/home/home_shelf.dart';
-import 'detail_page.dart';
 
 part 'detail/author_page_classic.dart';
 

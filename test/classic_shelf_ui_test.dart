@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/shelf_categories.dart';
 import 'package:fqapp/models/shelf_view_state.dart';
-import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/book_open_preferences.dart';
@@ -20,6 +19,7 @@ import 'package:fqapp/services/shelf_group_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
 import 'package:fqapp/ui/core/theme/app_style_tokens.dart';
+import 'package:fqapp/ui/features/book_detail/book_detail.dart';
 import 'package:fqapp/widgets/bookshelf_card.dart';
 import 'package:fqapp/widgets/home/home_chip.dart';
 import 'package:fqapp/widgets/shelf/shelf_design.dart';
@@ -840,14 +840,16 @@ void main() {
             _app(
               style,
               observer: observer,
-              page: ProviderScope(child: LibraryPage(
-                cacheStore: cache,
-                readerStore: MemoryReaderStore(entry: saved),
-                connectivity: () async {
-                  probes++;
-                  return (online: false, metered: false);
-                },
-              )),
+              page: ProviderScope(
+                child: LibraryPage(
+                  cacheStore: cache,
+                  readerStore: MemoryReaderStore(entry: saved),
+                  connectivity: () async {
+                    probes++;
+                    return (online: false, metered: false);
+                  },
+                ),
+              ),
             ),
           );
           await tester.pumpAndSettle();
@@ -860,7 +862,10 @@ void main() {
           final reader = tester.widget<ReaderPage>(find.byType(ReaderPage));
           expect(reader.startIndex, 1);
           expect(reader.bookId, '123');
-          expect(find.byType(DetailPage, skipOffstage: false), findsNothing);
+          expect(
+            find.byType(BookDetailPage, skipOffstage: false),
+            findsNothing,
+          );
           expect(probes, 0);
           expect(tester.takeException(), isNull);
           await tester.pumpWidget(const SizedBox.shrink());
@@ -1166,10 +1171,12 @@ Widget _app(
   valueListenable: style,
   child:
       page ??
-      ProviderScope(child: LibraryPage(
-        cacheStore: MemoryChapterCache(),
-        cachedLibrary: _EmptyCachedLibrary(),
-      )),
+      ProviderScope(
+        child: LibraryPage(
+          cacheStore: MemoryChapterCache(),
+          cachedLibrary: _EmptyCachedLibrary(),
+        ),
+      ),
   builder: (context, tokens, child) => RoutedTestApp(
     theme: ThemeData(extensions: [tokens]),
     navigatorObservers: [?observer],

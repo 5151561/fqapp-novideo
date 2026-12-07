@@ -28,6 +28,7 @@ import '../services/shelf_group_store.dart';
 import '../services/shelf_store.dart';
 import '../services/shelf_view_store.dart';
 import '../ui/core/eink/eink_ui.dart';
+import '../ui/features/book_detail/book_detail_navigation.dart';
 import '../ui/features/shelf/view_models/shelf_view_model.dart';
 import '../ui/features/shell/shell_visibility.dart';
 import '../widgets/bookshelf_card.dart';
@@ -42,7 +43,6 @@ import '../widgets/wenku/shelf_options_sheet.dart';
 import '../widgets/wenku/src/app_text.dart';
 import '../widgets/wenku/wenku_overlay.dart';
 import 'cached_book_reader.dart';
-import 'detail_page.dart';
 import 'library_cached_view.dart';
 import 'reader_page.dart';
 

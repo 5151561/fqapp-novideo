@@ -14,6 +14,7 @@ import '../services/search_filters.dart';
 import '../services/search_history_store.dart';
 import '../ui/core/eink/eink_loading.dart';
 import '../ui/core/eink/eink_paged_view.dart';
+import '../ui/features/book_detail/book_detail_navigation.dart';
 import '../ui/features/search/view_models/search_view_model.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/home/home_hero.dart';
@@ -24,7 +25,6 @@ import '../widgets/search/classic_search_discovery.dart';
 import '../widgets/search/classic_search_result_row.dart';
 import '../widgets/search/classic_search_scope_bar.dart';
 import '../widgets/tablet_layout.dart';
-import 'detail_page.dart';
 import 'search_shuqi.dart';
 
 export '../ui/features/search/view_models/search_view_model.dart'
@@ -158,9 +158,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     unawaited(
       _viewModel.selectMinimumScore(value).then((saved) {
         if (!saved && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('评分筛选未保存，本次选择仍有效')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('评分筛选未保存，本次选择仍有效')));
         }
       }),
     );
@@ -177,9 +177,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     unawaited(
       saveFuture.then((saved) {
         if (!saved && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('视图设置未保存，本次选择仍有效')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('视图设置未保存，本次选择仍有效')));
         }
       }),
     );
@@ -189,9 +189,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     unawaited(
       _viewModel.clearLoadedFilters().then((saved) {
         if (!saved && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('评分筛选未保存，本次选择仍有效')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('评分筛选未保存，本次选择仍有效')));
         }
       }),
     );
@@ -883,9 +883,11 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                           return KeyedSubtree(
                             key: _resultKey(item),
                             child: HomeMediaCard(
-                              key: ValueKey(
-                                ('search-grid', item.kind, item.id),
-                              ),
+                              key: ValueKey((
+                                'search-grid',
+                                item.kind,
+                                item.id,
+                              )),
                               item: item,
                               coverWidth: homeShelfCardWidth(context, width),
                               showLength: true,

@@ -141,14 +141,7 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     if (item.source == ShelfIdentity.fanqie && await _openCached(item)) return;
     if (!mounted) return;
     if (importedResume) {
-      await context.pushPage<void>(
-        AppRoutes.detail,
-        DetailPage(
-          item: item,
-          readerStore: widget.readerStore,
-          autoOpenReader: true,
-        ),
-      );
+      await pushBookDetail(context, item, autoOpenReader: true);
       return;
     }
     await openBookDetail(context, item, entry: BookOpenEntry.shelf);
