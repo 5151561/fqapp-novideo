@@ -170,6 +170,7 @@ class FanqieSync with WidgetsBindingObserver {
     FanqieLocalShelf? shelf,
     DateTime Function()? clock,
   }) : _api = api ?? FanqieSyncApi(),
+       _ownsApi = api == null,
        _shelf = shelf ?? const FanqieLocalShelf(),
        _sessionCookieOverride = sessionCookie,
        _historyEntry = historyEntry ?? LibraryStore.instance.historyEntry,
@@ -191,6 +192,7 @@ class FanqieSync with WidgetsBindingObserver {
   static const _pullThrottle = Duration(minutes: 10);
 
   final FanqieSyncApi _api;
+  final bool _ownsApi;
   final Future<String?> Function()? _sessionCookieOverride;
   final Future<Map<String, dynamic>?> Function(String id) _historyEntry;
   final Future<int> Function(List<Map<String, dynamic>> records) _mergeHistory;
@@ -225,6 +227,9 @@ class FanqieSync with WidgetsBindingObserver {
   String? _memoryCookie;
   Future<void> _queue = Future.value();
   DateTime? _lastPullAttempt;
+  Timer? _startupPullTimer;
+  Timer? _startupFlushTimer;
+  Timer? _flushSoonTimer;
 
   bool get enabled => progressEnabled || shelfEnabled;
 
@@ -256,13 +261,18 @@ class FanqieSync with WidgetsBindingObserver {
       // unlinked device does not touch the session store at startup (on
       // Windows that would spin up WebView2); the 我的 card checks it.
       if (active) {
-        Timer(
-          const Duration(seconds: 8),
-          () => unawaited(pull().catchError((_) => null)),
-        );
+        _startupPullTimer?.cancel();
+        _startupPullTimer = Timer(const Duration(seconds: 8), () {
+          _startupPullTimer = null;
+          unawaited(pull().catchError((_) => null));
+        });
       }
       if (linked && (_pending.isNotEmpty || _pendingShelf.isNotEmpty)) {
-        Timer(const Duration(seconds: 10), () => unawaited(flush()));
+        _startupFlushTimer?.cancel();
+        _startupFlushTimer = Timer(const Duration(seconds: 10), () {
+          _startupFlushTimer = null;
+          unawaited(flush());
+        });
       }
     }
   }
@@ -394,6 +404,7 @@ class FanqieSync with WidgetsBindingObserver {
   /// Clears the saved web login and unlinks this device. Unsent changes and
   /// the remote shelf memory belong to that account and are dropped.
   Future<void> logout() async {
+    _cancelTimers();
     await _account.invokeMethod<void>('clearSession');
     _memoryCookie = null;
     await _setLinked(false);
@@ -474,7 +485,11 @@ class FanqieSync with WidgetsBindingObserver {
   /// Uploads after [delay], giving an in-flight reader save time to land.
   void flushSoon([Duration delay = const Duration(seconds: 1)]) {
     if (!active) return;
-    Timer(delay, () => unawaited(flush()));
+    _flushSoonTimer?.cancel();
+    _flushSoonTimer = Timer(delay, () {
+      _flushSoonTimer = null;
+      unawaited(flush());
+    });
   }
 
   // ------------------------------------------------------------------- shelf
@@ -835,9 +850,25 @@ class FanqieSync with WidgetsBindingObserver {
     }
   }
 
+  void _cancelTimers() {
+    _startupPullTimer?.cancel();
+    _startupPullTimer = null;
+    _startupFlushTimer?.cancel();
+    _startupFlushTimer = null;
+    _flushSoonTimer?.cancel();
+    _flushSoonTimer = null;
+  }
+
   @visibleForTesting
   void dispose() {
-    if (_observing) WidgetsBinding.instance.removeObserver(this);
+    _cancelTimers();
+    if (_observing) {
+      WidgetsBinding.instance.removeObserver(this);
+      _observing = false;
+    }
+    if (_ownsApi && !identical(this, instance)) {
+      _api.close();
+    }
   }
 }
 

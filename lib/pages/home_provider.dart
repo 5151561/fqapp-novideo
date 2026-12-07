@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/providers.dart';
@@ -35,6 +36,7 @@ typedef SearchTabsLoader =
 typedef CategorySearchLoader = Future<List<SearchTab>> Function({int offset});
 
 /// Immutable view-model of the home recommendation feed.
+@immutable
 class HomeState {
   final List<MediaItem> items;
 
@@ -104,6 +106,34 @@ class HomeState {
       error: clearError ? null : (error ?? this.error),
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is HomeState &&
+        listEquals(other.items, items) &&
+        listEquals(other.cells, cells) &&
+        other.cellsTabIndex == cellsTabIndex &&
+        listEquals(other.tabs, tabs) &&
+        other.tabIndex == tabIndex &&
+        other.isLoading == isLoading &&
+        other.isLoadMore == isLoadMore &&
+        other.hasMore == hasMore &&
+        other.error == error;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    Object.hashAll(items),
+    Object.hashAll(cells),
+    cellsTabIndex,
+    Object.hashAll(tabs),
+    tabIndex,
+    isLoading,
+    isLoadMore,
+    hasMore,
+    error,
+  );
 }
 
 /// Mutable pagination state owned by exactly one tab.

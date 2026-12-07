@@ -134,6 +134,15 @@ Future<void> _search(
   await task;
 }
 
+Future<void> _flushDiskWrites(WidgetTester tester) async {
+  final state = tester.state(find.byType(ReaderPage));
+  await _pumpUntil(
+    tester,
+    () => !ReaderPage.debugHasPendingDiskWrites(state),
+    reason: 'Pending chapter cache disk writes must finish flushing',
+  );
+}
+
 Future<void> _unmount(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pumpAndSettle();
@@ -225,6 +234,7 @@ void main() {
         {for (final c in _chapters) c.itemId: 1},
         reason: 'The five-entry memory cache must fall back to plaintext disk',
       );
+      await _flushDiskWrites(tester);
       await tester.runAsync(() async {
         expect(await store.cachedChapterIds(_shuqiId), {
           for (final c in _chapters) c.itemId,
@@ -336,6 +346,7 @@ void main() {
       expect(controller.state.matchCount, 7);
       expect(controller.state.failedChapters.map((c) => c.itemId), ['4']);
       expect(_callCounts(calls), {for (final c in _chapters) c.itemId: 1});
+      await _flushDiskWrites(tester);
       await tester.runAsync(() async {
         expect(await store.cachedChapterIds(_shuqiId), {
           for (final c in _chapters)
@@ -357,6 +368,7 @@ void main() {
       expect(_callCounts(calls), {
         for (final c in _chapters) c.itemId: c.itemId == '4' ? 2 : 1,
       });
+      await _flushDiskWrites(tester);
       await _unmount(tester);
       await tester.runAsync(() async {
         await Hive.close();
@@ -373,6 +385,93 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'first chapter renders before catalog and cache disk writes complete',
+    (tester) async {
+      setSingleChapterPrefs({'reader_page_mode': 'scroll'});
+      addTearDown(() async {
+        await _unmount(tester);
+      });
+      final catalogGate = Completer<void>();
+      final writeGate = Completer<void>();
+      final blockingCache = _BlockingWriteChapterCache(
+        catalogGate: catalogGate,
+        writeGate: writeGate,
+      );
+      await tester.pumpWidget(
+        AppUiHost(
+          home: ReaderPage(
+            bookId: _shuqiId,
+            title: _title,
+            cover: _cover,
+            chapters: _chapters,
+            startIndex: 0,
+            localOnly: true,
+            chapterLoader: (chapter) async => _body(chapter.itemId),
+            chapterCache: blockingCache,
+            readerStore: MemoryReaderStore(),
+            readerDevice: _Device(),
+            replacementStore: TextReplacementStore(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Chapter 0 must already be displayed while catalog & body writes are blocked.
+      expect(
+        find.textContaining(_body('0'), findRichText: true),
+        findsOneWidget,
+      );
+      final state = tester.state(find.byType(ReaderPage));
+      expect(ReaderPage.debugHasPendingDiskWrites(state), isTrue);
+      expect(blockingCache.catalogs, isEmpty);
+      expect(blockingCache.content[_shuqiId], isNull);
+
+      catalogGate.complete();
+      writeGate.complete();
+      await tester.pumpAndSettle();
+
+      expect(ReaderPage.debugHasPendingDiskWrites(state), isFalse);
+      expect(blockingCache.catalogs[_shuqiId], isNotNull);
+      expect(blockingCache.content[_shuqiId]?['0'], _cacheText(_body('0')));
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+
+class _BlockingWriteChapterCache extends MemoryChapterCache {
+  _BlockingWriteChapterCache({
+    required this.catalogGate,
+    required this.writeGate,
+  });
+
+  final Completer<void> catalogGate;
+  final Completer<void> writeGate;
+
+  @override
+  Future<void> saveBook(CachedBook book) async {
+    await catalogGate.future;
+    await super.saveBook(book);
+  }
+
+  @override
+  Future<void> write({
+    required String bookId,
+    required String chapterId,
+    required String title,
+    required String text,
+    bool pinned = false,
+  }) async {
+    await writeGate.future;
+    await super.write(
+      bookId: bookId,
+      chapterId: chapterId,
+      title: title,
+      text: text,
+      pinned: pinned,
+    );
+  }
 }
 
 /// Execute the real store's entire write/flush queue outside fake async.

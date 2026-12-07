@@ -102,6 +102,7 @@ mixin _ReaderPageFields on State<ReaderPage> {
   final ReaderChapterTextCache _chapterTexts = ReaderChapterTextCache();
   final InFlightRequests<_LoadedChapter> _chapterRequests = InFlightRequests();
   final InFlightRequests<void> _chapterRefreshes = InFlightRequests();
+  final Map<String, Future<void>> _pendingDiskWrites = {};
   Future<void>? _catalogFuture;
   late final ReaderHistory _history = ReaderHistory(_readerStore);
   late final ReaderDevice _device = widget.readerDevice ?? ReaderDevice();

@@ -20,7 +20,9 @@ import 'package:http/http.dart' as http;
 ///   advisory only), `read_timestamp` (unix seconds as a string),
 ///   `genre_type = 0`.
 class FanqieSyncApi {
-  FanqieSyncApi({http.Client? client}) : _client = client ?? http.Client();
+  FanqieSyncApi({http.Client? client})
+    : _client = client ?? http.Client(),
+      _ownsClient = client == null;
 
   static const origin = 'https://fanqienovel.com';
   static const userAgent =
@@ -32,6 +34,11 @@ class FanqieSyncApi {
   static final _bookId = RegExp(r'^[1-9][0-9]{0,19}$');
 
   final http.Client _client;
+  final bool _ownsClient;
+
+  void close() {
+    if (_ownsClient) _client.close();
+  }
 
   static bool isValidId(String id) => _bookId.hasMatch(id);
 

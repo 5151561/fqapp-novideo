@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import '../app_log.dart';
 import 'ai_models.dart';
 import 'ai_settings.dart';
 import 'ai_store.dart';
@@ -247,10 +248,14 @@ class AiBudgetService {
         // behind when the second write fails.
         try {
           await _store.putProjection(daily);
-        } catch (_) {}
+        } catch (rollbackError) {
+          AppLog.w('ai-budget', '回滚每日预算投影失败', error: rollbackError);
+        }
         try {
           await _store.putProjection(book);
-        } catch (_) {}
+        } catch (rollbackError) {
+          AppLog.w('ai-budget', '回滚单书预算投影失败', error: rollbackError);
+        }
         return const AiBudgetDecision(
           allowed: false,
           reason: '预算写入失败，请重试',
@@ -311,7 +316,9 @@ class AiBudgetService {
         for (final entry in targets.entries) {
           try {
             await _store.putProjection(entry.value);
-          } catch (_) {}
+          } catch (rollbackError) {
+            AppLog.w('ai-budget', '释放预留失败后的投影回滚出错', error: rollbackError);
+          }
         }
         rethrow;
       }
@@ -388,7 +395,9 @@ class AiBudgetService {
         for (final entry in targets.entries) {
           try {
             await _store.putProjection(entry.value);
-          } catch (_) {}
+          } catch (rollbackError) {
+            AppLog.w('ai-budget', '结算失败后的投影回滚出错', error: rollbackError);
+          }
         }
         rethrow;
       }
@@ -533,7 +542,9 @@ class AiBudgetService {
             detail: '应用异常退出，已恢复未结算请求',
           ),
         );
-      } catch (_) {}
+      } catch (error) {
+        AppLog.w('ai-budget', '恢复中断任务状态写入失败', error: error);
+      }
     }
 
     await settle(

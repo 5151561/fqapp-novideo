@@ -437,6 +437,12 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
 
   Future<String?> _readChapterDiskCache(Chapter chapter) async {
     if (!_usesChapterDiskCache) return null;
+    // Wait for any in-flight background write of this chapter so a recently
+    // evicted LRU entry does not miss its own write and re-download.
+    final pendingWrite = _pendingDiskWrites[chapter.itemId];
+    if (pendingWrite != null) {
+      await pendingWrite;
+    }
     try {
       final cached = await _diskCache.read(
         bookId: widget.bookId,
@@ -534,8 +540,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     final revision = _chapterTexts.revisionOf(chapter.itemId);
     try {
       final text = await _fetchChapter(chapter);
-      if (!mounted ||
-          revision != _chapterTexts.revisionOf(chapter.itemId)) {
+      if (!mounted || revision != _chapterTexts.revisionOf(chapter.itemId)) {
         return;
       }
       final content = ChapterContent.fromCacheText(text);
@@ -548,8 +553,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       } catch (_) {
         catalogReady = false;
       }
-      if (!mounted ||
-          revision != _chapterTexts.revisionOf(chapter.itemId)) {
+      if (!mounted || revision != _chapterTexts.revisionOf(chapter.itemId)) {
         return;
       }
       final update = _onChapterContentAvailable(chapter, text);
@@ -649,13 +653,50 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
         throw error;
       });
 
+  void _scheduleChapterDiskWrite(Chapter chapter, String text, int revision) {
+    late final Future<void> write;
+    write = _persistChapterToDisk(chapter, text, revision).whenComplete(() {
+      if (identical(_pendingDiskWrites[chapter.itemId], write)) {
+        _pendingDiskWrites.remove(chapter.itemId);
+      }
+    });
+    _pendingDiskWrites[chapter.itemId] = write;
+    unawaited(write);
+  }
+
+  Future<void> _persistChapterToDisk(
+    Chapter chapter,
+    String text,
+    int revision,
+  ) async {
+    try {
+      await _ensureCatalog();
+      if (!mounted || revision != _chapterTexts.revisionOf(chapter.itemId)) {
+        return;
+      }
+      await _diskCache.write(
+        bookId: widget.bookId,
+        chapterId: chapter.itemId,
+        title: chapter.title,
+        text: text,
+      );
+    } catch (error, stack) {
+      // Persistence failures only degrade offline cache; keep reading usable.
+      AppLog.w(
+        'reader',
+        '章节缓存落盘失败（${widget.bookId}/${chapter.itemId}）',
+        error: error,
+        stack: stack,
+      );
+    }
+  }
+
   Future<_LoadedChapter> _loadChapterText(
     Chapter chapter, {
     bool readDiskCache = true,
   }) async {
     final revision = _chapterTexts.revisionOf(chapter.itemId);
-    bool superseded() =>
-        revision != _chapterTexts.revisionOf(chapter.itemId);
+    bool superseded() => revision != _chapterTexts.revisionOf(chapter.itemId);
     String? text = readDiskCache ? await _readChapterDiskCache(chapter) : null;
     if (superseded()) return _latestChapterText(chapter);
     final fetched = text == null;
@@ -667,28 +708,14 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
         rethrow;
       }
       if (superseded()) return _latestChapterText(chapter);
-      var chapterSuperseded = false;
-      if (mounted && _usesChapterDiskCache) {
-        try {
-          await _ensureCatalog();
-          if (superseded()) {
-            chapterSuperseded = true;
-          } else if (mounted) {
-            await _diskCache.write(
-              bookId: widget.bookId,
-              chapterId: chapter.itemId,
-              title: chapter.title,
-              text: text,
-            );
-          }
-        } catch (_) {
-          // Cache management reports storage errors; keep the fetched text usable.
-        }
-      }
-      if (chapterSuperseded) return _latestChapterText(chapter);
     }
     if (superseded()) return _latestChapterText(chapter);
     if (mounted) _rememberChapter(chapter.itemId, text);
+    if (fetched && mounted && _usesChapterDiskCache) {
+      // Return fetched text for immediate display; persist catalog & body in
+      // the background so slow disk IO never blocks first-chapter rendering.
+      _scheduleChapterDiskWrite(chapter, text, revision);
+    }
     return (text: text, fetched: fetched);
   }
 

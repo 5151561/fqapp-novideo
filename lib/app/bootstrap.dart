@@ -35,6 +35,10 @@ import '../widgets/home/classic_home_skeleton.dart';
 /// `runApp` 之前的运行时装配：许可证、应用内日志、帧耗时采样、系统分享与 Rust 日志桥。
 /// 这些都不决定界面能不能起来，所以失败只记日志（见 `main()`）。
 Future<void> prepareAppRuntime() async {
+  // E-Ink 设备内存普遍偏紧，除澎湃 OS 公平内存回调外，在启动时统一收紧图片缓存上限。
+  final imageCache = PaintingBinding.instance.imageCache;
+  imageCache.maximumSizeBytes = 48 << 20;
+  imageCache.maximumSize = 150;
   registerPortedUiLicenses();
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(const [

@@ -200,6 +200,7 @@ class _FanqieSyncPageState extends State<FanqieSyncPage> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : IconButton(
+                        tooltip: '立即同步',
                         icon: const Icon(Icons.sync),
                         onPressed: _sync.active ? _syncNow : null,
                       ),

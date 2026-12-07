@@ -794,6 +794,7 @@ class _CommentRowState extends State<_CommentRow> {
                     // 不喜欢的接口，所以那几项不放——不放点了没反应的入口。
                     IconButton(
                       key: ValueKey('reader_ideas_more_${comment.id}'),
+                      tooltip: '更多',
                       onPressed: _openMoreMenu,
                       padding: EdgeInsets.zero,
                       visualDensity: VisualDensity.compact,
@@ -805,7 +806,6 @@ class _CommentRowState extends State<_CommentRow> {
                         LucideIcons.ellipsis,
                         size: 18,
                         color: mutedColor,
-                        semanticLabel: '更多',
                       ),
                     ),
                   ],

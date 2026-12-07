@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/fanqie_sync_api.dart';
@@ -148,6 +149,18 @@ void main() {
       expect(list, hasLength(2));
       expect(list[0].readTimestampSeconds, 1700000000);
       expect(list[1].readTimestampSeconds, 1700000000);
+    });
+
+    test('close() does not close an injected http.Client', () {
+      final spy = _SpyHttpClient();
+      final api = FanqieSyncApi(client: spy);
+      api.close();
+      expect(spy.closed, isFalse);
+    });
+
+    test('close() closes an owned default http.Client cleanly', () {
+      final api = FanqieSyncApi();
+      expect(api.close, returnsNormally);
     });
   });
 
@@ -578,7 +591,139 @@ void main() {
       expect(sync.status.value.needsLogin, isTrue);
       expect(sync.pendingProgress.keys, [_book]);
     });
+
+    test('flushSoon debounces rapid calls into one upload', () {
+      fakeAsync((async) {
+        SharedPreferences.setMockInitialValues({
+          FanqieSync.progressEnabledKey: true,
+          FanqieSync.shelfEnabledKey: true,
+          FanqieSync.linkedKey: true,
+        });
+        sync = FanqieSync(
+          api: FanqieSyncApi(
+            client: MockClient((request) async {
+              requests.add(request);
+              return _ok();
+            }),
+          ),
+          sessionCookie: () async => _cookie,
+          historyEntry: (_) async => null,
+          mergeHistory: (_) async => 0,
+          directory: (_) async => const [],
+          shelf: localShelf,
+        );
+        sync.init(observeLifecycle: false);
+        async.flushMicrotasks();
+
+        sync.recordProgress(readerEntry(_ch1, 0));
+        sync.flushSoon(const Duration(seconds: 1));
+        async.elapse(const Duration(milliseconds: 500));
+        expect(requests, isEmpty);
+
+        // Calling flushSoon again resets the debounce timer.
+        sync.recordProgress(readerEntry(_ch2, 1));
+        sync.flushSoon(const Duration(seconds: 1));
+        async.elapse(const Duration(milliseconds: 700));
+        expect(requests, isEmpty);
+
+        async.elapse(const Duration(milliseconds: 300));
+        async.flushMicrotasks();
+        final uploads = requests
+            .where((r) => r.url.path == '/api/reader/book/update_progress')
+            .toList();
+        expect(uploads, hasLength(1));
+        final body = jsonDecode(uploads.single.body) as Map;
+        expect(body['item_id'], _ch2);
+      });
+    });
+
+    test('dispose cancels pending flushSoon timer', () {
+      fakeAsync((async) {
+        SharedPreferences.setMockInitialValues({
+          FanqieSync.progressEnabledKey: true,
+          FanqieSync.shelfEnabledKey: true,
+          FanqieSync.linkedKey: true,
+        });
+        sync = FanqieSync(
+          api: FanqieSyncApi(
+            client: MockClient((request) async {
+              requests.add(request);
+              return _ok();
+            }),
+          ),
+          sessionCookie: () async => _cookie,
+          historyEntry: (_) async => null,
+          mergeHistory: (_) async => 0,
+          directory: (_) async => const [],
+          shelf: localShelf,
+        );
+        sync.init(observeLifecycle: false);
+        async.flushMicrotasks();
+
+        sync.recordProgress(readerEntry(_ch2, 1));
+        sync.flushSoon(const Duration(seconds: 1));
+        sync.dispose();
+
+        async.elapse(const Duration(seconds: 5));
+        async.flushMicrotasks();
+        expect(requests, isEmpty);
+      });
+    });
+
+    testWidgets('dispose cancels startup pull and flush timers cleanly', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        FanqieSync.progressEnabledKey: true,
+        FanqieSync.shelfEnabledKey: true,
+        FanqieSync.linkedKey: true,
+        'fanqie_sync_pending_progress': jsonEncode({
+          _book: {
+            'bookId': _book,
+            'itemId': _ch2,
+            'index': 1,
+            'progress': 0.5,
+            'time': 1700000100000,
+          },
+        }),
+      });
+      sync = FanqieSync(
+        api: FanqieSyncApi(
+          client: MockClient((request) async {
+            requests.add(request);
+            return _ok();
+          }),
+        ),
+        sessionCookie: () async => _cookie,
+        historyEntry: (_) async => null,
+        mergeHistory: (_) async => 0,
+        directory: (_) async => const [],
+        shelf: localShelf,
+      );
+      await sync.init(observeLifecycle: true);
+      sync.flushSoon(const Duration(seconds: 2));
+      sync.dispose();
+
+      // Advance past both 8s startup pull and 10s startup flush timers.
+      await tester.pump(const Duration(seconds: 15));
+      expect(requests, isEmpty);
+    });
   });
+}
+
+class _SpyHttpClient extends http.BaseClient {
+  bool closed = false;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    throw UnimplementedError();
+  }
+
+  @override
+  void close() {
+    closed = true;
+    super.close();
+  }
 }
 
 ShelfRecord _record(String id) => ShelfRecord(

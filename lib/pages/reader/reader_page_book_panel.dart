@@ -146,7 +146,9 @@ extension _ReaderBookPanel on _ReaderPageState {
     Set<String> cachedIds = {};
     try {
       cachedIds = await _diskCache.cachedChapterIds(widget.bookId);
-    } catch (_) {}
+    } catch (error) {
+      AppLog.d('reader', '读取章节缓存状态失败：$error');
+    }
     var aiStatuses = const <AiChapterCheckStatus>[];
     try {
       if (AiReadingController.instance.isReady) {
@@ -154,7 +156,9 @@ extension _ReaderBookPanel on _ReaderPageState {
           widget.bookId,
         );
       }
-    } catch (_) {}
+    } catch (error) {
+      AppLog.d('reader', '读取 AI 章节状态失败：$error');
+    }
     if (!mounted || generation != _readerNavigationGeneration) return;
     final preset = _effectivePreset;
     final selected = await showModalBottomSheet<Object>(
@@ -302,7 +306,9 @@ extension _ReaderBookPanel on _ReaderPageState {
     final task = () async {
       try {
         await previous;
-      } catch (_) {}
+      } catch (error) {
+        AppLog.d('reader', '等待前序笔记跳转结束时忽略错误：$error');
+      }
       if (!mounted || generation != _readerNavigationGeneration) return;
       final target = widget.chapters.indexWhere((c) => c.itemId == chapterId);
       if (target < 0) {

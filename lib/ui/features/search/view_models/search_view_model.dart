@@ -8,6 +8,7 @@ import '../../../../models/media_id.dart';
 import '../../../../models/media_item.dart';
 import '../../../../models/search_discovery.dart';
 import '../../../../pages/search_shuqi.dart';
+import '../../../../services/app_log.dart';
 import '../../../../services/backend_transport.dart';
 import '../../../../services/search_filters.dart';
 import '../../../../services/search_history_store.dart';
@@ -88,6 +89,30 @@ class SearchFeedSnapshot {
     hasMore: hasMore ?? this.hasMore,
     nextOffset: nextOffset ?? this.nextOffset,
     error: clearError ? null : (error ?? this.error),
+  );
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is SearchFeedSnapshot &&
+        listEquals(other.items, items) &&
+        setEquals(other.seenKeys, seenKeys) &&
+        other.initialized == initialized &&
+        other.loading == loading &&
+        other.hasMore == hasMore &&
+        other.nextOffset == nextOffset &&
+        other.error == error;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    Object.hashAll(items),
+    Object.hashAllUnordered(seenKeys),
+    initialized,
+    loading,
+    hasMore,
+    nextOffset,
+    error,
   );
 }
 
@@ -222,7 +247,9 @@ class SearchState {
     draft: draft ?? this.draft,
     idQuery: clearIdQuery ? null : (idQuery ?? this.idQuery),
     source: source ?? this.source,
-    history: history != null ? List<String>.unmodifiable(history) : this.history,
+    history: history != null
+        ? List<String>.unmodifiable(history)
+        : this.history,
     historyLoading: historyLoading ?? this.historyLoading,
     suggestions: suggestions != null
         ? List<SearchSuggestion>.unmodifiable(suggestions)
@@ -243,6 +270,50 @@ class SearchState {
     paginationCheckGeneration:
         paginationCheckGeneration ?? this.paginationCheckGeneration,
   );
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is SearchState &&
+        other.query == query &&
+        other.draft == draft &&
+        other.idQuery == idQuery &&
+        other.source == source &&
+        listEquals(other.history, history) &&
+        other.historyLoading == historyLoading &&
+        listEquals(other.suggestions, suggestions) &&
+        other.hotSearch == hotSearch &&
+        listEquals(other.searchTabs, searchTabs) &&
+        other.selectedTabIndex == selectedTabIndex &&
+        listEquals(other.feeds, feeds) &&
+        listEquals(other.shuqiResults, shuqiResults) &&
+        other.filters == filters &&
+        other.minimumScore == minimumScore &&
+        other.listView == listView &&
+        other.requestGeneration == requestGeneration &&
+        other.paginationCheckGeneration == paginationCheckGeneration;
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+    query,
+    draft,
+    idQuery,
+    source,
+    Object.hashAll(history),
+    historyLoading,
+    Object.hashAll(suggestions),
+    hotSearch,
+    Object.hashAll(searchTabs),
+    selectedTabIndex,
+    Object.hashAll(feeds),
+    Object.hashAll(shuqiResults),
+    filters,
+    minimumScore,
+    listView,
+    requestGeneration,
+    paginationCheckGeneration,
+  ]);
 }
 
 /// Repository-backed MVVM ViewModel for Search.
@@ -314,9 +385,10 @@ class SearchViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<SearchFeedSnapshot> _emptyFeeds() => List<SearchFeedSnapshot>.unmodifiable(
-    [for (final _ in _categories) const SearchFeedSnapshot()],
-  );
+  List<SearchFeedSnapshot> _emptyFeeds() =>
+      List<SearchFeedSnapshot>.unmodifiable([
+        for (final _ in _categories) const SearchFeedSnapshot(),
+      ]);
 
   List<SearchFeedSnapshot> _replaceFeed(
     int index,
@@ -571,7 +643,9 @@ class SearchViewModel extends ChangeNotifier {
       final loader = _shuqiSearchLoaderOverride ?? _catalog.shuqiSearch;
       final items = await loadShuqiSearch(loader, query);
       if (_disposed || generation != _requestGeneration) return;
-      final seen = <String>{for (final item in items) '${item.kind}:${item.id}'};
+      final seen = <String>{
+        for (final item in items) '${item.kind}:${item.id}',
+      };
       _emit(
         _state.copyWith(
           feeds: _replaceFeed(
@@ -594,10 +668,8 @@ class SearchViewModel extends ChangeNotifier {
         _state.copyWith(
           feeds: _replaceFeed(
             0,
-            (feed) => feed.copyWith(
-              loading: false,
-              error: userFacingError(error),
-            ),
+            (feed) =>
+                feed.copyWith(loading: false, error: userFacingError(error)),
           ),
         ),
       );
@@ -645,7 +717,9 @@ class SearchViewModel extends ChangeNotifier {
       if (!_disposed && generation == _historyGeneration) {
         _emit(_state.copyWith(history: history));
       }
-    } catch (_) {}
+    } catch (error) {
+      AppLog.w('search', '移除搜索历史持久化失败', error: error);
+    }
   }
 
   Future<void> clearHistory() async {
@@ -657,7 +731,9 @@ class SearchViewModel extends ChangeNotifier {
       } else {
         await _preferences.clearSearchHistory();
       }
-    } catch (_) {}
+    } catch (error) {
+      AppLog.w('search', '清空搜索历史持久化失败', error: error);
+    }
   }
 
   void showHistory() {
@@ -842,10 +918,8 @@ class SearchViewModel extends ChangeNotifier {
         _state.copyWith(
           feeds: _replaceFeed(
             index,
-            (current) => current.copyWith(
-              loading: false,
-              error: userFacingError(error),
-            ),
+            (current) =>
+                current.copyWith(loading: false, error: userFacingError(error)),
           ),
         ),
       );

@@ -4,6 +4,7 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 
 import '../models/home_cell.dart';
 import '../models/media_item.dart';
+import 'app_log.dart';
 
 /// The last rendered page set of one home tab, as previously stored.
 class HomeFeedSnapshot {
@@ -228,6 +229,8 @@ class HomeFeedCache {
     _opening = null;
     try {
       await box?.close();
-    } catch (_) {}
+    } catch (error) {
+      AppLog.d('home-cache', '关闭首页缓存箱失败：$error');
+    }
   }
 }

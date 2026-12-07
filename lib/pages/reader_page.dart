@@ -20,6 +20,7 @@ import '../services/ai_reading/ai_controller.dart';
 import '../services/ai_reading/ai_coordinator.dart';
 import '../services/ai_reading/ai_models.dart';
 import '../services/api_client.dart';
+import '../services/app_log.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/chapter_request_tracker.dart';
 import '../services/chapter_text_formatter.dart';
@@ -180,6 +181,10 @@ class ReaderPage extends ConsumerStatefulWidget {
     this.replacementStore,
     this.replacementEngine,
   });
+
+  @visibleForTesting
+  static bool debugHasPendingDiskWrites(State<StatefulWidget> state) =>
+      state is _ReaderPageState && state._pendingDiskWrites.isNotEmpty;
 
   @override
   ConsumerState<ReaderPage> createState() => _ReaderPageState();

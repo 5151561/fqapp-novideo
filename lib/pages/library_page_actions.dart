@@ -141,11 +141,14 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     if (item.source == ShelfIdentity.fanqie && await _openCached(item)) return;
     if (!mounted) return;
     if (importedResume) {
-      await context.pushPage<void>(AppRoutes.detail, DetailPage(
-            item: item,
-            readerStore: widget.readerStore,
-            autoOpenReader: true,
-          ));
+      await context.pushPage<void>(
+        AppRoutes.detail,
+        DetailPage(
+          item: item,
+          readerStore: widget.readerStore,
+          autoOpenReader: true,
+        ),
+      );
       return;
     }
     await openBookDetail(context, item, entry: BookOpenEntry.shelf);
@@ -162,7 +165,9 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     Map<String, dynamic>? saved;
     try {
       saved = await ReaderHistory(readerStore).load(book.id);
-    } catch (_) {}
+    } catch (error) {
+      AppLog.w('library', '读取本地书籍阅读进度失败，回退第一章', error: error);
+    }
     if (!mounted) return;
     var startIndex = book.chapters.indexWhere(
       (chapter) => chapter.itemId == saved?['chapterId']?.toString(),
@@ -173,16 +178,19 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
           ? episode.toInt().clamp(0, book.chapters.length - 1).toInt()
           : 0;
     }
-    await context.pushPage<void>(AppRoutes.reader, ReaderPage(
-          bookId: book.id,
-          title: book.title,
-          chapters: book.chapters,
-          startIndex: startIndex,
-          localOnly: true,
-          readerStore: readerStore,
-          chapterLoader: (chapter) =>
-              _viewModel.loadImportedChapterText(book.id, chapter.itemId),
-        ));
+    await context.pushPage<void>(
+      AppRoutes.reader,
+      ReaderPage(
+        bookId: book.id,
+        title: book.title,
+        chapters: book.chapters,
+        startIndex: startIndex,
+        localOnly: true,
+        readerStore: readerStore,
+        chapterLoader: (chapter) =>
+            _viewModel.loadImportedChapterText(book.id, chapter.itemId),
+      ),
+    );
   }
 
   Future<bool> _openCached(MediaItem item) async {

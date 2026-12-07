@@ -68,12 +68,12 @@ class _ShelfFeedbackNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
+    final viewPadding = MediaQuery.viewPaddingOf(context);
     final scheme = Theme.of(context).colorScheme;
     return Positioned(
-      top: media.viewPadding.top + 16,
-      left: media.viewPadding.left + 16,
-      right: media.viewPadding.right + 16,
+      top: viewPadding.top + 16,
+      left: viewPadding.left + 16,
+      right: viewPadding.right + 16,
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(

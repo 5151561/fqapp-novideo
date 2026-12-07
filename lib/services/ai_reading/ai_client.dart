@@ -48,9 +48,15 @@ class AiProviderResponse {
 
 class AiChatCompletionsClient {
   AiChatCompletionsClient({http.Client? client})
-    : _client = client ?? http.Client();
+    : _client = client ?? http.Client(),
+      _ownsClient = client == null;
 
   final http.Client _client;
+  final bool _ownsClient;
+
+  void close() {
+    if (_ownsClient) _client.close();
+  }
 
   static Map<String, dynamic> responseFormat(AiOutputMode mode) =>
       switch (mode) {
@@ -681,7 +687,9 @@ class AiChatCompletionsClient {
             ? safeMessage.substring(0, 300)
             : safeMessage;
       }
-    } catch (_) {}
+    } on FormatException {
+      // 服务商错误响应可能是纯文本或 HTML，回退到字节长度提示。
+    }
     return text.trim().isEmpty ? '服务商请求失败' : '服务商请求失败（${text.length} 字节）';
   }
 

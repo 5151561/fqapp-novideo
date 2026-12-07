@@ -127,7 +127,7 @@ class _AiLocalRebindPageState extends State<AiLocalRebindPage> {
         final palette = HomePalette.of(context);
         return SafeArea(
           child: SizedBox(
-            height: MediaQuery.of(context).size.height * 0.72,
+            height: MediaQuery.sizeOf(context).height * 0.72,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

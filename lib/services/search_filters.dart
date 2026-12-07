@@ -53,4 +53,16 @@ class SearchFilters {
     4 => words >= 3000000,
     _ => true,
   };
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is SearchFilters &&
+        other.status == status &&
+        other.wordCount == wordCount &&
+        other.tag == tag;
+  }
+
+  @override
+  int get hashCode => Object.hash(status, wordCount, tag);
 }

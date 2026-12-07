@@ -368,7 +368,7 @@ class _LiquidGlassState extends State<LiquidGlass> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final media = MediaQuery.of(context);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final fillColor = widget.tintColor != null
         ? Color.alphaBlend(widget.tintColor!, scheme.surface)
         : scheme.surface;
@@ -434,8 +434,8 @@ class _LiquidGlassState extends State<LiquidGlass> {
             );
     }
     return AnimatedScale(
-      scale: _pressed && !media.disableAnimations ? .97 : 1,
-      duration: media.disableAnimations || _cancelledPress
+      scale: _pressed && !disableAnimations ? .97 : 1,
+      duration: disableAnimations || _cancelledPress
           ? Duration.zero
           : _pressed
           ? WenkuMotion.contact
@@ -579,10 +579,7 @@ class _PaintedIconActionState extends State<_PaintedIconAction> {
     final fill = widget.transparent ? Colors.transparent : scheme.surface;
     final borderSide = widget.transparent
         ? BorderSide.none
-        : BorderSide(
-            color: scheme.outline,
-            width: 1.0,
-          );
+        : BorderSide(color: scheme.outline, width: 1.0);
     return Semantics(
       label: widget.label,
       child: DecoratedBox(
@@ -592,6 +589,7 @@ class _PaintedIconActionState extends State<_PaintedIconAction> {
         ),
         child: Material(
           type: MaterialType.transparency,
+          // Enclosing GlassIconButton owns the single Tooltip for this action.
           child: IconButton(
             onPressed: widget.onPressed == null
                 ? null
@@ -654,12 +652,12 @@ class _PaintedIconActionState extends State<_PaintedIconAction> {
   required String primary,
   required String secondary,
 }) {
-  final media = MediaQuery.of(context);
+  final size = MediaQuery.sizeOf(context);
+  final viewPadding = MediaQuery.viewPaddingOf(context);
+  final textScaler = MediaQuery.textScalerOf(context);
   final width = math.min(
     DockLayout.actionMaxWidth,
-    media.size.width -
-        media.viewPadding.horizontal -
-        DockLayout.actionSideInset * 2,
+    size.width - viewPadding.horizontal - DockLayout.actionSideInset * 2,
   );
   final textStyle =
       Theme.of(context).textTheme.bodyMedium ??
@@ -676,7 +674,7 @@ class _PaintedIconActionState extends State<_PaintedIconAction> {
         ),
       ),
       textDirection: Directionality.of(context),
-      textScaler: media.textScaler,
+      textScaler: textScaler,
     )..layout();
     final result = (
       width: painter.width + DockLayout.iconSize + 37,
@@ -949,7 +947,9 @@ class GlassTextButton extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 14,
                         height: 1.4,
-                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                        fontWeight: isSelected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
                         color: textColor,
                       ),
                       child: IconTheme.merge(
@@ -1040,10 +1040,7 @@ class _ContentPanelState extends State<ContentPanel> {
           borderRadius: BorderRadius.circular(
             widget._radius ?? style.panelRadius,
           ),
-          side: BorderSide(
-            color: Theme.of(context).dividerColor,
-            width: .6,
-          ),
+          side: BorderSide(color: Theme.of(context).dividerColor, width: .6),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

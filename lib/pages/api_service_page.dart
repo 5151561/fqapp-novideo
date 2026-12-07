@@ -206,7 +206,9 @@ class _ApiServicePageState extends ConsumerState<ApiServicePage> {
             result =
                 '通了 · HTTP 200 · ${(decoded['devices'] as num).toInt()} 个设备';
           }
-        } catch (_) {}
+        } on FormatException {
+          // /health 允许返回非 JSON 文本，此时仅展示 HTTP 200 状态。
+        }
       }
     } catch (error) {
       result = '不通 · $error';
@@ -433,8 +435,7 @@ class _ApiServicePageState extends ConsumerState<ApiServicePage> {
                   : LucideIcons.chevron_right,
               muted: true,
               leftAligned: true,
-              onPressed: () =>
-                  setState(() => _showEndpoints = !_showEndpoints),
+              onPressed: () => setState(() => _showEndpoints = !_showEndpoints),
             ),
             if (_showEndpoints)
               SettingsCard(

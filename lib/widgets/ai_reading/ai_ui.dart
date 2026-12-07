@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/ai_reading/ai_models.dart';
+import '../../services/app_log.dart';
 import '../home/home_design.dart';
 import '../settings/settings_widgets.dart';
 
@@ -51,9 +52,12 @@ void showAiTopToast(BuildContext context, String message) {
   overlay.insert(entry);
   _aiToastTimer = Timer(const Duration(milliseconds: 2600), () {
     if (identical(_aiToastEntry, entry)) _aiToastEntry = null;
+    if (!entry.mounted) return;
     try {
       entry.remove();
-    } catch (_) {}
+    } catch (error) {
+      AppLog.d('ai-ui', '移除提示浮层失败：$error');
+    }
   });
 }
 
@@ -72,10 +76,8 @@ class AiStatusPill extends StatelessWidget {
     final palette = HomePalette.of(context);
     final color = switch (tone) {
       AiStatusTone.ok => Colors.black,
-      AiStatusTone.warn =>
-        Colors.black,
-      AiStatusTone.error =>
-        Colors.black,
+      AiStatusTone.warn => Colors.black,
+      AiStatusTone.error => Colors.black,
       AiStatusTone.neutral => palette.muted,
     };
     return Container(
@@ -83,10 +85,7 @@ class AiStatusPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: Colors.black,
-          width: 0.6,
-        ),
+        border: Border.all(color: Colors.black, width: 0.6),
       ),
       child: Text(
         label,
@@ -404,10 +403,8 @@ class AiInfoCard extends StatelessWidget {
     final palette = HomePalette.of(context);
     final color = switch (tone) {
       AiStatusTone.ok => Colors.black,
-      AiStatusTone.warn =>
-        Colors.black,
-      AiStatusTone.error =>
-        Colors.black,
+      AiStatusTone.warn => Colors.black,
+      AiStatusTone.error => Colors.black,
       AiStatusTone.neutral => palette.muted,
     };
     return SurfacePanel(

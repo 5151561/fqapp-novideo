@@ -355,18 +355,30 @@ class _ReaderAppearanceSheetState
     label: '背景',
     child: LayoutBuilder(
       builder: (context, constraints) {
+        const minDiameter = 24.0;
+        const maxDiameter = 38.0;
+        const wrappedDiameter = 28.0;
+        const minGap = 4.0;
         final count = ReaderThemePreset.values.length + 1;
-        final diameter = (constraints.maxWidth / count - 4)
-            .clamp(24.0, 38.0)
-            .toDouble();
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            for (final choice in ReaderThemePreset.values)
-              _classicSwatch(preset, choice, diameter),
-            _classicCustomImageSwatch(preset, diameter),
-          ],
-        );
+        final rawDiameter = constraints.maxWidth / count - minGap;
+        final fitsSingleRow = rawDiameter >= minDiameter;
+        final diameter = fitsSingleRow
+            ? rawDiameter.clamp(minDiameter, maxDiameter).toDouble()
+            : constraints.maxWidth < wrappedDiameter
+            ? minDiameter
+            : wrappedDiameter;
+        final swatches = <Widget>[
+          for (final choice in ReaderThemePreset.values)
+            _classicSwatch(preset, choice, diameter),
+          _classicCustomImageSwatch(preset, diameter),
+        ];
+        if (fitsSingleRow) {
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: swatches,
+          );
+        }
+        return Wrap(spacing: 8, runSpacing: 8, children: swatches);
       },
     ),
   );

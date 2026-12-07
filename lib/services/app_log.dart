@@ -121,7 +121,9 @@ class AppLog with WidgetsBindingObserver {
     _observing = false;
     try {
       WidgetsBinding.instance.removeObserver(this);
-    } catch (_) {}
+    } catch (_) {
+      // 无 binding 的环境（单元测试）无法移除观察者，此处刻意静默以避免日志递归。
+    }
   }
 
   @override

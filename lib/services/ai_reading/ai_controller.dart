@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../models/text_replacement_rule.dart';
+import '../app_log.dart';
 import '../chapter_text_formatter.dart';
 import '../text_replacement_engine.dart';
 import 'ai_budget.dart';
@@ -498,7 +499,9 @@ class AiReadingController extends ChangeNotifier {
             updatedAt: DateTime.now(),
           ),
         );
-      } catch (_) {}
+      } catch (statusError) {
+        AppLog.w('ai-reading', '写入章节失败状态出错', error: statusError);
+      }
       revision++;
       notifyListeners();
       return null;

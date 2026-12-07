@@ -234,11 +234,14 @@ class _CategoryPageState extends State<CategoryPage> {
       5 => SearchCategory.manga,
       _ => SearchCategory.book,
     };
-    context.pushPage<void>(AppRoutes.search, SearchPage(
-          initialQuery: query,
-          initialTag: tag,
-          initialCategory: category,
-        ));
+    context.pushPage<void>(
+      AppRoutes.search,
+      SearchPage(
+        initialQuery: query,
+        initialTag: tag,
+        initialCategory: category,
+      ),
+    );
   }
 
   @override
@@ -339,6 +342,7 @@ class _TopBar extends StatelessWidget {
           // 箭头上下叠着。手机上保留官方形态。
           IconButton(
             key: const Key('category_back'),
+            tooltip: '返回',
             icon: Icon(LucideIcons.chevron_left, size: 24, color: palette.ink),
             onPressed: () => Navigator.maybePop(context),
           ),

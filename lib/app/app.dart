@@ -26,6 +26,8 @@ class FqApp extends StatefulWidget {
 }
 
 class _FqAppState extends State<FqApp> {
+  static final ThemeData _lightTheme = AppTheme.createTheme(Brightness.light);
+
   late final ScrollController _homeScrollController;
   late final GoRouter _router;
 
@@ -89,7 +91,7 @@ class _FqAppState extends State<FqApp> {
       },
       title: '什锦铺',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.createTheme(Brightness.light),
+      theme: _lightTheme,
       themeMode: ThemeMode.light,
       themeAnimationDuration: Duration.zero,
       // 全 App 文案是中文，系统文本菜单（复制/粘贴/全选）与 Material

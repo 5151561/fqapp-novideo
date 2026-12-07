@@ -192,7 +192,9 @@ class ShelfState {
         : this.cachedContentKeys,
     cacheScanComplete: cacheScanComplete ?? this.cacheScanComplete,
     cacheScanFailed: cacheScanFailed ?? this.cacheScanFailed,
-    groups: groups != null ? Map<String, String>.unmodifiable(groups) : this.groups,
+    groups: groups != null
+        ? Map<String, String>.unmodifiable(groups)
+        : this.groups,
     selectedGroupId: selectedGroupId ?? this.selectedGroupId,
     selectedHistoryGroupId:
         selectedHistoryGroupId ?? this.selectedHistoryGroupId,
@@ -213,6 +215,66 @@ class ShelfState {
     isAssigningCategory: isAssigningCategory ?? this.isAssigningCategory,
     error: clearError ? null : (error ?? this.error),
   );
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is ShelfState &&
+        other.activeTab == activeTab &&
+        listEquals(other.shelfEntries, shelfEntries) &&
+        listEquals(other.recentEntries, recentEntries) &&
+        listEquals(other.cachedEntries, cachedEntries) &&
+        setEquals(other.cachedContentKeys, cachedContentKeys) &&
+        other.cacheScanComplete == cacheScanComplete &&
+        other.cacheScanFailed == cacheScanFailed &&
+        mapEquals(other.groups, groups) &&
+        other.selectedGroupId == selectedGroupId &&
+        other.selectedHistoryGroupId == selectedHistoryGroupId &&
+        other.rawShelfCategory == rawShelfCategory &&
+        other.rawHistoryCategory == rawHistoryCategory &&
+        other.sort == sort &&
+        other.readingFilter == readingFilter &&
+        other.sourceFilter == sourceFilter &&
+        other.kindFilter == kindFilter &&
+        other.layoutMode == layoutMode &&
+        other.editMode == editMode &&
+        setEquals(other.selectedIds, selectedIds) &&
+        other.todayMinutes == todayMinutes &&
+        other.isRefreshing == isRefreshing &&
+        other.isImporting == isImporting &&
+        other.isAssigningCategory == isAssigningCategory &&
+        other.error == error;
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+    activeTab,
+    Object.hashAll(shelfEntries),
+    Object.hashAll(recentEntries),
+    Object.hashAll(cachedEntries),
+    Object.hashAllUnordered(cachedContentKeys),
+    cacheScanComplete,
+    cacheScanFailed,
+    Object.hashAllUnordered(
+      groups.entries.map((entry) => Object.hash(entry.key, entry.value)),
+    ),
+    selectedGroupId,
+    selectedHistoryGroupId,
+    rawShelfCategory,
+    rawHistoryCategory,
+    sort,
+    readingFilter,
+    sourceFilter,
+    kindFilter,
+    layoutMode,
+    editMode,
+    Object.hashAllUnordered(selectedIds),
+    todayMinutes,
+    isRefreshing,
+    isImporting,
+    isAssigningCategory,
+    error,
+  ]);
 }
 
 /// Repository-backed MVVM ViewModel for the Bookshelf / Library screen.
@@ -320,8 +382,7 @@ class ShelfViewModel extends ChangeNotifier {
       ..addListener(_onStoreChanged);
     _viewPrefsListenable = _viewPrefs?.listenable
       ?..addListener(_onStoreChanged);
-    _directReaderListenable = _preferences
-        ?.shelfDirectReaderListenable
+    _directReaderListenable = _preferences?.shelfDirectReaderListenable
       ?..addListener(_onStoreChanged);
   }
 
@@ -520,14 +581,17 @@ class ShelfViewModel extends ChangeNotifier {
   bool get allVisibleSelected {
     final entries = visibleEntries;
     return entries.isNotEmpty &&
-        entries.every((entry) => _state.selectedIds.contains(entry.selectionKey));
+        entries.every(
+          (entry) => _state.selectedIds.contains(entry.selectionKey),
+        );
   }
 
   bool get isGroupsReady => _shelfRepository.isGroupsReady;
 
   String groupNameOf(String category) => _shelfRepository.groupNameOf(category);
 
-  String groupOfKey(String contentKey) => _shelfRepository.groupOfKey(contentKey);
+  String groupOfKey(String contentKey) =>
+      _shelfRepository.groupOfKey(contentKey);
 
   String categoryForSheet(ShelfTabScope scope) {
     final raw = _state.rawCategoryForScope(scope);
@@ -567,9 +631,7 @@ class ShelfViewModel extends ChangeNotifier {
 
   void setKindFilter(String? kind) {
     if (kind == _state.kindFilter) return;
-    _emit(
-      _state.copyWith(kindFilter: kind, clearKindFilter: kind == null),
-    );
+    _emit(_state.copyWith(kindFilter: kind, clearKindFilter: kind == null));
   }
 
   Future<void> selectGroup(String groupId) =>
@@ -593,10 +655,7 @@ class ShelfViewModel extends ChangeNotifier {
       );
     } else {
       _emit(
-        _state.copyWith(
-          rawShelfCategory: category,
-          selectedGroupId: resolved,
-        ),
+        _state.copyWith(rawShelfCategory: category, selectedGroupId: resolved),
       );
     }
   }
@@ -765,7 +824,9 @@ class ShelfViewModel extends ChangeNotifier {
       for (final entry in localEntries) {
         try {
           await _shelfRepository.deleteImportedBook(entry.item.id);
-        } catch (_) {}
+        } catch (error, stack) {
+          AppLog.w('shelf', '删除本地书文件失败', error: error, stack: stack);
+        }
       }
       return ShelfRemoveResult(
         removedCount: selected.length,
@@ -909,12 +970,7 @@ class ShelfViewModel extends ChangeNotifier {
     } catch (error, stack) {
       AppLog.w('shelf', '离线缓存扫描失败', error: error, stack: stack);
       if (!_disposed) {
-        _emit(
-          _state.copyWith(
-            cacheScanFailed: true,
-            error: '离线缓存暂不可用',
-          ),
-        );
+        _emit(_state.copyWith(cacheScanFailed: true, error: '离线缓存暂不可用'));
       }
     }
   }
@@ -955,7 +1011,9 @@ class ShelfViewModel extends ChangeNotifier {
             _latestChapterCounts[key] = book.chapters.length;
             changed = true;
           }
-        } catch (_) {}
+        } catch (error) {
+          AppLog.d('shelf', '读取离线目录失败：${item.id} ($error)');
+        }
       }
       if (_disposed) return;
       if (changed && _visible) {

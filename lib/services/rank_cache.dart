@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 
 import '../models/rank.dart';
+import 'app_log.dart';
 
 /// The rank catalogue as previously stored.
 class RankCatalogSnapshot {
@@ -188,6 +189,8 @@ class RankCache {
     _opening = null;
     try {
       await box?.close();
-    } catch (_) {}
+    } catch (error) {
+      AppLog.d('rank-cache', '关闭榜单缓存箱失败：$error');
+    }
   }
 }

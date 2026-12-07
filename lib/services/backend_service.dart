@@ -189,7 +189,9 @@ class BackendService {
     _logWriteQueue = _logWriteQueue.then((_) async {
       try {
         await file.writeAsString('$line\n', mode: FileMode.append);
-      } catch (_) {}
+      } on IOException {
+        // 后端日志文件写入失败不能中断内存日志队列，此处刻意忽略。
+      }
     });
   }
 
@@ -296,7 +298,9 @@ class BackendService {
       _checkGeneration(generation, clock);
       try {
         File(logPath).deleteSync();
-      } catch (_) {}
+      } on FileSystemException {
+        // 首次启动时日志文件可能尚不存在或被占用，忽略即可。
+      }
       _logFile = File(logPath);
 
       final rustTransport = _transport;

@@ -197,7 +197,9 @@ class LogFileStore {
         await _pending;
         try {
           await candidate.close();
-        } catch (_) {}
+        } catch (_) {
+          // 初始化失败后关闭临时日志句柄出错时刻意忽略，避免在日志落盘层触发递归。
+        }
       }
       if (generation == _generation) _startupEntries.clear();
     }
@@ -261,7 +263,9 @@ class LogFileStore {
     await _pending;
     try {
       await writer?.close();
-    } catch (_) {}
+    } catch (_) {
+      // 关闭日志文件句柄时出错刻意忽略，确保清理流程完成且不引发日志递归。
+    }
     _pending = Future<void>.value();
     _dirty = false;
   }
