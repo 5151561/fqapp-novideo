@@ -1,11 +1,10 @@
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/media_item.dart';
-import '../../services/app_theme.dart';
 import '../../services/poster_cache.dart';
 import '../home/home_archive.dart' show einkCoverFilter;
 import '../wenku/wenku_archive.dart' show ArchiveDesign;
@@ -230,10 +229,10 @@ class ShelfCoverImage extends StatelessWidget {
         );
       }
     }
-    Widget result = SizedBox(width: width, height: height, child: art);
-    if (einkModeNotifier.value) {
-      result = ColorFiltered(colorFilter: einkCoverFilter, child: result);
-    }
+    Widget result = ColorFiltered(
+      colorFilter: einkCoverFilter,
+      child: SizedBox(width: width, height: height, child: art),
+    );
     if (radius > 0) {
       result = ClipRRect(
         borderRadius: BorderRadius.circular(radius),

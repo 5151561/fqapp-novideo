@@ -14,7 +14,7 @@ MediaItem _item(String id, {String kind = 'book'}) => MediaItem(
   badge: '12集',
   ep: '',
   kind: kind,
-  tag: MediaTag(text: '爆款', lightColors: ['#FF0000']),
+  tag: const MediaTag(text: '爆款', lightColors: ['#FF0000']),
   intro: '简介 $id',
   categories: const ['都市'],
 );
@@ -125,7 +125,7 @@ void main() {
 
     // v1.0.205 wrote v2 cells before streamLayout existed. Their 385 order may
     // be corrupted, but the flat items and video position are still valid.
-    final box = await Hive.openBox('home_feed_cache_v1');
+    final box = await Hive.openBox<dynamic>('home_feed_cache_v1');
     final raw = Map<String, dynamic>.from(box.get('4') as Map);
     expect(raw['streamLayout'], 1);
     raw.remove('streamLayout');
@@ -169,7 +169,7 @@ void main() {
       await cache.save(7, [_item('a')], hasMore: true);
 
       // Pin the old format: the record on disk carries no `cells` key.
-      final box = await Hive.openBox('home_feed_cache_v1');
+      final box = await Hive.openBox<dynamic>('home_feed_cache_v1');
       final raw = Map<String, dynamic>.from(box.get('7') as Map);
       expect(raw.containsKey('cells'), isFalse);
 
@@ -190,7 +190,7 @@ void main() {
 
     // Rewrite savedAt far into the past through the same box. Hive returns
     // the box singleton the cache already holds, so no reopen is needed.
-    final box = await Hive.openBox('home_feed_cache_v1');
+    final box = await Hive.openBox<dynamic>('home_feed_cache_v1');
     final raw = Map<String, dynamic>.from(box.get('0') as Map);
     raw['savedAt'] =
         DateTime.now().millisecondsSinceEpoch -

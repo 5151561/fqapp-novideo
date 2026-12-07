@@ -1,10 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
@@ -13,6 +11,8 @@ import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 
@@ -130,10 +130,10 @@ void main() {
         );
         await tester.pumpWidget(
           MaterialApp(
-            home: LibraryPage(
+            home: ProviderScope(child: LibraryPage(
               cacheStore: cache,
               connectivity: () async => (online: false, metered: false),
-            ),
+            )),
           ),
         );
         await tester.pumpAndSettle();
@@ -166,12 +166,12 @@ void main() {
       final probe = Completer<({bool online, bool metered})>();
       await tester.pumpWidget(
         MaterialApp(
-          home: LibraryPage(
+          home: ProviderScope(child: LibraryPage(
             cacheStore: cache,
             // 网络探测挂起：本地扫描已经发现三章，不该陪它一起等。
             connectivity: () => probe.future,
             chapterCountLoader: (_) async => _chapters.length,
-          ),
+          )),
         ),
       );
       await tester.pumpAndSettle();
@@ -189,13 +189,13 @@ void main() {
       var count = 2;
       await tester.pumpWidget(
         MaterialApp(
-          home: LibraryPage(
+          home: ProviderScope(child: LibraryPage(
             cacheStore: MemoryChapterCache(),
             connectivity: () async => (online: true, metered: false),
             chapterCountLoader: (_) async => count,
             // 回到前台是否重查由间隔决定；这里验证到期后确实会重查。
             updateCheckInterval: Duration.zero,
-          ),
+          )),
         ),
       );
       await tester.pumpAndSettle();
@@ -216,11 +216,11 @@ void main() {
       var attempts = 0;
       await tester.pumpWidget(
         MaterialApp(
-          home: LibraryPage(
+          home: ProviderScope(child: LibraryPage(
             cacheStore: MemoryChapterCache(),
             connectivity: () async => (online: true, metered: false),
             chapterCountLoader: (_) async => ++attempts,
-          ),
+          )),
         ),
       );
       await tester.pumpAndSettle();
@@ -263,7 +263,7 @@ void main() {
       final pending = Completer<List<Chapter>>();
       await tester.pumpWidget(
         MaterialApp(
-          home: LibraryPage(
+          home: ProviderScope(child: LibraryPage(
             cacheStore: cache,
             readerStore: MemoryReaderStore(
               entry: {
@@ -276,7 +276,7 @@ void main() {
             connectivity: () async => (online: true, metered: false),
             directoryLoader: (_) => pending.future,
             chapterCountLoader: (_) async => 3,
-          ),
+          )),
         ),
       );
       await tester.pumpAndSettle();
@@ -311,11 +311,11 @@ void main() {
       );
       await tester.pumpWidget(
         MaterialApp(
-          home: LibraryPage(
+          home: ProviderScope(child: LibraryPage(
             cacheStore: cache,
             connectivity: () async => (online: false, metered: false),
             chapterCountLoader: (_) async => 3,
-          ),
+          )),
         ),
       );
       await tester.pumpAndSettle();
@@ -338,11 +338,11 @@ void main() {
       );
       await tester.pumpWidget(
         MaterialApp(
-          home: LibraryPage(
+          home: ProviderScope(child: LibraryPage(
             cacheStore: MemoryChapterCache(),
             connectivity: () async => (online: true, metered: false),
             chapterCountLoader: (_) async => 3,
-          ),
+          )),
         ),
       );
       await tester.pumpAndSettle();
@@ -364,7 +364,7 @@ void main() {
       var attempt = 0;
       await tester.pumpWidget(
         MaterialApp(
-          home: LibraryPage(
+          home: ProviderScope(child: LibraryPage(
             cacheStore: cache,
             connectivity: () async => (online: true, metered: false),
             chapterCountLoader: (_) async {
@@ -372,7 +372,7 @@ void main() {
               return 3;
             },
             updateCheckInterval: Duration.zero,
-          ),
+          )),
         ),
       );
       await tester.pumpAndSettle();
@@ -402,14 +402,14 @@ void main() {
       });
       await tester.pumpWidget(
         MaterialApp(
-          home: LibraryPage(
+          home: ProviderScope(child: LibraryPage(
             cacheStore: MemoryChapterCache(),
             connectivity: () async => (online: true, metered: false),
             chapterCountLoader: (id) async {
               if (id == 'failing') throw StateError('network unavailable');
               return 3;
             },
-          ),
+          )),
         ),
       );
       await tester.pumpAndSettle();
@@ -429,12 +429,12 @@ void main() {
       var attempt = 0;
       await tester.pumpWidget(
         MaterialApp(
-          home: LibraryPage(
+          home: ProviderScope(child: LibraryPage(
             cacheStore: MemoryChapterCache(),
             connectivity: () async => (online: true, metered: false),
             chapterCountLoader: (_) =>
                 ++attempt == 1 ? Future.value(2) : pending.future,
-          ),
+          )),
         ),
       );
       await tester.pumpAndSettle();

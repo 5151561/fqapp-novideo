@@ -1,13 +1,12 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_chapter_layout.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
 import 'package:fqapp/widgets/reader/reader_text_selection.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('first cover turn after switching style during a slide drag', (
@@ -265,7 +264,7 @@ Future<ValueNotifier<ReaderPageTurnStyle>> _pumpPager(
     content: ChapterContent(
       blocks: [
         for (var i = 0; i < 60; i++)
-          ChapterParagraph('清晨的风从窗边吹来，带着山间草木的清香。林舟推开木窗。'),
+          const ChapterParagraph('清晨的风从窗边吹来，带着山间草木的清香。林舟推开木窗。'),
       ],
     ),
     spec: ReaderLayoutSpec(

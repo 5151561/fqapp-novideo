@@ -28,11 +28,10 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'src/app_text.dart';
-import 'wenku_archive.dart';
 import 'wenku_glass.dart';
 import 'wenku_theme.dart';
 
@@ -103,8 +102,6 @@ class AppGlassSegments<T extends Object> extends StatelessWidget {
         0,
         keys.indexWhere((key) => key == groupValue),
       );
-      final plain =
-          WenkuTheme.isEinkOf(context) || MediaQuery.highContrastOf(context);
       final radius = height / 2;
       final pillRadius = math.max(0.0, (height - innerPad * 2 - 2.0) / 2);
       return Padding(
@@ -148,7 +145,6 @@ class AppGlassSegments<T extends Object> extends StatelessWidget {
                         child: children[keys[index]]!,
                         selected: index == selectedIndex,
                         disabled: disabledChildren.contains(keys[index]),
-                        plain: plain,
                       ),
                     ),
                 ],
@@ -166,15 +162,12 @@ class AppGlassSegments<T extends Object> extends StatelessWidget {
     required Widget child,
     required bool selected,
     required bool disabled,
-    required bool plain,
   }) {
     final color = selected
         ? (selectedForegroundColor ?? foregroundColor)
         : disabled
         ? foregroundColor.withValues(alpha: .38)
-        : plain
-        ? foregroundColor
-        : foregroundColor.withValues(alpha: .72);
+        : foregroundColor;
     return Semantics(
       button: true,
       selected: selected,
@@ -377,8 +370,6 @@ class _AppGlassSwitchState extends State<AppGlassSwitch> {
     final enabled = widget.onChanged != null;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final highContrast =
-        WenkuTheme.isEinkOf(context) || MediaQuery.highContrastOf(context);
     final active = enabled
         ? widget.activeColor
         : widget.activeColor.withValues(alpha: .4);
@@ -391,11 +382,7 @@ class _AppGlassSwitchState extends State<AppGlassSwitch> {
     final trackColor = _value ? active : inactive;
     final borderColor = _value
         ? active
-        : highContrast
-        ? (enabled ? scheme.outline : scheme.outline.withValues(alpha: .5))
-        : (enabled
-              ? theme.dividerColor
-              : theme.dividerColor.withValues(alpha: .5));
+        : (enabled ? scheme.outline : scheme.outline.withValues(alpha: .5));
     return Semantics(
       label: widget.semanticLabel,
       toggled: _value,
@@ -487,34 +474,9 @@ abstract final class WenkuControls {
     bool haptics = true,
   }) {
     final scheme = Theme.of(context).colorScheme;
-    final tonal = Theme.of(context).extension<WenkuTonalColors>();
-    final eink = WenkuTheme.isEinkOf(context);
-    final highContrast = MediaQuery.highContrastOf(context);
-    final Color active;
-    final Color inactive;
-    final Color thumb;
-    if (eink) {
-      active = scheme.onSurface;
-      inactive = scheme.surface;
-      thumb = value ? scheme.surface : scheme.onSurface;
-    } else {
-      active = highContrast
-          ? const Color(0xFF747474)
-          : tonal?.active ??
-                Color.lerp(
-                  scheme.onSurface,
-                  scheme.surface,
-                  scheme.brightness == Brightness.dark ? .46 : .48,
-                )!;
-      inactive =
-          tonal?.track ??
-          Color.lerp(
-            scheme.surface,
-            scheme.onSurface,
-            scheme.brightness == Brightness.dark ? .16 : .10,
-          )!;
-      thumb = tonal?.thumb ?? ArchiveDesign.milk;
-    }
+    final active = scheme.onSurface;
+    final inactive = scheme.surface;
+    final thumb = value ? scheme.surface : scheme.onSurface;
     return AppGlassSwitch(
       key: key,
       value: value,
@@ -539,10 +501,7 @@ abstract final class WenkuControls {
   }) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    // fqapp e-ink / high contrast: solid ink capsule with inverted text on a
-    // crisp bordered surface.
-    final plain =
-        WenkuTheme.isEinkOf(context) || MediaQuery.highContrastOf(context);
+    // 墨水屏：实心墨色胶囊 + 反白文字，描边清晰。
     return DefaultTextStyle.merge(
       style: TextStyle(
         color: scheme.onSurface,
@@ -559,12 +518,10 @@ abstract final class WenkuControls {
         dense: dense,
         onValueChanged: onValueChanged,
         backgroundColor: scheme.surface,
-        borderColor: plain ? scheme.outline : theme.dividerColor,
-        selectedColor: plain
-            ? scheme.onSurface
-            : scheme.onSurface.withValues(alpha: .10),
+        borderColor: scheme.outline,
+        selectedColor: scheme.onSurface,
         foregroundColor: scheme.onSurface,
-        selectedForegroundColor: plain ? scheme.surface : scheme.onSurface,
+        selectedForegroundColor: scheme.surface,
         animated: !MediaQuery.disableAnimationsOf(context),
       ),
     );

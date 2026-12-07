@@ -1,10 +1,10 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/shuqi_book.dart';
 import 'package:fqapp/pages/search_page.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/search_finders.dart';
 
@@ -109,7 +109,7 @@ void main() {
     final calls = <String>[];
     await tester.pumpWidget(
       MaterialApp(
-        home: SearchPage(
+        home: ProviderScope(child: SearchPage(
           searchLoader:
               (query, {required int tabType, required int offset}) async {
                 return const <SearchTab>[];
@@ -133,7 +133,7 @@ void main() {
               ],
             };
           },
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();
@@ -158,13 +158,13 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: SearchPage(
+        home: ProviderScope(child: SearchPage(
           searchLoader:
               (query, {required int tabType, required int offset}) async {
                 return const <SearchTab>[];
               },
-          shuqiSearchLoader: (key) async => {'source': 'shuqi', 'data': []},
-        ),
+          shuqiSearchLoader: (key) async => {'source': 'shuqi', 'data': <dynamic>[]},
+        )),
       ),
     );
     await tester.pumpAndSettle();
@@ -189,7 +189,7 @@ void main() {
     });
     await tester.pumpWidget(
       MaterialApp(
-        home: SearchPage(
+        home: ProviderScope(child: SearchPage(
           searchLoader:
               (query, {required int tabType, required int offset}) async {
                 return const <SearchTab>[];
@@ -212,7 +212,7 @@ void main() {
               ],
             };
           },
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();

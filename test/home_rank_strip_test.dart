@@ -1,9 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/models/home_cell.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/widgets/home/home_cell_blocks.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The rank block previews one board and lets the strip switch boards in place
 /// (`RankMixContentHolder.K7`: fetch the picked board, swap the preview, stay on

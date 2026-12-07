@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
@@ -15,6 +14,7 @@ import 'package:fqapp/widgets/reader/reader_book_panel.dart';
 import 'package:fqapp/widgets/reader/reader_classic_chrome.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/app_ui_host.dart';
 import 'support/fakes.dart';

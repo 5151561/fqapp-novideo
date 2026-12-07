@@ -1,6 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/models/author_profile.dart';
 import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/comment_reply.dart';
@@ -12,6 +11,7 @@ import 'package:fqapp/pages/rank_page.dart';
 import 'package:fqapp/pages/search_page.dart';
 import 'package:fqapp/services/search_history_store.dart';
 import 'package:fqapp/widgets/detail/detail_reviews.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// In-memory history so the search page never touches the platform store.
 class _MemoryHistory implements SearchHistoryRepository {
@@ -92,13 +92,13 @@ void main() {
       required HotSearchLoader hot,
     }) => tester.pumpWidget(
       MaterialApp(
-        home: SearchPage(
+        home: ProviderScope(child: SearchPage(
           searchLoader: (query, {required tabType, required offset}) async =>
               const [],
           historyStore: _MemoryHistory(),
           suggestLoader: suggest,
           hotSearchLoader: hot,
-        ),
+        )),
       ),
     );
 
@@ -141,7 +141,7 @@ void main() {
       final searched = <String>[];
       await tester.pumpWidget(
         MaterialApp(
-          home: SearchPage(
+          home: ProviderScope(child: SearchPage(
             searchLoader: (query, {required tabType, required offset}) async {
               searched.add(query);
               return const [];
@@ -152,7 +152,7 @@ void main() {
             ],
             hotSearchLoader: () async =>
                 const HotSearch(entries: [HotSearchEntry(title: '热搜词')]),
-          ),
+          )),
         ),
       );
       await tester.pumpAndSettle();

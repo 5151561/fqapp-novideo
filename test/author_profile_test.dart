@@ -142,7 +142,7 @@ void main() {
     test('a profile without a level badge is fine', () {
       final author = AuthorProfile.fromPayload({
         'code': 0,
-        'data': {'user_name': 'x', 'user_title_infos': []},
+        'data': {'user_name': 'x', 'user_title_infos': <dynamic>[]},
       });
       expect(author.level, '');
       expect(author.name, 'x');

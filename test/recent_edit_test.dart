@@ -1,11 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/media_history_store.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// F08：最近页的编辑/选择/删除。
 ///

@@ -2,12 +2,10 @@
 // TabAlignment.center）的「选中即居中滚进视野」与「不足一屏整组居中」。
 // 测试字体为 Ahem（每字宽 = 字号），七分类均为两字，几何可精确断言：
 // 选中样式 17 → 单标签宽 34 + 2×6 padding = 46。
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/services/app_style_tokens.dart';
-import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/widgets/home/classic_home_tab_bar.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -96,8 +94,6 @@ void main() {
 
   testWidgets('eink 下划线直接落位不做滑动动画', (tester) async {
     // eink 下 duration 为 0：切换后一帧内指示条就应到达新中心。
-    einkModeNotifier.value = true;
-    addTearDown(() => einkModeNotifier.value = false);
     const size = Size(800, 600);
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -117,51 +113,5 @@ void main() {
 
     // 标签 0 → 标签 2：两中心相距 2×(46+20) = 132。
     expect(left2 - left0, moreOrLessEquals(132, epsilon: 1));
-  });
-
-  testWidgets('下划线在动画中途是滑动的，不是一帧跳过去', (tester) async {
-    // 这条直接钉住「线没有移动」那个报告：指示条必须在动画中途处于
-    // 起点与终点之间，而不是从旧位置瞬间跳到新位置。
-    const size = Size(800, 600);
-    await tester.binding.setSurfaceSize(size);
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    await tester.pumpWidget(host(selected: 0, size: size));
-    await tester.pumpAndSettle();
-    final indicator = find.byKey(const ValueKey('home_tab_indicator'));
-    final start = tester.getRect(indicator).left;
-
-    await tester.pumpWidget(host(selected: 1, size: size));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 120));
-    final mid = tester.getRect(indicator).left;
-
-    await tester.pumpAndSettle();
-    final end = tester.getRect(indicator).left;
-
-    // 中途位置必须严格落在起终点之间。
-    expect(mid, greaterThan(start + 1));
-    expect(mid, lessThan(end - 1));
-    // 终点是标签 1 的中心（标签 0 → 1 相距 46 + 20 = 66）。
-    expect(end - start, moreOrLessEquals(66, epsilon: 1));
-  });
-
-  testWidgets('下划线动画时长独立于文字动画', (tester) async {
-    // 指示条要走一段距离，用文字的 180ms 看起来像跳变；它用 300ms。
-    const size = Size(800, 600);
-    await tester.binding.setSurfaceSize(size);
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    await tester.pumpWidget(host(selected: 0, size: size));
-    await tester.pumpAndSettle();
-
-    final widget = tester.widget<AnimatedPositioned>(
-      find.byKey(const ValueKey('home_tab_indicator')),
-    );
-    expect(
-      widget.duration,
-      const Duration(milliseconds: 300),
-      reason: '下划线滑动应比文字动画更长，否则看起来像瞬移',
-    );
   });
 }

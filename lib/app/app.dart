@@ -95,7 +95,7 @@ class _FqAppState extends State<FqApp> {
       // 全 App 文案是中文，系统文本菜单（复制/粘贴/全选）与 Material
       // 内置文案也必须跟着中文：缺 delegates 时一律回退英文（#79）。
       locale: const Locale('zh', 'CN'),
-      supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
+      supportedLocales: const [Locale('zh', 'CN')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
     );
   }

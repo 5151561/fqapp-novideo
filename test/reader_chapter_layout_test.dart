@@ -1,13 +1,12 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:fqapp/services/chapter_text_formatter.dart';
-import 'package:fqapp/services/ai_reading/ai_chapter_snapshot.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-
+import 'package:fqapp/services/ai_reading/ai_chapter_snapshot.dart';
+import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/services/text_replacement_engine.dart';
 import 'package:fqapp/widgets/reader/reader_chapter_layout.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -16,7 +15,7 @@ void main() {
     final content = ChapterContent(
       blocks: const [ChapterParagraph('第一段。'), ChapterParagraph('第二段。')],
     );
-    final title = '第一章 山间来信';
+    const title = '第一章 山间来信';
     final layout = _layout(title: title, content: content);
     final snapshot = AiChapterSnapshotBuilder.fromContent(content, title);
 
@@ -45,7 +44,7 @@ void main() {
         ChapterParagraph('第二段。'),
       ],
     );
-    final title = '第一章 山间来信';
+    const title = '第一章 山间来信';
     final layout = _layout(title: title, content: content);
     final snapshot = AiChapterSnapshotBuilder.fromContent(content, title);
     final paragraphs = layout.blocks
@@ -78,7 +77,7 @@ void main() {
         ]),
       },
     );
-    final title = '第一章 山间来信';
+    const title = '第一章 山间来信';
     final layout = _layout(
       title: title,
       content: source,
@@ -131,7 +130,7 @@ void main() {
       // (_AutoScaleInlineWidget), so the unscaled indent span paints at
       // indent * scale and must keep matching the measured placeholder at any
       // system text scale — the suite previously only exercised scales >= 1.0.
-      final scale = 0.85;
+      const scale = 0.85;
       final layout = _layout(scale: scale);
       final spec = layout.spec;
       for (final block in layout.blocks) {

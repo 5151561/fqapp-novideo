@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../services/ai_reading/ai_models.dart';
 import '../../../services/ai_reading/ai_settings.dart';
@@ -72,7 +72,7 @@ class _AiRatePageState extends State<AiRatePage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
-                AiInfoCard(
+                const AiInfoCard(
                   title: '按百万 token 计价',
                   body: '未配置费率的请求仍统计 Token 和请求次数，但费用保持未知，不计入费用上限。',
                   icon: Icons.info_outline,

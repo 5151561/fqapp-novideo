@@ -11,8 +11,8 @@
 // classic presentation, so both styles share the same callbacks.
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/text_replacement_rule.dart';
 import '../services/chapter_text_formatter.dart';

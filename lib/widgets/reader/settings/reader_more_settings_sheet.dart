@@ -1,11 +1,11 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../services/reader_preferences.dart';
 import '../reader_tap_zone_sheet.dart';
 import 'reader_settings_state.dart';
-import 'reader_typography_settings.dart';
 import 'reader_settings_widgets.dart';
+import 'reader_typography_settings.dart';
 
 /// Actions that close both settings sheets before opening their destination.
 enum ReaderMoreSettingsResult { textReplacement }

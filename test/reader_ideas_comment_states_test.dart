@@ -1,11 +1,11 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/chapter_ideas.dart';
 import 'package:fqapp/models/comment_reply.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_ideas_sheet.dart';
 import 'package:fqapp/widgets/reader/reader_theme.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 ChapterIdeas _ideas() => ChapterIdeas.fromPayload(const {
@@ -179,7 +179,7 @@ void main() {
     testWidgets('短评论不出现展开入口', (tester) async {
       await _pumpSheet(
         tester,
-        comments: [BookComment(id: 'c1', text: '短评')],
+        comments: [const BookComment(id: 'c1', text: '短评')],
       );
 
       expect(find.text('展开'), findsNothing);
@@ -189,7 +189,7 @@ void main() {
     testWidgets('服务端标记折叠时先折起并标注', (tester) async {
       await _pumpSheet(
         tester,
-        comments: [BookComment(id: 'c1', text: '短评', collapsedByServer: true)],
+        comments: [const BookComment(id: 'c1', text: '短评', collapsedByServer: true)],
       );
 
       expect(find.text('已为你折叠该评论'), findsOneWidget);
@@ -202,7 +202,7 @@ void main() {
       await _pumpSheet(
         tester,
         comments: [
-          BookComment(id: 'c1', text: '不该展示的正文', hiddenByPermission: true),
+          const BookComment(id: 'c1', text: '不该展示的正文', hiddenByPermission: true),
         ],
       );
 
@@ -215,7 +215,7 @@ void main() {
     testWidgets('回复渲染「回复 @昵称：」并使用 mention 位', (tester) async {
       await _pumpSheet(
         tester,
-        comments: [BookComment(id: 'c1', text: '主评论', replyCount: 1)],
+        comments: [const BookComment(id: 'c1', text: '主评论', replyCount: 1)],
         replies: const CommentReplyPage(
           replies: [CommentReply(id: 'r1', text: '收到', replyToUserName: '乙')],
           totalCount: 1,

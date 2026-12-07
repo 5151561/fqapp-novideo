@@ -1,10 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/pages/about_page.dart';
 import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/widgets/settings/settings_widgets.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 关于页改版后的结构与交互：全部信息行齐备、版本行点按复制、开源许可
 /// 打开框架许可页、微信赞赏打开赞赏码弹窗。
@@ -123,36 +123,5 @@ void main() {
       (image.image as AssetImage).assetName,
       'assets/images/wechat_reward.png',
     );
-  });
-
-  testWidgets('墨水屏下 logo 不投彩色阴影，浅色仍保留', (tester) async {
-    final original = einkModeNotifier.value;
-    addTearDown(() => einkModeNotifier.value = original);
-    tester.view.devicePixelRatio = 1.0;
-    tester.view.physicalSize = const Size(800, 1800);
-    addTearDown(tester.view.reset);
-
-    Future<BoxDecoration> logoDecoration() async {
-      final eink = einkModeNotifier.value;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.createTheme(Brightness.light, einkMode: eink),
-          // 用 key 强制换一棵新树：同一页面在两种主题间切换时，const 子树
-          // 可能复用旧 element，测不到重建后的配色。
-          home: AboutPage(key: ValueKey('about-$eink')),
-        ),
-      );
-      await tester.pump();
-      final plate = tester.widget<Container>(
-        find.byKey(const ValueKey('about-logo-plate')),
-      );
-      return plate.decoration! as BoxDecoration;
-    }
-
-    einkModeNotifier.value = true;
-    expect((await logoDecoration()).boxShadow, isNull);
-
-    einkModeNotifier.value = false;
-    expect((await logoDecoration()).boxShadow, isNotEmpty);
   });
 }

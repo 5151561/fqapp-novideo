@@ -1,11 +1,7 @@
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/main.dart';
 import 'package:fqapp/models/homepage_page.dart';
 import 'package:fqapp/pages/home_provider.dart';
@@ -13,17 +9,26 @@ import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_group_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
-import 'package:fqapp/services/shell_visibility.dart';
 import 'package:fqapp/services/tablet_preferences.dart';
 import 'package:fqapp/ui/features/shell/app_shell_scaffold.dart';
-import 'package:fqapp/widgets/tablet_layout.dart';
+import 'package:fqapp/ui/features/shell/shell_visibility.dart';
 import 'package:fqapp/widgets/shell_dock.dart';
+import 'package:fqapp/widgets/tablet_layout.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Reads the active branch index from [AppShellScaffold]'s [StatefulNavigationShell].
 int rootTab(WidgetTester tester) {
   final shell = tester.widget<AppShellScaffold>(find.byType(AppShellScaffold));
   return shell.navigationShell.currentIndex;
 }
+
+/// 壳层发给下面页面的「当前可见 tab」（派生状态，见 shellVisibleTabProvider）。
+int? _shellVisibleTab(WidgetTester tester) => ProviderScope.containerOf(
+  tester.element(find.byType(StatefulNavigationShell)),
+).read(shellVisibleTabProvider);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -81,7 +86,7 @@ void main() {
     await tester.tap(find.descendant(of: rail, matching: find.text('书架')));
     await tester.pumpAndSettle();
     expect(rootTab(tester), 1);
-    expect(shellVisibleTab.value, 1);
+    expect(_shellVisibleTab(tester), 1);
     expect(tester.takeException(), isNull);
 
     tester.view.physicalSize = const Size(500, 768);

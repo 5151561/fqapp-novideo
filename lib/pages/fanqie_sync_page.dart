@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/fanqie_sync_api.dart';
 import '../services/fanqie_sync_service.dart';
-import '../widgets/home/home_design.dart';
 
 void _snackOf(BuildContext context, String message) {
   if (!context.mounted) return;
@@ -19,7 +18,7 @@ Future<void> fanqieLogin(BuildContext context) async {
   try {
     final ok = await FanqieSync.instance.login(
       dark: Theme.of(context).brightness == Brightness.dark,
-      eink: HomePalette.of(context).eink,
+      eink: true,
     );
     if (context.mounted) {
       _snackOf(context, ok ? '已登录番茄账号，正在同步书架和进度' : '未完成登录');

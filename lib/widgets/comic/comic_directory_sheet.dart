@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/media_item.dart';
 import '../home/home_design.dart';
@@ -102,7 +102,7 @@ class _ChapterRow extends StatelessWidget {
             color: selected ? palette.soft : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
             // 墨水屏 soft 也是白，光靠底色看不出选中；补一圈黑描边。
-            border: selected && palette.eink
+            border: selected
                 ? Border.all(color: palette.line, width: 1)
                 : null,
           ),

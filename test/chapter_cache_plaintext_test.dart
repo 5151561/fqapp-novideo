@@ -2,11 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/legacy_encrypted_hive_migration.dart';
 import 'package:fqapp/services/secure_key_provider.dart';
+import 'package:hive_ce/hive.dart';
 
 void main() {
   late Directory directory;

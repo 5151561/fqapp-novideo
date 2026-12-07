@@ -11,8 +11,8 @@ import 'ai_client.dart';
 import 'ai_credentials.dart';
 import 'ai_models.dart';
 import 'ai_prompt.dart';
-import 'ai_request_foreground.dart';
 import 'ai_protocol.dart';
+import 'ai_request_foreground.dart';
 import 'ai_settings.dart';
 import 'ai_store.dart';
 
@@ -261,7 +261,7 @@ class AiCoordinator {
         : Future.any<void>([foregroundAbort, cancelTrigger]);
 
     var aborted = false;
-    abortTrigger?.then((_) => aborted = true);
+    unawaited(abortTrigger?.then((_) => aborted = true));
 
     try {
       while (true) {

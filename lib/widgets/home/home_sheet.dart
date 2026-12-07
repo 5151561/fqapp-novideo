@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'home_design.dart';
 
@@ -57,9 +57,7 @@ class HomeSheetFrame extends StatelessWidget {
         MediaQuery.paddingOf(context).bottom;
     return AnimatedContainer(
       // 墨水屏：插值动画会留残影，面板直接跳变。
-      duration: palette.eink
-          ? Duration.zero
-          : const Duration(milliseconds: 160),
+      duration: Duration.zero,
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * maxHeightFactor,
       ),

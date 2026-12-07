@@ -155,7 +155,7 @@ class RankBoard {
       hasMore: map['hasMore'] == true,
       entries: rawEntries is List
           ? List.unmodifiable(
-              rawEntries.whereType<Map>().map(
+              rawEntries.whereType<Map<dynamic, dynamic>>().map(
                 (entry) => RankEntry.fromJson(Map<String, dynamic>.from(entry)),
               ),
             )

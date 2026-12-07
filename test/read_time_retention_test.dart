@@ -1,10 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fqapp/services/library_store.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import 'package:fqapp/services/library_store.dart';
 
 void main() {
   late Directory directory;
@@ -154,7 +153,7 @@ void main() {
     final store = LibraryStore.instance;
     await store.addHistory({'id': 'lonely', 'kind': 'audio', 'position': 1});
     await store.addHistory({'id': 'lonely', 'kind': 'book', 'position': 2});
-    expect(Hive.box('read_time').length, 0);
+    expect(Hive.box<dynamic>('read_time').length, 0);
   });
 
   test(
@@ -241,7 +240,7 @@ void main() {
       // the scoped key, which writes a second read-time record.
       await store.addHistory({'id': 'shared', 'kind': 'book', 'position': 2});
 
-      expect(Hive.box('read_time').length, lessThanOrEqualTo(1));
+      expect(Hive.box<dynamic>('read_time').length, lessThanOrEqualTo(1));
     },
   );
 }

@@ -274,7 +274,7 @@ class _AiPromptCandidatePageState extends State<AiPromptCandidatePage> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
         if (_candidates.isEmpty)
-          AiInfoCard(
+          const AiInfoCard(
             title: '还没有候选',
             body: '用反馈生成或手动创建草稿。',
             icon: Icons.article_outlined,
@@ -438,18 +438,10 @@ class _AiPromptCandidatePageState extends State<AiPromptCandidatePage> {
       _DiffKind.remove => '−',
       _DiffKind.same => ' ',
     };
-    final background = palette.eink
-        ? null
-        : switch (line.kind) {
-            _DiffKind.add => const Color(0x10557A46),
-            _DiffKind.remove => const Color(0x109C3D33),
-            _DiffKind.same => null,
-          };
     final textColor = line.kind == _DiffKind.remove
         ? palette.muted
         : palette.ink;
     return Container(
-      color: background,
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

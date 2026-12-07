@@ -1,9 +1,9 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/ui/core/eink/eink_loading.dart';
 import 'package:fqapp/widgets/search/classic_search_discovery.dart';
 import 'package:fqapp/widgets/search/search_media_tile.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _scoreThresholds = <double>[0, 8, 9];
 

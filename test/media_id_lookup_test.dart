@@ -47,7 +47,7 @@ void main() {
           if (request.url.path.endsWith('/detail')) {
             return switch (unavailable) {
               'http404' => json({}, 404),
-              'empty' => json({'code': 0, 'data': {}}),
+              'empty' => json({'code': 0, 'data': <dynamic, dynamic>{}}),
               _ => json({}, 500),
             };
           }
@@ -80,7 +80,7 @@ void main() {
         return json({
           'code': 101104,
           'message': 'BOOK_NOT_EXIST_ERROR',
-          'data': {},
+          'data': <dynamic, dynamic>{},
         });
       });
       addTearDown(transport.close);

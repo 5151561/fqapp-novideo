@@ -1,7 +1,8 @@
-import '../../tablet_layout.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
+
+import '../../tablet_layout.dart';
 
 /// One geometry for the capsule, its gesture gutter and scroll clearance.
 abstract final class DockLayout {

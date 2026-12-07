@@ -31,7 +31,7 @@ class FanqieLibraryImport {
       resource == 'shelf_info' ||
       resource == 'folder_detail';
 
-  static bool _isDeleted(Map raw) =>
+  static bool _isDeleted(Map<dynamic, dynamic> raw) =>
       raw['is_delete'] == true || raw['is_delete'] == 1;
 
   void addSource(Map<String, dynamic> source) {
@@ -142,9 +142,9 @@ class FanqieLibraryImport {
     }
   }
 
-  bool _novel(Map raw) => raw['book_type']?.toString() == '0';
+  bool _novel(Map<dynamic, dynamic> raw) => raw['book_type']?.toString() == '0';
 
-  Map<String, dynamic>? _include(Map raw) {
+  Map<String, dynamic>? _include(Map<dynamic, dynamic> raw) {
     final id = _id(raw['book_id_str']) ?? _id(raw['book_id']);
     if (id == null) return null;
     final record = _books.putIfAbsent(
@@ -164,7 +164,7 @@ class FanqieLibraryImport {
     return record;
   }
 
-  void _metadata(Map raw) {
+  void _metadata(Map<dynamic, dynamic> raw) {
     final id = _id(raw['book_id']);
     // Metadata alone is not proof of a shelf/history relationship.
     if (id == null) return;
@@ -172,7 +172,7 @@ class FanqieLibraryImport {
     if (record != null) _fill(record, raw);
   }
 
-  void _fill(Map<String, dynamic> record, Map raw) {
+  void _fill(Map<String, dynamic> record, Map<dynamic, dynamic> raw) {
     for (final field in {
       'title': 'book_name',
       'cover': 'thumb_url',
@@ -219,7 +219,7 @@ class FanqieLibraryImport {
       },
   ];
 
-  static int _time(Map raw) {
+  static int _time(Map<dynamic, dynamic> raw) {
     final ms = int.tryParse('${raw['read_timestamp_ms']}') ?? 0;
     final seconds = int.tryParse('${raw['read_timestamp']}') ?? 0;
     final time = ms > 0 ? ms : seconds * 1000;

@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
+import 'package:hive_ce/hive.dart';
 
 void main() {
   late Directory directory;
@@ -34,7 +34,7 @@ void main() {
         1,
       );
       expect(
-        Hive.box('chapter_cache_catalog_v1').containsKey('book:y'),
+        Hive.box<dynamic>('chapter_cache_catalog_v1').containsKey('book:y'),
         isTrue,
       );
     },
@@ -55,7 +55,7 @@ void main() {
       final store = ChapterCacheStore(maxEntries: 1);
       await store.saveBook(_book('a'));
       await store.saveBook(_book('b'));
-      final box = Hive.box('chapter_cache_catalog_v1');
+      final box = Hive.box<dynamic>('chapter_cache_catalog_v1');
       expect(box.containsKey('book:a'), isFalse);
       expect(box.containsKey('book:b'), isTrue);
     },
@@ -64,7 +64,7 @@ void main() {
   test('stale catalogue-only records are aged out', () async {
     final store = ChapterCacheStore();
     await store.books();
-    final box = Hive.box('chapter_cache_catalog_v1');
+    final box = Hive.box<dynamic>('chapter_cache_catalog_v1');
     await box.put('book:stale', {
       'id': 'stale',
       'title': '旧书',
@@ -85,7 +85,7 @@ void main() {
     await _write(store, 'x', '1', 'x-one');
     await _write(store, 'x', '2', 'x-two');
     await _write(store, 'x', '3', 'x-three');
-    expect(Hive.box('chapter_cache_catalog_v1').containsKey('book:a'), isTrue);
+    expect(Hive.box<dynamic>('chapter_cache_catalog_v1').containsKey('book:a'), isTrue);
   });
 }
 

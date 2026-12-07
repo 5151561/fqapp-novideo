@@ -22,7 +22,7 @@ void main() {
     final transport = MockClient((request) async {
       paths.add(request.url.path);
       return http.Response.bytes(
-        utf8.encode(jsonEncode({'code': 0, 'data': {}})),
+        utf8.encode(jsonEncode({'code': 0, 'data': <dynamic, dynamic>{}})),
         200,
       );
     });

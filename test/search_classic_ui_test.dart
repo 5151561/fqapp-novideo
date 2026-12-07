@@ -1,9 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/search_discovery.dart';
 import 'package:fqapp/pages/detail_page.dart';
@@ -15,6 +13,8 @@ import 'package:fqapp/widgets/home/home_media_card.dart';
 import 'package:fqapp/widgets/search/classic_search_content_toolbar.dart';
 import 'package:fqapp/widgets/search/classic_search_result_row.dart';
 import 'package:fqapp/widgets/search/classic_search_scope_bar.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/app_ui_host.dart';
 import 'support/search_finders.dart';
@@ -35,7 +35,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       _host(
-        SearchPage(
+        ProviderScope(child: SearchPage(
           initialQuery: '测试',
           searchLoader: _loader((query, {required tabType, required offset}) {
             return [
@@ -46,7 +46,7 @@ void main() {
               ),
             ];
           }),
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();
@@ -81,7 +81,7 @@ void main() {
     final shuqiCalls = <String>[];
     await tester.pumpWidget(
       _host(
-        SearchPage(
+        ProviderScope(child: SearchPage(
           initialQuery: '测试',
           searchLoader: _loader((query, {required tabType, required offset}) {
             requests.add((query, tabType, offset));
@@ -97,7 +97,7 @@ void main() {
             shuqiCalls.add(query);
             return _shuqiPayload('书旗作品');
           },
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();
@@ -142,7 +142,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       _host(
-        SearchPage(
+        ProviderScope(child: SearchPage(
           initialQuery: '评分',
           searchLoader: _loader((query, {required tabType, required offset}) {
             return [
@@ -156,7 +156,7 @@ void main() {
               ),
             ];
           }),
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();
@@ -183,7 +183,7 @@ void main() {
     final keywords = <String>[];
     await tester.pumpWidget(
       _host(
-        SearchPage(
+        ProviderScope(child: SearchPage(
           initialQuery: 'ID: 1984',
           idSearchLoader: (id) async {
             ids.add(id);
@@ -199,7 +199,7 @@ void main() {
               ),
             ];
           }),
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();
@@ -223,7 +223,7 @@ void main() {
     final offsets = <int>[];
     await tester.pumpWidget(
       _host(
-        SearchPage(
+        ProviderScope(child: SearchPage(
           initialQuery: '分页',
           searchLoader: _loader((query, {required tabType, required offset}) {
             offsets.add(offset);
@@ -236,7 +236,7 @@ void main() {
               ),
             ];
           }),
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();
@@ -255,7 +255,7 @@ void main() {
     final requests = <(String, int)>[];
     await tester.pumpWidget(
       _host(
-        SearchPage(
+        ProviderScope(child: SearchPage(
           initialQuery: '旧',
           searchLoader:
               (query, {required int tabType, required int offset}) async {
@@ -279,7 +279,7 @@ void main() {
                   ),
                 ];
               },
-        ),
+        )),
       ),
     );
     // 第 2 页一直未返回，加载圈会持续动画，不能等 pumpAndSettle。
@@ -315,7 +315,7 @@ void main() {
     final queries = <String>[];
     await tester.pumpWidget(
       _host(
-        SearchPage(
+        ProviderScope(child: SearchPage(
           historyStore: _MemoryHistory(['修仙', '夜行司']),
           suggestLoader: (query) async => const [
             SearchSuggestion(text: '修仙小说'),
@@ -336,7 +336,7 @@ void main() {
               ),
             ];
           }),
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();
@@ -376,7 +376,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       _host(
-        SearchPage(
+        ProviderScope(child: SearchPage(
           initialQuery: '测试',
           searchLoader: _loader((query, {required tabType, required offset}) {
             return [
@@ -387,7 +387,7 @@ void main() {
               ),
             ];
           }),
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();
@@ -411,7 +411,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       _host(
-        SearchPage(
+        ProviderScope(child: SearchPage(
           hotSearchLoader: () async =>
               const HotSearch(entries: [HotSearchEntry(title: '热搜词')]),
           searchLoader: _loader((query, {required tabType, required offset}) {
@@ -423,7 +423,7 @@ void main() {
               ),
             ];
           }),
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();

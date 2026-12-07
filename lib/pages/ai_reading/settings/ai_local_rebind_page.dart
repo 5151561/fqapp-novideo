@@ -377,8 +377,8 @@ class _AiLocalRebindPageState extends State<AiLocalRebindPage> {
                   ),
                 ],
                 if (_bindings.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 16),
+                  const Padding(
+                    padding: EdgeInsets.only(top: 16),
                     child: AiInfoCard(
                       title: '没有待处理记录',
                       body: '恢复本地书备份后，旧反馈和本书提示词会出现在这里。',

@@ -1,9 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/widgets/bookshelf_card.dart';
 import 'package:fqapp/widgets/shelf/shelf_design.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   test('每种内容类型都有中文标签', () {

@@ -1,14 +1,8 @@
 // Restored from fqapp-backup@f329399 (issue #288), RootShell bottom navigation.
 // Only presentation is copied; selection and the retained tabs stay in RootShell.
-import 'dart:math' show cos, exp, sin, sqrt;
-
 import 'package:flutter/gestures.dart' show DragStartBehavior;
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter_lucide/flutter_lucide.dart';
-
-import '../services/app_theme.dart';
-import 'home/home_design.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ClassicShellDock extends StatefulWidget {
   const ClassicShellDock({
@@ -48,24 +42,6 @@ class _ClassicShellDockState extends State<ClassicShellDock> {
   /// 沿甩动方向至少前进一格（对齐 PageView 的 pageSnapping 语义）。
   static const _flingVelocity = 600.0;
 
-  /// 欠阻尼弹簧（damped harmonic oscillator，闭式解驱动）：ζ < 1 时
-  /// 高亮冲过目标再振荡归位，松手回弹有真实的“橡皮筋”手感，取代旧的
-  /// 单调指数逼近（无过冲、观感过于简单）。每帧按实际帧间隔 dt 推进
-  /// 解析解，任何刷新率下轨迹一致；dt 封顶使长阻塞（掉帧）时动画暂停
-  /// 在当前位置、恢复后续滑，绝不按累计时间跳到终点。ω₀ = 22 rad/s →
-  /// 振荡周期 ≈ 285ms，主收敛段与页面 260ms easeOutCubic 协调。
-  static const _springOmega = 22.0; // 自然频率（rad/s）
-
-  /// 拖动松手（回弹 / 甩动交接 / 指针取消）：低阻尼，过冲 ≈ 16%，
-  /// 回弹明显、有弹性。
-  static const _dragZeta = 0.5;
-
-  /// 点击 / 页面侧切换：较高阻尼，过冲 ≈ 4%，灵动但不抢页面滑动的戏。
-  static const _switchZeta = 0.72;
-
-  /// 单步 dt 上限（秒）：帧间隔超过它时按它推进，长掉帧等效暂停。
-  static const _maxSpringStep = 1 / 30;
-
   /// 单项理想宽度与 dock 总宽上限：手机上内容区自然宽度就是
   /// 4 × 90 + 8 = 368；平板 / 桌面封顶后居中，不再整行拉伸（对齐
   /// GlassDock 的固定宽度策略）。窄屏自适应收缩。
@@ -78,28 +54,6 @@ class _ClassicShellDockState extends State<ClassicShellDock> {
     (LucideIcons.circle_user_round, '我的'),
   ];
 
-  /// 背景块的连续项序号（欠阻尼弹簧驱动，松手回弹带过冲）。
-  final ValueNotifier<double> _selection = ValueNotifier(0);
-
-  /// 弹簧 Ticker：每帧触发 [_onSpringTick]，用 delta-time 推进，
-  /// 任何刷新率下收敛时间一致。直接创建（不经
-  /// SingleTickerProviderStateMixin），不受 TickerMode 静音管控：
-  /// dock 始终可见，动画不应被页面侧的 TickerMode 切换冻住。
-  late final Ticker _springTicker;
-  double _springTarget = 0;
-  double _springVelocity = 0; // 项/秒
-  double _springZeta = _switchZeta; // 当前阻尼比（拖动 / 切换两档）
-  bool _springActive = false;
-
-  /// 上一帧回调的累计时长。Ticker 传入的是自 start() 起的累计时间而非
-  /// 帧间隔，须差分得到真实 dt；每次重启弹簧（[_settleTo]）时清零。
-  Duration _lastElapsed = Duration.zero;
-
-  /// 拖动松手后的归位速度（项/秒）。弹簧不在松手时启动：先定格在跟手
-  /// 位置，等 selectedIndex 回流（didUpdateWidget）时与页面滑动同帧
-  /// 启动并交接速度，避免页面首次挂载阻塞时高亮冻在中途。
-  double? _pendingVelocity;
-
   /// 拖动中相对选中项中心的像素偏移；null = 未在拖动。用 ValueNotifier
   /// 驱动背景层重绘，拖动不触发整条 dock rebuild。
   final ValueNotifier<double?> _dragDx = ValueNotifier(null);
@@ -107,97 +61,17 @@ class _ClassicShellDockState extends State<ClassicShellDock> {
 
   double get _itemWidth => _contentWidth / _items.length;
 
-  /// 背景块当前应处的连续项序号：拖动中跟手；弹簧活跃 / 松手定格时取
-  /// [_selection].value；已落位时取精确整数（避免像素级断言失败）。
+  /// 背景块当前应处的连续项序号：拖动中跟手，其余时候就是选中项。
+  ///
+  /// 墨水屏没有归位动画：松手 / 切换都直接落位，动画帧在墨水屏上只会
+  /// 留下一串残影。
   double _continuousSelection() {
     final drag = _dragDx.value;
-    if (drag != null) {
-      return widget.selectedIndex + drag / _itemWidth;
-    }
-    if (_springActive || _pendingVelocity != null) {
-      return _selection.value;
-    }
+    if (drag != null) return widget.selectedIndex + drag / _itemWidth;
     return widget.selectedIndex.toDouble();
   }
 
-  /// 弹簧每帧回调：欠阻尼谐振子闭式解按实际帧间隔 dt 推进。
-  /// x(t) = e^(−ζω₀·t)·(A·cos ωd·t + B·sin ωd·t)，A = x₀，
-  /// B = (v₀ + ζω₀·x₀)/ωd；对任意 dt 精确成立，刷新率无关，
-  /// 掉帧（dt 封顶）时暂停在当前位置、恢复后平滑续滑。
-  void _onSpringTick(Duration elapsed) {
-    var dt = (elapsed - _lastElapsed).inMicroseconds / 1e6;
-    _lastElapsed = elapsed;
-    if (dt <= 0) return;
-    if (dt > _maxSpringStep) dt = _maxSpringStep;
-    final x = _selection.value - _springTarget;
-    final v = _springVelocity;
-    if (x.abs() < 0.002 && v.abs() < 0.002) {
-      _selection.value = _springTarget;
-      _springActive = false;
-      _springTicker.stop();
-      return;
-    }
-    final sigma = _springZeta * _springOmega;
-    final wd = _springOmega * sqrt(1 - _springZeta * _springZeta);
-    final decay = exp(-sigma * dt);
-    final cosD = cos(wd * dt);
-    final sinD = sin(wd * dt);
-    final b = (v + sigma * x) / wd;
-    _selection.value = _springTarget + decay * (x * cosD + b * sinD);
-    _springVelocity =
-        decay * ((wd * b - sigma * x) * cosD - (wd * x + sigma * b) * sinD);
-  }
-
-  /// 从 [from]（可带初速 [velocity]，单位：项/秒）弹簧滑到 [to]；
-  /// [zeta] 选阻尼比（拖动回弹用 [_dragZeta]，点击切换用 [_switchZeta]）。
-  /// eink / 系统减弱动态效果不做动画，直接定位。
-  void _settleTo(
-    double from,
-    double to,
-    double velocity, {
-    double zeta = _switchZeta,
-  }) {
-    // Ticker.start() 不能作用于活跃 Ticker（debug 下抛 "started twice"）：
-    // 先 stop 复位内部 _startTime 再重启，同时清零 dt 差分基准。
-    _springTicker.stop();
-    _lastElapsed = Duration.zero;
-    // eink 与系统「减弱动态效果」同走无动画分支：直接落位，与全库
-    // 动画按 disableAnimations 降级的约定一致。
-    if (einkModeNotifier.value || MediaQuery.disableAnimationsOf(context)) {
-      _springActive = false;
-      _selection.value = to;
-      return;
-    }
-    _selection.value = from;
-    _springTarget = to;
-    _springVelocity = velocity; // 项/秒
-    _springZeta = zeta;
-    _springActive = true;
-    _springTicker.start();
-  }
-
-  void _handleTap(int index) {
-    // tap 只转发选择：背景保持在当前位置，弹簧由 selectedIndex 回流
-    // （didUpdateWidget）驱动。RootShell 会先把首次访问的目标页挂载完，
-    // 再让背景与 PageView 同帧启动滑动——页面构建不会冻住滑动中的
-    // 高亮。重复点当前 tab 的回顶也由页面侧处理，这里原样转发。
-    widget.onSelected(index);
-  }
-
-  void _handleDragStart(DragStartDetails details) {
-    // 弹簧滑动中途被抓住：以当前连续位置为拖动种子，避免高亮瞬移回
-    // 选中项中心再跟手。
-    final continuous = _continuousSelection();
-    final min = -widget.selectedIndex * _itemWidth;
-    final max = (_items.length - 1 - widget.selectedIndex) * _itemWidth;
-    _springTicker.stop();
-    _springActive = false;
-    _pendingVelocity = null;
-    _dragDx.value = ((continuous - widget.selectedIndex) * _itemWidth).clamp(
-      min,
-      max,
-    );
-  }
+  void _handleDragStart(DragStartDetails details) => _dragDx.value = 0;
 
   void _handleDragUpdate(DragUpdateDetails details) {
     final current = _dragDx.value;
@@ -214,94 +88,30 @@ class _ClassicShellDockState extends State<ClassicShellDock> {
     _dragDx.value = null;
     final velocity = details.velocity.pixelsPerSecond.dx;
     // 目标 = 拖动停下的连续位置就近取整：拖过几项就落几项（跨页拖动）。
-    final continuous = widget.selectedIndex + dx / _itemWidth;
-    var target = continuous.round();
+    var target = (widget.selectedIndex + dx / _itemWidth).round();
     // 甩动：位移没过项中心时，沿甩动方向至少前进一格。
     if (target == widget.selectedIndex && velocity.abs() >= _flingVelocity) {
       target += velocity > 0 ? 1 : -1;
     }
     target = target.clamp(0, _items.length - 1);
-    if (target != widget.selectedIndex) {
-      // 切页：定格在松手的连续位置，速度留给 selectedIndex 回流时的
-      // 弹簧（didUpdateWidget），与页面滑动过渡同帧启动。
-      _selection.value = continuous;
-      _pendingVelocity = velocity / _itemWidth;
-      widget.onSelected(target);
-    } else {
-      // 回弹 / 原地：没有页面切换与挂载开销，立即自己收尾（带松手
-      // 速度，低阻尼橡皮筋回弹）。
-      _settleTo(
-        continuous,
-        target.toDouble(),
-        velocity / _itemWidth,
-        zeta: _dragZeta,
-      );
-    }
+    if (target != widget.selectedIndex) widget.onSelected(target);
   }
 
-  void _handleDragCancel() {
-    final dx = _dragDx.value;
-    if (dx == null) return;
-    // 指针被系统取消（来电、系统手势打断等）：复位拖动并弹回当前选中项，
-    // 避免高亮永久停在偏移位置、且后续 didUpdateWidget 被拖动守卫跳过。
-    final continuous = widget.selectedIndex + dx / _itemWidth;
-    _dragDx.value = null;
-    _settleTo(continuous, widget.selectedIndex.toDouble(), 0, zeta: _dragZeta);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _selection.value = widget.selectedIndex.toDouble();
-    _springTicker = Ticker(_onSpringTick);
-  }
-
-  @override
-  void didUpdateWidget(ClassicShellDock oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.selectedIndex != oldWidget.selectedIndex &&
-        _dragDx.value == null) {
-      // 页面侧回流：从当前显示位置弹簧滑向新选中项，与页面的
-      // 滑动过渡同帧启动；拖动松手把速度交接给这次弹簧，并沿用
-      // 拖动的低阻尼（交接后的落位同样带弹性），点击切换用高阻尼。
-      final fromDrag = _pendingVelocity != null;
-      final velocity = _pendingVelocity ?? 0;
-      _pendingVelocity = null;
-      _settleTo(
-        _selection.value,
-        widget.selectedIndex.toDouble(),
-        velocity,
-        zeta: fromDrag ? _dragZeta : _switchZeta,
-      );
-    }
-  }
+  /// 指针被系统取消（来电、系统手势打断等）：复位拖动，高亮回到选中项。
+  void _handleDragCancel() => _dragDx.value = null;
 
   @override
   void dispose() {
-    _springTicker.dispose();
-    _selection.dispose();
     _dragDx.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final glassDark = palette.dark;
-    final eink = einkModeNotifier.value;
-    final surfaceColor = eink
-        ? Colors.white
-        : glassDark
-        ? const Color(0xFF161619)
-        : Colors.white;
-    final borderColor = eink
-        ? Colors.black
-        : glassDark
-        ? Colors.white.withValues(alpha: .16)
-        : Theme.of(context).dividerColor;
-    final indicatorColor = eink
-        ? Colors.black
-        : HomePalette.accent.withValues(alpha: glassDark ? .20 : .12);
+    // 纯黑白：白底、黑描边、黑色选中块，没有阴影也没有半透明。
+    const surfaceColor = Colors.white;
+    const borderColor = Colors.black;
+    const indicatorColor = Colors.black;
     final borderRadius = BorderRadius.circular(_dockRadius);
     final navBar = SizedBox(
       key: const ValueKey('classic-navigation-bar'),
@@ -315,10 +125,10 @@ class _ClassicShellDockState extends State<ClassicShellDock> {
             return Stack(
               children: [
                 // 全局唯一的浮动高亮块：拖动时 ValueNotifier 逐帧驱动位移，
-                // 松手 / 切换时走欠阻尼弹簧滑动归位或到位（带过冲回弹）。
-                AnimatedBuilder(
-                  animation: Listenable.merge([_selection, _dragDx]),
-                  builder: (context, _) {
+                // 松手 / 切换时直接落位。
+                ValueListenableBuilder<double?>(
+                  valueListenable: _dragDx,
+                  builder: (context, _, _) {
                     final continuous = _continuousSelection().clamp(
                       0.0,
                       (_items.length - 1).toDouble(),
@@ -351,14 +161,11 @@ class _ClassicShellDockState extends State<ClassicShellDock> {
                           icon: item.$1,
                           label: item.$2,
                           selected: index == widget.selectedIndex,
-                          onTap: () => _handleTap(index),
+                          onTap: () => widget.onSelected(index),
                           onHorizontalDragStart: _handleDragStart,
                           onHorizontalDragUpdate: _handleDragUpdate,
                           onHorizontalDragEnd: _handleDragEnd,
                           onHorizontalDragCancel: _handleDragCancel,
-                          palette: palette,
-                          glassDark: glassDark,
-                          eink: eink,
                         ),
                       ),
                   ],
@@ -381,7 +188,7 @@ class _ClassicShellDockState extends State<ClassicShellDock> {
       foregroundDecoration: ShapeDecoration(
         shape: RoundedSuperellipseBorder(
           borderRadius: borderRadius,
-          side: BorderSide(color: borderColor, width: 1.0),
+          side: const BorderSide(color: borderColor, width: 1.0),
         ),
       ),
       child: navBar,
@@ -400,33 +207,7 @@ class _ClassicShellDockState extends State<ClassicShellDock> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: _dockMaxWidth),
             child: RepaintBoundary(
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: borderRadius,
-                  boxShadow: eink
-                      ? null
-                      : [
-                          BoxShadow(
-                            color: Colors.black.withValues(
-                              alpha: glassDark ? .38 : .08,
-                            ),
-                            blurRadius: 22,
-                            offset: const Offset(0, 8),
-                          ),
-                          BoxShadow(
-                            color: HomePalette.accent.withValues(
-                              alpha: glassDark ? .06 : .03,
-                            ),
-                            blurRadius: 14,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                ),
-                child: ClipRSuperellipse(
-                  borderRadius: borderRadius,
-                  child: bar,
-                ),
-              ),
+              child: ClipRSuperellipse(borderRadius: borderRadius, child: bar),
             ),
           ),
         ),
@@ -448,9 +229,6 @@ class _ClassicDockDestination extends StatelessWidget {
     required this.onHorizontalDragUpdate,
     required this.onHorizontalDragEnd,
     required this.onHorizontalDragCancel,
-    required this.palette,
-    required this.glassDark,
-    required this.eink,
   });
 
   final IconData icon;
@@ -461,29 +239,11 @@ class _ClassicDockDestination extends StatelessWidget {
   final GestureDragUpdateCallback onHorizontalDragUpdate;
   final GestureDragEndCallback onHorizontalDragEnd;
   final GestureDragCancelCallback onHorizontalDragCancel;
-  final HomePalette palette;
-  final bool glassDark;
-  final bool eink;
 
   @override
   Widget build(BuildContext context) {
-    final unselectedColor = eink
-        ? Colors.black
-        : glassDark
-        ? Colors.white.withValues(alpha: .65)
-        : palette.muted;
-    final iconColor = selected
-        ? (eink ? Colors.white : HomePalette.accent)
-        : unselectedColor;
-    // 高亮背景包住文字：eink 黑底上的选中文字随图标一起反白；亮色 /
-    // 玻璃暗色沿用原选中文字色。
-    final labelColor = selected
-        ? (eink
-              ? Colors.white
-              : glassDark
-              ? HomePalette.accent
-              : palette.accentText)
-        : unselectedColor;
+    // 高亮背景包住文字：黑底上的选中文字随图标一起反白。
+    final color = selected ? Colors.white : Colors.black;
     return Semantics(
       container: true,
       label: label,
@@ -511,14 +271,14 @@ class _ClassicDockDestination extends StatelessWidget {
                 // 图标 22 → 20（issue #478）：胶囊从 64 收到 56 后，内层只剩
                 // 48dp，图标缩回 20 才能让内容块（20 + 2 + 16）上下各留 5dp
                 // 呼吸，而不是贴着选中背景的 4dp 内缩边。
-                Icon(icon, size: 20, color: iconColor),
+                Icon(icon, size: 20, color: color),
                 const SizedBox(height: 2),
                 Text(
                   label,
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: labelColor,
+                    color: color,
                   ),
                 ),
               ],

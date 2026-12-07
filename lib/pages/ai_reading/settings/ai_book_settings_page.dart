@@ -16,8 +16,8 @@ import 'ai_prompt_candidate_page.dart';
 import 'ai_prompt_editor_page.dart';
 import 'ai_settings_page.dart';
 import 'ai_settings_widgets.dart';
-import 'ai_usage_page.dart';
 import 'ai_trial_page.dart';
+import 'ai_usage_page.dart';
 
 /// Per-book AI settings. Every field can stay inherited from global or write a
 /// book-level override; the page never copies global values into an override

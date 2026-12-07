@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,15 +13,16 @@ import '../../../pages/mine_page.dart';
 import '../../../services/api_client.dart';
 import '../../../services/backend_service.dart';
 import '../../../services/frame_stats.dart';
-import '../../../services/shell_visibility.dart';
 import '../../../widgets/home/home_design.dart';
 import '../../../widgets/shell_dock.dart';
 import '../../../widgets/tablet_layout.dart';
+import 'shell_visibility.dart';
 
 /// Persistent top-level shell wrapping [StatefulNavigationShell] from `go_router`.
 ///
 /// Owns backend startup error handling, permanent bottom [ShellDock] (or
-/// [TabletNavigation] rail in tablet mode), [shellVisibleTab] synchronization,
+/// [TabletNavigation] rail in tablet mode), publishing the visible branch via
+/// [shellVisibleTabProvider],
 /// and 800ms-debounced repeat-tap scroll-to-top on the Home tab.
 class AppShellScaffold extends StatefulWidget {
   const AppShellScaffold({
@@ -45,23 +47,7 @@ class _AppShellScaffoldState extends State<AppShellScaffold> {
   @override
   void initState() {
     super.initState();
-    shellVisibleTab.value = widget.navigationShell.currentIndex;
     _startBackend();
-  }
-
-  @override
-  void didUpdateWidget(covariant AppShellScaffold oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final current = widget.navigationShell.currentIndex;
-    if (shellVisibleTab.value != current) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted &&
-            widget.navigationShell.currentIndex == current &&
-            shellVisibleTab.value != current) {
-          shellVisibleTab.value = current;
-        }
-      });
-    }
   }
 
   Future<void> _startBackend() async {
@@ -82,7 +68,6 @@ class _AppShellScaffoldState extends State<AppShellScaffold> {
   void _selectTab(int index) {
     if (index != widget.navigationShell.currentIndex) {
       FrameStats.mark('shell tab $index');
-      shellVisibleTab.value = index;
       widget.navigationShell.goBranch(index);
       return;
     }
@@ -108,7 +93,10 @@ class _AppShellScaffoldState extends State<AppShellScaffold> {
     return _ShellFrame(
       selectedIndex: widget.navigationShell.currentIndex,
       onSelected: _selectTab,
-      body: widget.navigationShell,
+      body: _ShellVisibilityScope(
+        visibleTab: widget.navigationShell.currentIndex,
+        child: widget.navigationShell,
+      ),
     );
   }
 }
@@ -136,7 +124,6 @@ class _RootShellState extends State<RootShell> {
   @override
   void initState() {
     super.initState();
-    shellVisibleTab.value = _index;
     _startBackend();
   }
 
@@ -158,7 +145,6 @@ class _RootShellState extends State<RootShell> {
   void _selectTab(int index) {
     if (index != _index) {
       FrameStats.mark('shell tab $index');
-      shellVisibleTab.value = index;
       setState(() {
         _index = index;
         _visitedTabs.add(index);
@@ -208,29 +194,49 @@ class _RootShellState extends State<RootShell> {
     return _ShellFrame(
       selectedIndex: _index,
       onSelected: _selectTab,
-      body: Stack(
-        key: const ValueKey('root-page-stack'),
-        fit: StackFit.expand,
-        children: [
-          for (var i = 0; i < 3; i++)
-            if (_visitedTabs.contains(i))
-              KeyedSubtree(
-                key: ValueKey('root-tab-$i'),
-                child: Offstage(
-                  key: ValueKey('root-tab-offstage-$i'),
-                  offstage: i != _index,
-                  child: RepaintBoundary(
-                    child: TickerMode(
-                      enabled: i == _index,
-                      child: _tabChild(i),
+      body: _ShellVisibilityScope(
+        visibleTab: _index,
+        child: Stack(
+          key: const ValueKey('root-page-stack'),
+          fit: StackFit.expand,
+          children: [
+            for (var i = 0; i < 3; i++)
+              if (_visitedTabs.contains(i))
+                KeyedSubtree(
+                  key: ValueKey('root-tab-$i'),
+                  child: Offstage(
+                    key: ValueKey('root-tab-offstage-$i'),
+                    offstage: i != _index,
+                    child: RepaintBoundary(
+                      child: TickerMode(
+                        enabled: i == _index,
+                        child: _tabChild(i),
+                      ),
                     ),
                   ),
                 ),
-              ),
-        ],
+          ],
+        ),
       ),
     );
   }
+}
+
+/// Hands the visible branch index to the pages below as derived state.
+///
+/// Pages read it through [shellVisibleTabProvider]; nothing writes to it, so
+/// the value can never drift from what the shell is actually showing.
+class _ShellVisibilityScope extends StatelessWidget {
+  const _ShellVisibilityScope({required this.visibleTab, required this.child});
+
+  final int visibleTab;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ProviderScope(
+    overrides: [shellVisibleTabProvider.overrideWithValue(visibleTab)],
+    child: child,
+  );
 }
 
 class _ShellFrame extends StatelessWidget {

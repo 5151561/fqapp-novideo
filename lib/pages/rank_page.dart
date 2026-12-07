@@ -1,9 +1,8 @@
-import '../widgets/tablet_layout.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/rank.dart';
 import '../services/api_client.dart';
@@ -18,6 +17,7 @@ import '../widgets/home/home_shelf.dart' show homeGutter;
 import '../widgets/home/home_stream_footer.dart';
 import '../widgets/rank/rank_state_view.dart';
 import '../widgets/rank/rank_tabs.dart';
+import '../widgets/tablet_layout.dart';
 import 'detail_page.dart';
 
 /// Loads the rank catalogue.
@@ -445,7 +445,7 @@ class _RankPageState extends State<RankPage> {
     if (_loadingMore) {
       return const HomeStreamFooter.loading(includeBottomSafeArea: true);
     }
-    return HomeStreamFooter.done(includeBottomSafeArea: true);
+    return const HomeStreamFooter.done(includeBottomSafeArea: true);
   }
 
   void _openEntry(RankEntry entry) {

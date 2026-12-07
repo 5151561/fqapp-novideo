@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
@@ -8,6 +7,7 @@ import 'package:fqapp/services/reader_full_search.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/services/text_replacement_engine.dart';
 import 'package:fqapp/widgets/reader/reader_chapter_layout.dart';
+import 'package:material_ui/material_ui.dart';
 
 Chapter _chapter(String id, [String? title]) =>
     Chapter(itemId: id, title: title ?? '第$id章', volumeName: '');

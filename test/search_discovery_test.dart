@@ -38,7 +38,7 @@ Map<String, dynamic> _hot() => {
         {'is_hot': false, 'tag_title': '看过的书', 'tag_type': 2},
       ],
     },
-    {'cell_id_str': '2', 'cell_name': '', 'search_tag_data': []},
+    {'cell_id_str': '2', 'cell_name': '', 'search_tag_data': <dynamic>[]},
   ],
 };
 
@@ -102,7 +102,7 @@ void main() {
       final hot = HotSearch.fromPayload({
         'code': 0,
         'data': [
-          {'search_tag_data': []},
+          {'search_tag_data': <dynamic>[]},
           {'cell_name': '没有标签'},
         ],
       });

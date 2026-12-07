@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../services/ai_reading/ai_feedback.dart';
 import '../../../services/ai_reading/ai_models.dart';

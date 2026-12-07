@@ -1,7 +1,7 @@
 // Legacy presentation from issue #288, fqapp-backup@f329399.
 // Reads the current application stores; no legacy data or networking is copied.
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/reading_stats.dart';
 import '../home/home_design.dart';
@@ -257,16 +257,16 @@ class _ClassicMineHeatmapState extends State<ClassicMineHeatmap> {
     final level = future ? 0 : readingHeatLevel(widget.stats.minutesOn(date));
     // 墨水屏的 line 是纯黑，空格子若照用会比读过的格子还深：改成白底黑边，
     // 读过的格子用黑色深浅分级。
-    final heat = palette.eink ? Colors.black : HomePalette.accent;
+    const heat = Colors.black;
     final color = switch (level) {
       1 => heat.withValues(alpha: 0.18),
       2 => heat.withValues(alpha: 0.4),
       3 => heat.withValues(alpha: 0.65),
       4 => heat,
-      _ => future || palette.eink ? Colors.transparent : palette.line,
+      _ => Colors.transparent,
     };
     final selected = !future && date == shown;
-    final outline = palette.eink && level == 0 && !future;
+    final outline = level == 0 && !future;
     return GestureDetector(
       key: ValueKey('reading-heatmap-cell-$index'),
       behavior: HitTestBehavior.opaque,

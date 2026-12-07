@@ -333,7 +333,7 @@ void main() {
                 'cell_id': 'community-cell',
                 'cell_name': '社区',
                 'show_type': 152,
-                'cell_data': const [],
+                'cell_data': const <dynamic>[],
               },
               {
                 'cell_id': 'book-cell',
@@ -655,7 +655,7 @@ void main() {
       badge: '',
       ep: '',
       kind: 'book',
-      tag: MediaTag(
+      tag: const MediaTag(
         text: '上新',
         lightColors: ['#FF5500'],
         darkColors: ['#FF7A33'],

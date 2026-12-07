@@ -65,17 +65,18 @@ class WebDavSyncDocument {
       if (removed.length > 10000) throw const FormatException('移除记录过多');
       final tombstones = <String, int>{};
       for (final entry in removed.entries) {
+        final value = entry.value;
         if (!entry.key.startsWith(ShelfIdentity.storagePrefix) ||
             ShelfIdentity.parseContentKey(
                   entry.key.substring(ShelfIdentity.storagePrefix.length),
                 ) ==
                 null ||
-            entry.value is! int ||
-            entry.value < 0 ||
-            entry.value > 8640000000000000) {
+            value is! int ||
+            value < 0 ||
+            value > 8640000000000000) {
           throw const FormatException('无效的书架移除记录');
         }
-        tombstones[entry.key] = entry.value as int;
+        tombstones[entry.key] = value;
       }
       return WebDavSyncDocument(
         LibraryBackup.decode(

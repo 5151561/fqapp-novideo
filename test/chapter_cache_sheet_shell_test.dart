@@ -1,12 +1,11 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/chapter_cache_sheet.dart';
 import 'package:fqapp/widgets/home/home_sheet.dart';
 import 'package:fqapp/widgets/reader/settings/reader_settings_widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 

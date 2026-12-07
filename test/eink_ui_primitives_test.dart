@@ -1,7 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:fqapp/services/eink_refresh.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/ui/core/eink/eink_flash_overlay.dart';
@@ -9,6 +7,7 @@ import 'package:fqapp/ui/core/eink/eink_loading.dart';
 import 'package:fqapp/ui/core/eink/eink_overlays.dart';
 import 'package:fqapp/widgets/home/classic_home_skeleton.dart';
 import 'package:fqapp/widgets/reader/reader_classic_chrome.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

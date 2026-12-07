@@ -3,19 +3,18 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/chapter_ideas.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
-import 'package:fqapp/widgets/wenku/wenku_segments.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_bubble.dart';
+import 'package:fqapp/widgets/wenku/wenku_segments.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
 import 'support/reader_settings_nav.dart';
@@ -46,7 +45,7 @@ ChapterIdeas _ideas() => ChapterIdeas.fromPayload(const {
           '1': {'channel': 0, 'count': 42},
           '3': {'channel': 0, 'count': 42},
         },
-        'infos': [],
+        'infos': <dynamic>[],
       },
       // Fails the gate despite having ideas on another channel.
       '1': {
@@ -55,14 +54,14 @@ ChapterIdeas _ideas() => ChapterIdeas.fromPayload(const {
           '1': {'channel': 0, 'count': 7},
           '3': {'channel': 43, 'count': 0},
         },
-        'infos': [],
+        'infos': <dynamic>[],
       },
       '2': {
         'count': 0,
         'bubble_data': {
           '3': {'channel': 0, 'count': 0},
         },
-        'infos': [],
+        'infos': <dynamic>[],
       },
     },
   },
@@ -106,7 +105,7 @@ void main() {
         'code': 0,
         'data': {
           'data': {
-            '5': {'count': 3, 'infos': []},
+            '5': {'count': 3, 'infos': <dynamic>[]},
           },
         },
       });

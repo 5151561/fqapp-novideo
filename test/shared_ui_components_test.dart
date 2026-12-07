@@ -1,7 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/widgets/home/home_back_button.dart';
 import 'package:fqapp/widgets/home/home_chip.dart';
@@ -10,6 +8,7 @@ import 'package:fqapp/widgets/home/home_feed_states.dart';
 import 'package:fqapp/widgets/home/home_sheet.dart';
 import 'package:fqapp/widgets/home/home_stream_footer.dart';
 import 'package:fqapp/widgets/settings/settings_widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 Widget _app(Widget child, {ThemeData? theme}) => MaterialApp(
   theme: theme ?? AppTheme.createTheme(Brightness.light),
@@ -20,7 +19,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   tearDown(() {
-    einkModeNotifier.value = true;
   });
 
   test('全局画布与纯黑白墨水屏 HomePalette.canvas 对齐，AppBar 不再另起一色', () {
@@ -33,11 +31,11 @@ void main() {
       expect(theme.appBarTheme.surfaceTintColor, Colors.transparent);
     }
 
-    const einkPalette = HomePalette(false, eink: true);
+    const einkPalette = HomePalette(false);
     expectsAligned(AppTheme.createTheme(Brightness.light), einkPalette);
     expectsAligned(AppTheme.createTheme(Brightness.dark), einkPalette);
     expectsAligned(
-      AppTheme.createTheme(Brightness.light, einkMode: true),
+      AppTheme.createTheme(Brightness.light),
       einkPalette,
     );
     expect(
@@ -47,8 +45,7 @@ void main() {
   });
 
   testWidgets('墨水屏下 HomeChip 选中黑底白字、未选中白底黑字并描边', (tester) async {
-    einkModeNotifier.value = true;
-    final theme = AppTheme.createTheme(Brightness.light, einkMode: true);
+    final theme = AppTheme.createTheme(Brightness.light);
     await tester.pumpWidget(
       _app(
         Row(
@@ -131,8 +128,7 @@ void main() {
   });
 
   testWidgets('墨水屏下 SettingsSwitch 纯黑白且两种状态可区分', (tester) async {
-    einkModeNotifier.value = true;
-    final theme = AppTheme.createTheme(Brightness.light, einkMode: true);
+    final theme = AppTheme.createTheme(Brightness.light);
     await tester.pumpWidget(
       _app(
         Column(
@@ -170,7 +166,7 @@ void main() {
 
   testWidgets('流尾三态用 muted 文字色，重试可点高度不小于 44', (tester) async {
     var retried = 0;
-    const palette = HomePalette(false, eink: true);
+    const palette = HomePalette(false);
     await tester.pumpWidget(
       _app(
         Column(
@@ -233,7 +229,7 @@ void main() {
     final sheet = tester.widget<BottomSheet>(find.byType(BottomSheet));
     expect(
       sheet.backgroundColor,
-      homeSheetColor(const HomePalette(false, eink: true)),
+      homeSheetColor(const HomePalette(false)),
     );
     final shape = sheet.shape! as RoundedRectangleBorder;
     expect(
@@ -250,18 +246,18 @@ void main() {
   testWidgets('SettingsGroupCard 单一圆角 + surface/line 描边', (tester) async {
     await tester.pumpWidget(
       _app(
-        SizedBox(
+        const SizedBox(
           width: 360,
           child: SettingsGroupCard(
             children: [
-              const SettingsRow(title: '第一项'),
-              const SettingsRow(title: '第二项'),
+              SettingsRow(title: '第一项'),
+              SettingsRow(title: '第二项'),
             ],
           ),
         ),
       ),
     );
-    const palette = HomePalette(false, eink: true);
+    const palette = HomePalette(false);
     final material = tester.widget<Material>(
       find
           .descendant(
@@ -282,12 +278,12 @@ void main() {
   testWidgets('SettingsRow 无副标题至少 52、有副标题至少 64', (tester) async {
     await tester.pumpWidget(
       _app(
-        SizedBox(
+        const SizedBox(
           width: 360,
           child: SettingsGroupCard(
             children: [
-              const SettingsRow(key: Key('row-plain'), title: '仅标题'),
-              const SettingsRow(
+              SettingsRow(key: Key('row-plain'), title: '仅标题'),
+              SettingsRow(
                 key: Key('row-sub'),
                 title: '带副标题',
                 subtitle: '说明文字',
@@ -308,7 +304,7 @@ void main() {
     expect(tester.widget<Text>(find.text('仅标题')).style!.fontSize, 15);
     final subtitle = tester.widget<Text>(find.text('说明文字'));
     expect(subtitle.style!.fontSize, 12.5);
-    expect(subtitle.style!.color, const HomePalette(false, eink: true).muted);
+    expect(subtitle.style!.color, const HomePalette(false).muted);
   });
 
   testWidgets('SettingsScaffold 画布与 AppBar 同色且无 elevation', (tester) async {
@@ -317,7 +313,7 @@ void main() {
         home: SettingsScaffold(title: '设置', body: Text('内容')),
       ),
     );
-    const palette = HomePalette(false, eink: true);
+    const palette = HomePalette(false);
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
     expect(scaffold.backgroundColor, palette.canvas);
     final appBar = tester.widget<AppBar>(find.byType(AppBar));
@@ -364,10 +360,9 @@ void main() {
   });
 
   testWidgets('墨水屏破坏性确认键为黑字黑描边，与白色对话框可区分', (tester) async {
-    einkModeNotifier.value = true;
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.createTheme(Brightness.light, einkMode: true),
+        theme: AppTheme.createTheme(Brightness.light),
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(

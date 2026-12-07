@@ -1,7 +1,7 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/home_cell.dart';
 import 'package:fqapp/widgets/home/home_cell_renderers.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The dispatch layer that will host block widgets. Nothing is adopted yet, so
 /// these cases pin the two properties that make adoption safe:
@@ -111,13 +111,13 @@ void main() {
       isFalse,
       reason: '没有卡片时不算可渲染区块',
     );
-    final withCards = HomeCell(
+    const withCards = HomeCell(
       showType: kHomeCellMixedFeed,
       name: '猜你喜欢',
       id: '',
-      style: const {},
-      items: const [],
-      children: const [
+      style: {},
+      items: [],
+      children: [
         HomeCell(
           showType: kHomeCellDoubleRowFeed,
           name: '',

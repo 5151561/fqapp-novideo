@@ -1,18 +1,17 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fqapp/models/text_replacement_rule.dart';
-import 'package:fqapp/services/text_replacement_engine.dart';
-import 'package:fqapp/services/text_replacement_store.dart';
-
 import 'package:fqapp/models/media_item.dart';
+import 'package:fqapp/models/text_replacement_rule.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_underline_store.dart';
+import 'package:fqapp/services/text_replacement_engine.dart';
+import 'package:fqapp/services/text_replacement_store.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
 import 'package:fqapp/widgets/reader/reader_paragraph_menu.dart';
 import 'package:fqapp/widgets/reader/reader_text_selection.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 
@@ -261,7 +260,6 @@ void main() {
   testWidgets('paged mode also opens the menu on a long press', (tester) async {
     setSingleChapterPrefs({
       'reader_page_mode': 'paged',
-      'reader_negative_brightness': 0.45,
     });
     final store = _MemoryUnderlines();
     await tester.binding.setSurfaceSize(const Size(400, 800));
@@ -276,24 +274,6 @@ void main() {
 
     expect(find.byKey(const ValueKey('reader-action-copy')), findsOneWidget);
     expect(find.byKey(const ValueKey('reader-action-listen')), findsNothing);
-    expect(
-      find.ancestor(
-        of: find.byKey(const ValueKey('reader-action-copy')),
-        matching: find.byKey(
-          const ValueKey('reader-negative-brightness-filter'),
-        ),
-      ),
-      findsNothing,
-    );
-    expect(
-      find.ancestor(
-        of: find.byKey(const ValueKey('reader-paragraph-press-0')),
-        matching: find.byKey(
-          const ValueKey('reader-negative-brightness-filter'),
-        ),
-      ),
-      findsOneWidget,
-    );
   });
 
   // The Wenku8 port replaced the official Fanqie #FF303030 PopupWindow with one
@@ -477,7 +457,7 @@ void main() {
   test('range underline records keep their own key space', () {
     const bookId = 'b';
     const chapterId = 'c1';
-    final record = ReaderRangeUnderline(
+    const record = ReaderRangeUnderline(
       bookId: bookId,
       chapterId: chapterId,
       start: 3,
@@ -813,7 +793,7 @@ void main() {
     final store = _MemoryUnderlines();
     // Display text: "第一章\n前十八年…" — the paragraph starts at 4; cover its
     // first eight characters.
-    final record = ReaderRangeUnderline(
+    const record = ReaderRangeUnderline(
       bookId: 'reader-test',
       chapterId: 'c1',
       start: 4,
@@ -843,7 +823,7 @@ void main() {
   testWidgets('a whole-paragraph range record stays deletable', (tester) async {
     final store = _MemoryUnderlines();
     // Display text: "第一章\n前十八年…" — paragraph 0 is [4, 40).
-    final record = ReaderRangeUnderline(
+    const record = ReaderRangeUnderline(
       bookId: 'reader-test',
       chapterId: 'c1',
       start: 4,

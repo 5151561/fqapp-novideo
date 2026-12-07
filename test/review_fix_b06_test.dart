@@ -1,10 +1,10 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/search_discovery.dart';
 import 'package:fqapp/pages/search_page.dart';
 import 'package:fqapp/services/search_history_store.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/search_finders.dart';
 
@@ -14,14 +14,14 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: SearchPage(
+        home: ProviderScope(child: SearchPage(
           searchLoader:
               (query, {required int tabType, required int offset}) async =>
                   const <SearchTab>[],
           historyStore: _MemoryHistory(),
           suggestLoader: (_) async => const [SearchSuggestion(text: '修仙精品小说')],
           hotSearchLoader: () async => HotSearch.empty,
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();
@@ -47,7 +47,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: SearchPage(
+        home: ProviderScope(child: SearchPage(
           initialQuery: '测试',
           searchLoader:
               (query, {required int tabType, required int offset}) async => [
@@ -60,7 +60,7 @@ void main() {
           historyStore: _MemoryHistory(),
           suggestLoader: (_) async => const <SearchSuggestion>[],
           hotSearchLoader: () async => HotSearch.empty,
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();

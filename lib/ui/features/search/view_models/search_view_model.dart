@@ -117,7 +117,7 @@ class SearchState {
   factory SearchState.initial({
     SearchCategory initialCategory = SearchCategory.general,
   }) {
-    final tabs = SearchCategory.values;
+    const tabs = SearchCategory.values;
     final tabIndex = tabs.indexOf(initialCategory).clamp(0, tabs.length - 1);
     return SearchState(
       selectedTabIndex: tabIndex,

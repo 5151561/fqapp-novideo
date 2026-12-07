@@ -626,7 +626,7 @@ class AiStore {
       final doomed = <dynamic>[];
       for (final key in box.keys) {
         final value = box.get(key);
-        final map = value is Map ? value : const {};
+        final map = value is Map ? value : const <dynamic, dynamic>{};
         final date = _date(map['startedAt']);
         if (date != null && date.isBefore(cutoff)) doomed.add(key);
       }

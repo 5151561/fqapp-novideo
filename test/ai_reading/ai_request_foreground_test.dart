@@ -3,11 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-
 import 'package:fqapp/services/ai_reading/ai_client.dart';
 import 'package:fqapp/services/ai_reading/ai_models.dart';
 import 'package:fqapp/services/ai_reading/ai_request_foreground.dart';
+import 'package:http/http.dart' as http;
 
 class _AbortingClient extends http.BaseClient {
   @override

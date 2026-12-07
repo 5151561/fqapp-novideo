@@ -1,21 +1,20 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fqapp/pages/ai_reading/settings/ai_local_rebind_page.dart';
+import 'package:fqapp/pages/library_backup_page.dart';
+import 'package:fqapp/services/ai_reading/ai_backup.dart';
+import 'package:fqapp/services/ai_reading/ai_models.dart';
+import 'package:fqapp/services/ai_reading/ai_prompt_service.dart';
+import 'package:fqapp/services/ai_reading/ai_settings.dart';
+import 'package:fqapp/services/ai_reading/ai_store.dart';
+import 'package:fqapp/services/app_theme.dart';
+import 'package:fqapp/services/imported_book_store.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import 'package:fqapp/pages/ai_reading/settings/ai_local_rebind_page.dart';
-import 'package:fqapp/pages/library_backup_page.dart';
-import 'package:fqapp/services/app_theme.dart';
-import 'package:fqapp/services/ai_reading/ai_backup.dart';
-import 'package:fqapp/services/ai_reading/ai_models.dart';
-import 'package:fqapp/services/ai_reading/ai_settings.dart';
-import 'package:fqapp/services/ai_reading/ai_store.dart';
-import 'package:fqapp/services/ai_reading/ai_prompt_service.dart';
-import 'package:fqapp/services/imported_book_store.dart';
 
 import '../support/secure_key_storage_mock.dart';
 
@@ -116,9 +115,9 @@ void main() {
     final legacy = AiBackupPayload.fromJson({
       'format': 'fqapp.ai-backup',
       'version': 1,
-      'feedback': [],
-      'prompts': [],
-      'candidates': [],
+      'feedback': <dynamic>[],
+      'prompts': <dynamic>[],
+      'candidates': <dynamic>[],
       'promptState': {
         'books': {'local_empty': '', 'online_empty': '  '},
       },

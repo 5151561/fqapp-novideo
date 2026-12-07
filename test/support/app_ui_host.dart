@@ -1,6 +1,5 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:fqapp/services/app_theme.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Mounts [home] with the unified app theme used by `main.dart`.
 class AppUiHost extends StatelessWidget {

@@ -404,7 +404,7 @@ class FanqieSync with WidgetsBindingObserver {
     _recentShelf.clear();
     _lastPullAttempt = null;
     await _persistQueues();
-    status.value = FanqieSyncStatus(loggedIn: false);
+    status.value = const FanqieSyncStatus(loggedIn: false);
     _publish();
   }
 

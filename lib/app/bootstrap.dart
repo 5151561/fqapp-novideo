@@ -321,10 +321,10 @@ class _AppBootstrapState extends State<AppBootstrap> {
           // 但状态仍然说得出。
           label: '正在读取本地数据…',
           liveRegion: true,
-          child: ExcludeSemantics(
+          child: const ExcludeSemantics(
             child: CustomScrollView(
               // 滚动物理跟真实首页一致，否则骨架 → 首页时手感会变一次。
-              physics: const ClampingScrollPhysics(
+              physics: ClampingScrollPhysics(
                 parent: AlwaysScrollableScrollPhysics(),
               ),
               slivers: [
@@ -335,7 +335,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
                   // `pumpAndSettle()` 等它停下来（会卡到超时），要用有界推进
                   // 推到目标出现为止（见 test/support/pump_until.dart 的
                   // pumpUntilFound）。
-                  child: const ClassicHomeSkeleton(),
+                  child: ClassicHomeSkeleton(),
                 ),
               ],
             ),

@@ -240,7 +240,7 @@ class FanqieRemoteProgress {
   final String itemId;
   final int readTimestampSeconds;
 
-  static FanqieRemoteProgress? tryParse(Map raw) {
+  static FanqieRemoteProgress? tryParse(Map<dynamic, dynamic> raw) {
     final bookId = (raw['book_id_str'] ?? raw['book_id'])?.toString() ?? '';
     final itemId = (raw['item_id_str'] ?? raw['item_id'])?.toString() ?? '';
     final ts = int.tryParse(raw['read_timestamp']?.toString() ?? '') ?? 0;
@@ -284,7 +284,7 @@ class FanqieShelfBook {
 
   bool get isNovel => bookType == 0;
 
-  static FanqieShelfBook? tryParse(Map raw) {
+  static FanqieShelfBook? tryParse(Map<dynamic, dynamic> raw) {
     final bookId = (raw['book_id_str'] ?? raw['book_id'])?.toString() ?? '';
     if (!FanqieSyncApi.isValidId(bookId)) return null;
     if (raw['is_delete'] == true || raw['is_delete'] == 1) return null;
@@ -315,7 +315,7 @@ class FanqieBookDetail {
   final String author;
   final String cover;
 
-  static FanqieBookDetail? tryParse(Map raw) {
+  static FanqieBookDetail? tryParse(Map<dynamic, dynamic> raw) {
     final bookId = (raw['book_id_str'] ?? raw['book_id'])?.toString() ?? '';
     if (!FanqieSyncApi.isValidId(bookId)) return null;
     String text(List<String> keys) {

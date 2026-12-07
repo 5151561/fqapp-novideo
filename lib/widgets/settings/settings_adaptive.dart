@@ -1,8 +1,8 @@
 // Shared body vocabulary for the secondary settings surfaces: the local API
 // console, logs, text replacement, about, backup/import and reading statistics.
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data_transfer_widgets.dart';
 import '../home/home_design.dart';
@@ -358,11 +358,8 @@ class _SettingsDisclosureState extends State<SettingsDisclosure>
     if (status == AnimationStatus.dismissed && mounted) setState(() {});
   }
 
-  Duration get _motionDuration {
-    final reduce =
-        MediaQuery.disableAnimationsOf(context) || HomePalette.of(context).eink;
-    return reduce ? Duration.zero : SettingsDisclosure.duration;
-  }
+  /// 墨水屏：展开 / 收起直接落位。
+  Duration get _motionDuration => Duration.zero;
 
   @override
   Widget build(BuildContext context) {

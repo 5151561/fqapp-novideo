@@ -268,15 +268,14 @@ class _ProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final eink = palette.eink;
     final radius = BorderRadius.circular(99);
     return Container(
       key: const Key('detail_progress_bar'),
-      height: eink ? 5 : 4,
+      height: 5,
       decoration: BoxDecoration(
         color: detailProgressTrack(palette),
         borderRadius: radius,
-        border: eink ? Border.all(color: palette.line) : null,
+        border: Border.all(color: palette.line),
       ),
       child: ClipRRect(
         borderRadius: radius,

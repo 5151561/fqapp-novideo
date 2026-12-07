@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
@@ -10,6 +9,7 @@ import 'package:fqapp/services/reader_device.dart';
 import 'package:fqapp/services/reader_full_search.dart';
 import 'package:fqapp/services/text_replacement_store.dart';
 import 'package:fqapp/widgets/reader/reader_full_search_panel.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/app_ui_host.dart';
 import 'support/fakes.dart';

@@ -1,22 +1,18 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/home_page.dart';
 import 'package:fqapp/pages/home_provider.dart';
-import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/pages/library_cached_view.dart';
+import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
-import 'package:fqapp/services/book_open_preferences.dart';
 import 'package:fqapp/services/api_client.dart';
+import 'package:fqapp/services/book_open_preferences.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/connectivity_status.dart';
 import 'package:fqapp/services/library_store.dart';
@@ -25,6 +21,9 @@ import 'package:fqapp/services/secure_key_provider.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
 import 'package:fqapp/widgets/home/home_reading_row.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
 
@@ -1086,12 +1085,12 @@ Widget _app({
   ReaderStore? readerStore,
   Future<ConnectivityView> Function()? connectivity,
 }) => MaterialApp(
-  home: LibraryPage(
+  home: ProviderScope(child: LibraryPage(
     onBrowse: onBrowse,
     cacheStore: cache,
     readerStore: readerStore,
     connectivity: connectivity,
-  ),
+  )),
 );
 
 MediaItem _item(

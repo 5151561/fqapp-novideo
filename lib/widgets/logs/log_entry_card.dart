@@ -1,9 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../services/logging/log_models.dart';
 import '../home/home_design.dart';
-import '../shelf/shelf_design.dart';
 
 /// Collapsed summaries keep stack traces from taking over the log list.
 class LogEntryCard extends StatefulWidget {
@@ -19,24 +18,12 @@ class LogEntryCard extends StatefulWidget {
 class _LogEntryCardState extends State<LogEntryCard> {
   bool _expanded = false;
 
-  /// 级别色：墨水屏一律纯黑，保证警告 / 错误在灰度屏上可读；其余外观
-  /// 沿用原来的四档语义色。
-  Color _levelColor(HomePalette palette, LogLevel level) {
-    if (palette.eink) return Colors.black;
-    return switch (level) {
-      LogLevel.debug => palette.muted,
-      LogLevel.info => palette.accentText,
-      LogLevel.warn =>
-        palette.dark ? const Color(0xFFFFCF7C) : const Color(0xFF805300),
-      LogLevel.error => ShelfTokens.deleteRed,
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
     final entry = widget.entry;
     final palette = HomePalette.of(context);
-    final color = _levelColor(palette, entry.level);
+    // 级别色：墨水屏一律纯黑，保证警告 / 错误在灰度屏上可读。
+    const color = Colors.black;
     final time = entry.time.toLocal();
     final timestamp = time.toIso8601String();
     final messageStyle = TextStyle(
@@ -151,11 +138,9 @@ class _LogEntryCardState extends State<LogEntryCard> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
-        color: palette.eink ? Colors.transparent : color.withValues(alpha: 0.1),
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(6),
-        border: palette.eink
-            ? Border.all(color: Colors.black, width: 0.6)
-            : null,
+        border: Border.all(color: Colors.black, width: 0.6),
       ),
       child: Text(
         widget.entry.level.label,

@@ -1,8 +1,7 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/chapter_media.dart';
-import '../../services/app_theme.dart';
 import '../home/home_design.dart';
 import '../reader/eink_image_provider.dart';
 
@@ -63,12 +62,6 @@ class _ComicImageTileState extends State<ComicImageTile> {
   bool _retrying = false;
 
   @override
-  void initState() {
-    super.initState();
-    einkModeNotifier.addListener(_onEinkChanged);
-  }
-
-  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_provider == null) _resolve();
@@ -83,19 +76,12 @@ class _ComicImageTileState extends State<ComicImageTile> {
     }
   }
 
-  void _onEinkChanged() {
-    if (!mounted) return;
-    setState(() {
-      _resolve();
-    });
-  }
-
   ImageProvider<Object> _createProvider() {
     final base =
         widget.providerFactory?.call(widget.image) ??
         defaultComicImageProvider(widget.image);
     // 墨水屏：先转灰度抖动再交给屏幕，避免面板自己量化出彩色噪点。
-    return einkModeNotifier.value ? EinkImageProvider(base) : base;
+    return EinkImageProvider(base);
   }
 
   void _resolve() {
@@ -156,7 +142,6 @@ class _ComicImageTileState extends State<ComicImageTile> {
 
   @override
   void dispose() {
-    einkModeNotifier.removeListener(_onEinkChanged);
     _removeListener();
     super.dispose();
   }
@@ -194,17 +179,7 @@ class _ComicImageTileState extends State<ComicImageTile> {
           mainAxisSize: MainAxisSize.min,
           children: [
             // 墨水屏：转圈动画会留残影，换成一个静态占位图标。
-            if (palette.eink)
-              Icon(LucideIcons.image, size: 24, color: palette.muted)
-            else
-              SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: palette.ink,
-                ),
-              ),
+            Icon(LucideIcons.image, size: 24, color: palette.muted),
             const SizedBox(height: 8),
             Text(
               '正在加载第 ${widget.pageNumber} 页',

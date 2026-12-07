@@ -3,78 +3,17 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/widgets/reader/eink_image_provider.dart';
 import 'package:fqapp/widgets/reader/eink_reading.dart';
-import 'package:fqapp/services/reader_preferences.dart';
 
 void main() {
-  group('einkEffectiveTurnStyle', () {
-    test('墨水屏强制 none，不管原翻页方式', () {
-      for (final style in ReaderPageTurnStyle.values) {
-        expect(
-          einkEffectiveTurnStyle(
-            eink: true,
-            instantSwipeTurn: false,
-            pageTurnStyle: style,
-          ),
-          ReaderPageTurnStyle.none,
-        );
-      }
-    });
-
-    test('非墨水屏时滑动直翻也强制 none', () {
-      expect(
-        einkEffectiveTurnStyle(
-          eink: false,
-          instantSwipeTurn: true,
-          pageTurnStyle: ReaderPageTurnStyle.curl,
-        ),
-        ReaderPageTurnStyle.none,
-      );
-    });
-
-    test('非墨水屏且未开直翻时透传原方式', () {
-      expect(
-        einkEffectiveTurnStyle(
-          eink: false,
-          instantSwipeTurn: false,
-          pageTurnStyle: ReaderPageTurnStyle.curl,
-        ),
-        ReaderPageTurnStyle.curl,
-      );
-    });
-  });
-
-  group('einkEffectiveInstantSwipe', () {
-    test('墨水屏强制直翻', () {
-      expect(
-        einkEffectiveInstantSwipe(eink: true, instantSwipeTurn: false),
-        isTrue,
-      );
-    });
-
-    test('非墨水屏透传用户开关', () {
-      expect(
-        einkEffectiveInstantSwipe(eink: false, instantSwipeTurn: false),
-        isFalse,
-      );
-      expect(
-        einkEffectiveInstantSwipe(eink: false, instantSwipeTurn: true),
-        isTrue,
-      );
-    });
-  });
 
   group('einkEffectiveFontWeight', () {
     test('墨水屏最低 500', () {
-      expect(einkEffectiveFontWeight(eink: true, fontWeight: 300), 500);
-      expect(einkEffectiveFontWeight(eink: true, fontWeight: 400), 500);
+      expect(einkEffectiveFontWeight(300), 500);
+      expect(einkEffectiveFontWeight(400), 500);
     });
 
     test('墨水屏保留用户更高的字重', () {
-      expect(einkEffectiveFontWeight(eink: true, fontWeight: 600), 600);
-    });
-
-    test('非墨水屏透传', () {
-      expect(einkEffectiveFontWeight(eink: false, fontWeight: 300), 300);
+      expect(einkEffectiveFontWeight(600), 600);
     });
   });
 

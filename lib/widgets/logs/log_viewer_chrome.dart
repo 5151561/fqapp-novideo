@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../services/logging/log_models.dart';
 import '../home/home_chip.dart';
@@ -64,9 +64,7 @@ class LogToolbar extends StatelessWidget {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
       // 墨水屏下 surface 与画布同为白：没有描边搜索框会整个消失。
-      borderSide: palette.eink
-          ? BorderSide(color: palette.line)
-          : BorderSide.none,
+      borderSide: BorderSide(color: palette.line),
     );
     return TextField(
       controller: controller,
@@ -107,15 +105,13 @@ class LogToolbar extends StatelessWidget {
         padding: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: palette.eink
-              ? BorderSide(color: palette.line)
-              : BorderSide.none,
+          side: BorderSide(color: palette.line),
         ),
       ),
       icon: Badge(
         isLabelVisible: _filterCount > 0,
-        backgroundColor: palette.eink ? palette.ink : HomePalette.accent,
-        textColor: palette.eink ? palette.canvas : Colors.white,
+        backgroundColor: palette.ink,
+        textColor: palette.canvas,
         label: Text('$_filterCount'),
         child: const Icon(LucideIcons.sliders_horizontal, size: 20),
       ),

@@ -3,38 +3,6 @@ part of '../reader_page.dart';
 /// The scrolling reader body and its overlays.
 extension _ReaderPageContent on _ReaderPageState {
   Widget _buildContent(ReaderThemePreset preset, EdgeInsets windowPadding) {
-    final chapterTurn = _chapterTurnRequest;
-    if (_loading && chapterTurn != null) {
-      // Keep the outgoing page on screen while the neighbouring chapter loads,
-      // so the boundary slides instead of flashing the loading spinner.
-      return GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: _toggleControls,
-        child: ImageFiltered(
-          key: const ValueKey('reader-negative-brightness-filter'),
-          imageFilter: _readerWhitePointFilter(_preferences.negativeBrightness),
-          enabled:
-              !einkModeNotifier.value && _preferences.negativeBrightness > 0,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              ReaderPageContent(
-                page: chapterTurn.page,
-                spec: chapterTurn.spec,
-                imageProviderFactory: widget.imageProviderFactory,
-              ),
-              if (chapterTurn.bookmarked)
-                ReaderBookmarkRibbon(
-                  key: const ValueKey('reader-bookmark-saved-ribbon'),
-                  color:
-                      chapterTurn.bookmarkColor ?? preset.selectionAccentColor,
-                  textInset: chapterTurn.spec.horizontalPadding,
-                ),
-            ],
-          ),
-        ),
-      );
-    }
     if (_loading || _error != null) {
       return GestureDetector(
         behavior: HitTestBehavior.translucent,
@@ -102,15 +70,7 @@ extension _ReaderPageContent on _ReaderPageState {
             key: _selectionOverlayKey,
             children: [
               Positioned.fill(
-                child: ImageFiltered(
-                  key: const ValueKey('reader-negative-brightness-filter'),
-                  imageFilter: _readerWhitePointFilter(
-                    _preferences.negativeBrightness,
-                  ),
-                  enabled:
-                      !einkModeNotifier.value &&
-                      _preferences.negativeBrightness > 0,
-                  child: ColoredBox(
+                child: ColoredBox(
                     color: _effectiveBackgroundColor,
                     child: _paged
                         ? ReaderPagedView(
@@ -124,15 +84,8 @@ extension _ReaderPageContent on _ReaderPageState {
                             onDragStart: _hideControlsOnDrag,
                             // 墨水屏强制零动画翻页：动画帧在墨水屏上全是残影。
                             // turnStyle == none 时章节边界动画也随之跳过。
-                            instantSwipe: einkEffectiveInstantSwipe(
-                              eink: einkModeNotifier.value,
-                              instantSwipeTurn: _preferences.instantSwipeTurn,
-                            ),
-                            turnStyle: einkEffectiveTurnStyle(
-                              eink: einkModeNotifier.value,
-                              instantSwipeTurn: _preferences.instantSwipeTurn,
-                              pageTurnStyle: _preferences.pageTurnStyle,
-                            ),
+                            instantSwipe: true,
+                            turnStyle: ReaderPageTurnStyle.none,
                             backgroundColor: _effectiveBackgroundColor,
                             bookmarkedPages: _bookmarkedPagesFor(layout),
                             bookmarkColor: preset.selectionAccentColor,
@@ -140,8 +93,6 @@ extension _ReaderPageContent on _ReaderPageState {
                                 ? _buildChapterEndPage(preset)
                                 : null,
                             onBookEnd: _stopAutoTurn,
-                            chapterTurn: _chapterTurnRequest,
-                            onChapterTurnCompleted: _onChapterTurnCompleted,
                             imageProviderFactory: widget.imageProviderFactory,
                             onParagraphLongPress: (block, position) =>
                                 unawaited(
@@ -157,7 +108,6 @@ extension _ReaderPageContent on _ReaderPageState {
                         : _joined
                         ? _buildJoinedContent(layout, scope)
                         : _buildScrollContent(layout, scope),
-                  ),
                 ),
               ),
               ..._selectionHandles(scope),

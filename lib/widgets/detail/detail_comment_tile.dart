@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/book_comment.dart';
 import '../../models/comment_reply.dart';
@@ -292,7 +292,7 @@ class _ReplyList extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.soft,
         borderRadius: BorderRadius.circular(10),
-        border: palette.eink ? Border.all(color: palette.line) : null,
+        border: Border.all(color: palette.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

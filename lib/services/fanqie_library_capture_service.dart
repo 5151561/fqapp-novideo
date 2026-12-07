@@ -1,4 +1,5 @@
-import 'platform_channel.dart';
+import 'dart:async';
+
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../models/fanqie_library_capture.dart';
 import 'api_client.dart';
 import 'backend_transport.dart';
+import 'platform_channel.dart';
 
 class FanqieLibraryCaptureService {
   static const _account = AppMethodChannel('fqapp/fanqie_account');
@@ -369,13 +371,13 @@ class _Collection {
       }
       offset = next;
     }
-    _add({
+    unawaited(_add({
       'resource': resource,
       'bookType': type,
       'folderId': ?folder,
       'status': 'incomplete',
       'note': '达到 200 页上限',
-    });
+    }));
   }
 
   Future<void> _metadata(String id) async {

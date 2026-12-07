@@ -1,10 +1,6 @@
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/author_profile.dart';
 import 'package:fqapp/pages/author_page.dart';
 import 'package:fqapp/pages/detail_page.dart';
@@ -17,6 +13,9 @@ import 'package:fqapp/widgets/detail/detail_archive.dart';
 import 'package:fqapp/widgets/home/home_back_button.dart';
 import 'package:fqapp/widgets/home/home_media_card.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
 
@@ -316,7 +315,7 @@ void main() {
       await tester.idle();
       await tester.pump();
       final route = observer.lastRoute;
-      expect(route, isA<MaterialPageRoute>());
+      expect(route, isA<MaterialPageRoute<void>>());
       final pushed = (route! as MaterialPageRoute).builder(context);
       expect(pushed, isA<DetailPage>());
       expect(

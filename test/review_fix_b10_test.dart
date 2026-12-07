@@ -1,13 +1,14 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:async';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/models/chapter_ideas.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_bubble.dart';
 import 'package:fqapp/widgets/reader/reader_chapter_layout.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -92,7 +93,7 @@ void main() {
           boundaries: boundaries,
           taps: taps,
         );
-        state.turnPage(1);
+        unawaited(state.turnPage(1));
         await tester.pump();
         await tester.pump();
         // The end page is only a stop for the final chapter; with a next
@@ -117,7 +118,7 @@ void main() {
         hasNextChapter: false,
         onBookEnd: () => bookEnded++,
       );
-      state.turnPage(1);
+      unawaited(state.turnPage(1));
       await tester.pump();
       await tester.pump();
       expect(find.byKey(const ValueKey('b10-end-comments')), findsOneWidget);

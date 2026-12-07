@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
@@ -8,6 +7,7 @@ import 'package:fqapp/services/reader_full_search.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/services/text_replacement_engine.dart';
 import 'package:fqapp/widgets/reader/reader_full_search_panel.dart';
+import 'package:material_ui/material_ui.dart';
 
 final _chapters = [
   Chapter(itemId: 'a', title: '第一章', volumeName: ''),

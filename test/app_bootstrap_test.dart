@@ -2,22 +2,22 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/main.dart' as app;
 import 'package:fqapp/services/app_log.dart';
-import 'package:fqapp/services/library_store.dart';
-import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/legacy_encrypted_hive_migration.dart';
+import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/secure_key_provider.dart';
+import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/startup_failure.dart';
 import 'package:fqapp/widgets/home/classic_home_skeleton.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'support/secure_key_storage_mock.dart';
 import 'support/pump_until.dart';
+import 'support/secure_key_storage_mock.dart';
 
 void main() {
   // Initialize the shared log queue outside widget tests' fake clock.
@@ -271,7 +271,7 @@ void main() {
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    app.main();
+    unawaited(app.main());
     // main() 接管了 debugPrint 与 FlutterError.onError，把应用日志收进缓冲。
     // flutter_test 会在测试体结束时断言这两个 foundation 调试变量未被改动，
     // 所以必须在**测试体内**还原（addTearDown 跑在不变量检查之后，太晚）。

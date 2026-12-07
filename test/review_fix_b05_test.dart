@@ -1,10 +1,9 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/models/rank.dart';
 import 'package:fqapp/pages/rank_page.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _catalog = RankCatalog(
   rankId: '7098235271900037133',

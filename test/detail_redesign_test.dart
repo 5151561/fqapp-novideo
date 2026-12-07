@@ -1,13 +1,12 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/widgets/detail/detail_chapter_row.dart';
 import 'package:fqapp/widgets/home/home_design.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 

@@ -2,8 +2,8 @@
 // fqapp remains authoritative for preferences, reading engines and device I/O.
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../services/reader_device.dart';
 import '../../services/reader_preferences.dart';
@@ -241,7 +241,6 @@ class _ReaderAppearanceSheetState
             onClose: _flushAll,
             children: [
               if (widget.deviceAvailable) _classicBrightnessRow(),
-              _classicNegativeBrightnessRow(),
               _classicFontSizeRow(),
               _classicBackgroundRow(preset),
               if (value.useCustomImage && !_backgroundLocked)
@@ -340,29 +339,6 @@ class _ReaderAppearanceSheetState
             ],
           );
         },
-      ),
-    );
-  }
-
-  Widget _classicNegativeBrightnessRow() {
-    const key = ValueKey('reader-negative-brightness');
-    void change(double level, {bool finish = false}) {
-      if (!_alive) return;
-      _apply(value.copyWith(negativeBrightness: level));
-      if (finish) flushPreferences();
-    }
-
-    return ReaderSettingsRow(
-      label: '正文压暗',
-      child: Slider(
-        key: key,
-        value: value.negativeBrightness,
-        min: ReaderPreferences.minNegativeBrightness,
-        max: ReaderPreferences.maxNegativeBrightness,
-        divisions: 30,
-        onChanged: change,
-        onChangeEnd: (level) => change(level, finish: true),
-        semanticFormatterCallback: (level) => '正文压暗 ${(level * 100).round()}%',
       ),
     );
   }

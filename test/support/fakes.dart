@@ -1,10 +1,9 @@
 import 'dart:async';
 
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/library_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Fixtures that assert the legacy single-chapter list explicitly opt into
 /// direct switching. Joined-reader tests use normal preferences and defaults.

@@ -1,9 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/home_page.dart';
 import 'package:fqapp/pages/home_provider.dart';
@@ -12,6 +10,7 @@ import 'package:fqapp/widgets/home/classic_home_skeleton.dart';
 import 'package:fqapp/widgets/home/home_feed_states.dart';
 import 'package:fqapp/widgets/home/home_hero.dart';
 import 'package:fqapp/widgets/tab_swipe_area.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Headers stay outside the feed viewport and horizontal transform (#261).
 /// Switching categories resets only the feed, without a full-page skeleton.
@@ -92,7 +91,7 @@ void main() {
     final gesture = await tester.startGesture(
       tester.getCenter(find.byType(TabSwipeArea)),
     );
-    final steps = 26;
+    const steps = 26;
     for (var frame = 0; frame < steps; frame++) {
       await gesture.moveBy(Offset(dx / steps, 0));
       await tester.pump(const Duration(milliseconds: 16));

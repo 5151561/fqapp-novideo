@@ -1,8 +1,8 @@
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
-import 'core_library_manager.dart';
-import '../src/rust/api.dart' as rust;
 
+import '../src/rust/api.dart' as rust;
 import '../src/rust/frb_generated.dart';
+import 'core_library_manager.dart';
 
 /// 初始化 flutter_rust_bridge 运行时。
 ///

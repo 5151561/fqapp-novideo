@@ -2,12 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:fake_async/fake_async.dart';
-
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-
 import 'package:fqapp/services/ai_reading/ai_client.dart';
 import 'package:fqapp/services/ai_reading/ai_models.dart';
+import 'package:http/http.dart' as http;
 
 class _HangingClient extends http.BaseClient {
   _HangingClient(this.aborted);
@@ -35,9 +33,9 @@ class _HangingErrorClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final abortable = request as http.AbortableRequest;
-    abortable.abortTrigger?.then((_) {
+    unawaited(abortable.abortTrigger?.then((_) {
       if (!aborted.isCompleted) aborted.complete();
-    });
+    }));
     return http.StreamedResponse(body, 429);
   }
 }

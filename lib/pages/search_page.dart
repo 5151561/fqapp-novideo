@@ -8,8 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/providers.dart';
-import '../data/repositories/catalog_repository.dart';
-import '../data/repositories/preferences_repository.dart';
 import '../models/media_item.dart';
 import '../models/search_discovery.dart';
 import '../services/search_filters.dart';
@@ -81,7 +79,7 @@ class SearchRoute<T> extends PageRouteBuilder<T> {
   DelegatedTransitionBuilder? get delegatedTransition => null;
 }
 
-class SearchPage extends StatefulWidget {
+class SearchPage extends ConsumerStatefulWidget {
   final String? initialQuery;
 
   /// 分类入口带进来的分类词(如「都市」)。设置后结果按作品的分类标签过滤,
@@ -120,10 +118,10 @@ class SearchPage extends StatefulWidget {
   });
 
   @override
-  State<SearchPage> createState() => _SearchPageState();
+  ConsumerState<SearchPage> createState() => _SearchPageState();
 }
 
-class _SearchPageState extends State<SearchPage> {
+class _SearchPageState extends ConsumerState<SearchPage> {
   static const _paginationThreshold = 480.0;
 
   final TextEditingController _ctrl = TextEditingController();
@@ -143,14 +141,6 @@ class _SearchPageState extends State<SearchPage> {
 
   SearchState get _state => _viewModel.state;
 
-  ProviderContainer? _maybeContainer() {
-    try {
-      return ProviderScope.containerOf(context, listen: false);
-    } catch (_) {
-      return null;
-    }
-  }
-
   @override
   void initState() {
     super.initState();
@@ -159,15 +149,9 @@ class _SearchPageState extends State<SearchPage> {
       _viewModel = provided;
       _ownsViewModel = false;
     } else {
-      final container = _maybeContainer();
-      final catalog =
-          container?.read(catalogRepositoryProvider) ?? ApiCatalogRepository();
-      final preferences =
-          container?.read(preferencesRepositoryProvider) ??
-          SharedPreferencesRepository();
       _viewModel = SearchViewModel(
-        catalogRepository: catalog,
-        preferencesRepository: preferences,
+        catalogRepository: ref.read(catalogRepositoryProvider),
+        preferencesRepository: ref.read(preferencesRepositoryProvider),
         initialCategory: widget.initialCategory,
         searchLoader: widget.searchLoader,
         idSearchLoader: widget.idSearchLoader,

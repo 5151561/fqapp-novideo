@@ -1,16 +1,15 @@
 import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/shelf_categories.dart';
 import 'package:fqapp/models/shelf_identity.dart';
 import 'package:fqapp/services/shelf_group_store.dart';
 import 'package:fqapp/widgets/shelf/shelf_groups_sheet.dart';
 import 'package:fqapp/widgets/wenku/wenku_theme.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
 
 MediaItem _item(String id, {String author = '作者'}) => MediaItem(
   id: id,

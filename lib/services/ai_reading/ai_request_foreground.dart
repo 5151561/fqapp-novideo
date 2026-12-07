@@ -82,7 +82,7 @@ class AiRequestForeground {
     try {
       final result = await _channel.invokeMethod<String>('acquire');
       if (result == null || result.isEmpty) {
-        throw AiNetworkException('FOREGROUND_UNAVAILABLE', '无法保持后台连接，已取消本次请求');
+        throw const AiNetworkException('FOREGROUND_UNAVAILABLE', '无法保持后台连接，已取消本次请求');
       }
       leaseId = result;
     } on AiNetworkException {

@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../chapter_text_formatter.dart';
 import '../../models/text_replacement_rule.dart';
+import '../chapter_text_formatter.dart';
 import '../text_replacement_engine.dart';
 import 'ai_budget.dart';
 import 'ai_chapter_snapshot.dart';
@@ -363,7 +363,7 @@ class AiReadingController extends ChangeNotifier {
     try {
       return await future;
     } finally {
-      if (identical(_inflight[key], future)) _inflight.remove(key);
+      if (identical(_inflight[key], future)) unawaited(_inflight.remove(key));
     }
   }
 

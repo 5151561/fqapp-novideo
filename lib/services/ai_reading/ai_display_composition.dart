@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import '../chapter_text_formatter.dart';
 import '../../models/text_replacement_rule.dart';
+import '../chapter_text_formatter.dart';
 import '../text_replacement_engine.dart';
 import 'ai_apply.dart';
 import 'ai_feedback.dart';

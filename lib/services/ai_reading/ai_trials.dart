@@ -1,13 +1,14 @@
 import 'dart:convert';
 
-import '../chapter_text_formatter.dart';
+import '../../models/media_item.dart';
 import '../chapter_cache_store.dart';
+import '../chapter_text_formatter.dart';
 import 'ai_chapter_snapshot.dart';
 import 'ai_coordinator.dart';
 import 'ai_models.dart';
-import 'ai_store.dart';
 import 'ai_protocol.dart';
 import 'ai_settings.dart';
+import 'ai_store.dart';
 
 class AiTrialChapter {
   const AiTrialChapter({
@@ -199,7 +200,7 @@ class AiTrialService {
       book = null;
     }
     final titles = <String, String>{
-      for (final chapter in book?.chapters ?? const [])
+      for (final chapter in book?.chapters ?? const <Chapter>[])
         chapter.itemId: chapter.title,
     };
     final results = await _store.trialResults(trialId);

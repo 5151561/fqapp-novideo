@@ -1,17 +1,17 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/rank.dart';
 import 'package:fqapp/pages/rank_page.dart';
 import 'package:fqapp/services/rank_cache.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 
-RankCatalog _catalog() => RankCatalog(
+RankCatalog _catalog() => const RankCatalog(
   rankId: 'r1',
-  tabs: const [RankTab(name: '巅峰榜', algo: 5)],
-  categories: const [RankCategory(name: '全部', id: 0)],
+  tabs: [RankTab(name: '巅峰榜', algo: 5)],
+  categories: [RankCategory(name: '全部', id: 0)],
 );
 
 RankEntry _entry(String id, int position) => RankEntry(
@@ -170,7 +170,7 @@ void main() {
 
     // 榜单 × 分类的组合键超过上限时，淘汰最旧的几条。
     await box.clear();
-    final over = RankCache.maxBoards + 5;
+    const over = RankCache.maxBoards + 5;
     final now = DateTime.now().millisecondsSinceEpoch;
     for (var i = 0; i < over; i++) {
       await box.put('old$i|1|0', {

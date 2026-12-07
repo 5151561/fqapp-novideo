@@ -1,10 +1,11 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/search_page.dart';
 import 'package:fqapp/services/search_history_store.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/search_finders.dart';
 
@@ -250,14 +251,14 @@ Widget _app({
   required Future<MediaItem?> Function(String) idLoader,
   SearchPageLoader? keywordLoader,
 }) => MaterialApp(
-  home: SearchPage(
+  home: ProviderScope(child: SearchPage(
     initialQuery: initialQuery,
     idSearchLoader: idLoader,
     searchLoader:
         keywordLoader ??
         (query, {required int tabType, required int offset}) async => [],
     historyStore: _History(),
-  ),
+  )),
 );
 
 MediaItem _item(String id, String title, String kind) => MediaItem(

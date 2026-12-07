@@ -19,29 +19,29 @@
 // - Windows keeps the existing two-pane `DesktopSettingsBody` inside the
 //   archive shell so the desktop settings workflow is unchanged.
 
-import '../services/tablet_preferences.dart';
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../services/book_open_preferences.dart';
 import '../services/haptic_preferences.dart';
 import '../services/library_store.dart';
+import '../services/tablet_preferences.dart';
+import '../widgets/settings/classic_settings_icons.dart';
 import '../widgets/settings/settings_archive_rows.dart';
 import '../widgets/settings/settings_widgets.dart';
-import '../widgets/settings/classic_settings_icons.dart';
 import 'about_page.dart';
-import 'core_library_page.dart';
+import 'ai_reading/settings/ai_settings_page.dart';
 import 'api_service_page.dart';
 import 'cached_books_page.dart';
+import 'core_library_page.dart';
 import 'library_backup_page.dart';
 import 'multi_device_sync_page.dart';
+import 'reader_preferences_page.dart';
 import 'settings_category_page.dart';
 import 'text_replacement_page.dart';
-import 'reader_preferences_page.dart';
-import 'ai_reading/settings/ai_settings_page.dart';
 
 /// Settings home: a list of category entries (PiliPlus multi-level
 /// navigation). Each category opens its own archive option page.
@@ -92,7 +92,7 @@ class _SettingsPageState extends State<SettingsPage> {
             subtitle: '阅读背景、翻页、字体与版面',
             onTap: (context, _) => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const ReaderPreferencesPage()),
+              MaterialPageRoute<void>(builder: (_) => const ReaderPreferencesPage()),
             ),
           ),
           _shelfDirectReaderItem(),
@@ -103,7 +103,7 @@ class _SettingsPageState extends State<SettingsPage> {
             subtitle: '自定义普通文本或正则替换规则',
             onTap: (context, _) => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const TextReplacementPage()),
+              MaterialPageRoute<void>(builder: (_) => const TextReplacementPage()),
             ),
           ),
           SettingsItem(
@@ -112,7 +112,7 @@ class _SettingsPageState extends State<SettingsPage> {
             subtitle: '校对、反馈保护、预校对与预算',
             onTap: (context, _) => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const AiSettingsPage()),
+              MaterialPageRoute<void>(builder: (_) => const AiSettingsPage()),
             ),
           ),
         ],
@@ -128,7 +128,7 @@ class _SettingsPageState extends State<SettingsPage> {
             subtitle: '仅同步番茄收藏和阅读记录',
             onTap: (context, _) => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const MultiDeviceSyncPage()),
+              MaterialPageRoute<void>(builder: (_) => const MultiDeviceSyncPage()),
             ),
           ),
           SettingsItem(
@@ -137,7 +137,7 @@ class _SettingsPageState extends State<SettingsPage> {
             subtitle: '本机备份、恢复与番茄书架导入',
             onTap: (context, _) => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const LibraryBackupPage()),
+              MaterialPageRoute<void>(builder: (_) => const LibraryBackupPage()),
             ),
           ),
           SettingsItem(
@@ -146,7 +146,7 @@ class _SettingsPageState extends State<SettingsPage> {
             subtitle: '离线续读、查看占用和清理缓存',
             onTap: (context, _) => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const CachedBooksPage()),
+              MaterialPageRoute<void>(builder: (_) => const CachedBooksPage()),
             ),
           ),
           _clearHistItem(),
@@ -218,7 +218,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final pageBuilder = cat.pageBuilder;
     Navigator.push(
       context,
-      MaterialPageRoute(
+      MaterialPageRoute<void>(
         builder:
             pageBuilder ??
             (_) => SettingsCategoryPage(

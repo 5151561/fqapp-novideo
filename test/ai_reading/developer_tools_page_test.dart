@@ -2,24 +2,23 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:http/http.dart' as http;
-
-import 'package:fqapp/pages/ai_reading/settings/developer_tools_page.dart';
-import 'package:fqapp/pages/ai_reading/settings/ai_sandbox_widgets.dart';
 import 'package:fqapp/pages/ai_reading/settings/ai_sandbox_request_page.dart';
+import 'package:fqapp/pages/ai_reading/settings/ai_sandbox_style.dart';
+import 'package:fqapp/pages/ai_reading/settings/ai_sandbox_widgets.dart';
+import 'package:fqapp/pages/ai_reading/settings/developer_tools_page.dart';
 import 'package:fqapp/services/ai_reading/ai_client.dart';
 import 'package:fqapp/services/ai_reading/ai_controller.dart';
 import 'package:fqapp/services/ai_reading/ai_coordinator.dart';
 import 'package:fqapp/services/ai_reading/ai_credentials.dart';
+import 'package:fqapp/services/ai_reading/ai_models.dart';
 import 'package:fqapp/services/ai_reading/ai_prompt.dart';
 import 'package:fqapp/services/ai_reading/ai_settings.dart';
-import 'package:fqapp/services/ai_reading/ai_models.dart';
 import 'package:fqapp/services/app_style_tokens.dart';
-import 'package:fqapp/pages/ai_reading/settings/ai_sandbox_style.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
 
 import '../support/secure_key_storage_mock.dart';
 
@@ -36,14 +35,14 @@ class _SseClient extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     calls++;
     body = jsonDecode((request as http.Request).body) as Map<String, dynamic>;
-    (request as http.AbortableRequest).abortTrigger?.then((_) {
+    unawaited((request as http.AbortableRequest).abortTrigger?.then((_) {
       if (!aborted.isCompleted) aborted.complete();
       if (!_ended) {
         _ended = true;
         stream.addError(http.RequestAbortedException(request.url));
         unawaited(stream.close());
       }
-    });
+    }));
     if (!received.isCompleted) received.complete();
     return http.StreamedResponse(
       stream.stream,
@@ -64,7 +63,7 @@ class _SseClient extends http.BaseClient {
   Future<void> finish({String reason = 'stop', bool usage = true}) async {
     event({
       'choices': [
-        {'delta': {}, 'finish_reason': reason},
+        {'delta': <dynamic, dynamic>{}, 'finish_reason': reason},
       ],
       if (usage)
         'usage': {
@@ -534,7 +533,7 @@ void main() {
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(
                 context,
-              ).copyWith(textScaler: TextScaler.linear(2)),
+              ).copyWith(textScaler: const TextScaler.linear(2)),
               child: child!,
             ),
             home: Scaffold(
@@ -698,7 +697,7 @@ void main() {
       tester.platformDispatcher.clearTextScaleFactorTestValue();
       await settle(tester);
       final system =
-          (client.body!['messages'] as List).first['content'] as String;
+          ((client.body!['messages'] as List).first as Map)['content'] as String;
       expect(
         system,
         aiBuildSystemPrompt(
@@ -708,7 +707,7 @@ void main() {
         ),
       );
       expect(
-        (client.body!['messages'] as List).last['content'],
+        ((client.body!['messages'] as List).last as Map)['content'],
         aiSandboxSample,
       );
       expect(
@@ -1073,7 +1072,7 @@ void main() {
         isNotEmpty,
       );
       final system =
-          (client.body!['messages'] as List).first['content'] as String;
+          ((client.body!['messages'] as List).first as Map)['content'] as String;
       expect(system, isNot(contains(kAiJsonObjectProtocol.trim())));
       expect(find.text('测试失败'), findsOneWidget);
       expect(find.textContaining('FINISH_REASON_LENGTH'), findsOneWidget);
@@ -1117,7 +1116,7 @@ void main() {
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(
                 context,
-              ).copyWith(textScaler: TextScaler.linear(2)),
+              ).copyWith(textScaler: const TextScaler.linear(2)),
               child: child!,
             ),
             home: const DeveloperToolsPage(),

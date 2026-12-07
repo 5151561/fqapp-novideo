@@ -1,9 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/models/home_cell.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/home_page.dart';
@@ -13,6 +11,7 @@ import 'package:fqapp/widgets/home/classic_home_rank_rail.dart';
 import 'package:fqapp/widgets/home/classic_home_skeleton.dart';
 import 'package:fqapp/widgets/home/home_archive.dart';
 import 'package:fqapp/widgets/home/home_hero.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('the manga tab shows its feed and removed media tabs are gone', (
@@ -401,7 +400,7 @@ void main() {
                       int tabType = 2,
                       int offset = 0,
                       String? sessionId,
-                    }) async => HomepagePage(
+                    }) async => const HomepagePage(
                       items: [],
                       nextOffset: null,
                       sessionId: null,
@@ -565,7 +564,7 @@ void main() {
     expect(find.text('暂无内容'), findsNothing);
 
     secondPage.complete(
-      HomepagePage(items: [], nextOffset: 2, sessionId: 'session'),
+      const HomepagePage(items: [], nextOffset: 2, sessionId: 'session'),
     );
     await tester.pump();
     await tester.pump();

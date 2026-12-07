@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/author_profile.dart';
 import '../models/media_item.dart';
@@ -120,13 +120,13 @@ class _LevelChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
-    final color = palette.eink ? palette.ink : palette.accentText;
+    final color = palette.ink;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: palette.eink ? Colors.white : color.withValues(alpha: 0.14),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(4),
-        border: palette.eink ? Border.all(color: palette.line) : null,
+        border: Border.all(color: palette.line),
       ),
       child: Text(
         text,

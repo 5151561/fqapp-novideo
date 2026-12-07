@@ -1,7 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/widgets/tab_swipe_area.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 宿主：标签下标由它自己持有，等同三个页面把自己的状态交给 [TabSwipeArea]。
 ///

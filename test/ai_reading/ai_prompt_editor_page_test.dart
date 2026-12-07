@@ -1,7 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/pages/ai_reading/settings/ai_prompt_editor_page.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('prompt editor returns the full text', (tester) async {

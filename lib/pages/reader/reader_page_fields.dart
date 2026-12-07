@@ -55,7 +55,6 @@ mixin _ReaderPageFields on State<ReaderPage> {
   double _lastMaxScroll = 0;
   String? _error;
   ReaderPreferences _preferences = const ReaderPreferences();
-  ReaderThemePreset _dayTheme = ReaderThemePreset.light;
   late final EinkHardwareRepository _einkHardware;
   bool _ownsEinkHardware = false;
   late final ReaderEinkCoordinator _einkCoordinator;
@@ -95,12 +94,6 @@ mixin _ReaderPageFields on State<ReaderPage> {
   bool _changingChapter = false;
   Completer<void>? _chapterNavigationCompletion;
 
-  /// Chapter-boundary transition handed to [ReaderPagedView]; see
-  /// [ReaderChapterTurn]. Set by [_next] / [_prev] and cleared once the slide
-  /// finishes, or when the chapter fails to load.
-  // Note: .agents/notes/implemented/bug-fix/2026-10-15-reader-chapter-turn-animation.md
-  ReaderChapterTurn? _chapterTurnRequest;
-
   final LinkedHashMap<String, String> _chapterCache = LinkedHashMap();
   final Map<String, Future<_LoadedChapter>> _chapterRequests = {};
   final Map<String, int> _chapterCacheRevisions = {};
@@ -109,6 +102,9 @@ mixin _ReaderPageFields on State<ReaderPage> {
   late final ReaderHistory _history = ReaderHistory(_readerStore);
   late final ReaderDevice _device = widget.readerDevice ?? ReaderDevice();
   late final Future<void> _preferencesFuture;
+  // Cancelled in `_ReaderPageState.dispose` (reader_page.dart); the lint only
+  // looks inside this mixin.
+  // ignore: cancel_subscriptions
   StreamSubscription<ReaderDeviceStatus>? _deviceSubscription;
   bool _deviceAvailable = false;
   bool _preferencesReady = false;

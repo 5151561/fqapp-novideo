@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/services/ai_reading/ai_chapter_snapshot.dart';
-import 'package:fqapp/services/ai_reading/ai_protocol.dart';
-import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/ai_reading/ai_models.dart';
 import 'package:fqapp/services/ai_reading/ai_prompt.dart';
+import 'package:fqapp/services/ai_reading/ai_protocol.dart';
+import 'package:fqapp/services/chapter_text_formatter.dart';
 
 void main() {
   test(

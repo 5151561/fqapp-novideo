@@ -1,18 +1,16 @@
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
-import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/cached_books_page.dart';
+import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/mine_page.dart';
 import 'package:fqapp/pages/settings_page.dart';
-import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/widgets/home/home_sheet.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/mine_navigation.dart';
 
@@ -166,9 +164,6 @@ void main() {
   testWidgets('e-ink empty days stay lighter than days with reading', (
     tester,
   ) async {
-    final original = einkModeNotifier.value;
-    einkModeNotifier.value = true;
-    addTearDown(() => einkModeNotifier.value = original);
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
     await tester.pumpWidget(const MaterialApp(home: MinePage()));
     await tester.pumpAndSettle();

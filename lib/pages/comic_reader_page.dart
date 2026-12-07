@@ -1,19 +1,17 @@
-import '../widgets/tablet_layout.dart';
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/repositories/eink_hardware_repository.dart';
 import '../models/chapter_media.dart';
 import '../models/media_item.dart';
 import '../services/api_client.dart';
-import '../services/app_theme.dart';
 import '../services/backend_transport.dart';
+import '../services/chapter_cache_store.dart';
 import '../services/comic_page_layout.dart';
 import '../services/fair_memory.dart';
 import '../services/library_store.dart';
-import '../services/chapter_cache_store.dart';
 import '../services/media_history_store.dart';
 import '../services/reader_history.dart';
 import '../services/reader_preferences.dart';
@@ -31,6 +29,7 @@ import '../widgets/comic/comic_reader_viewport.dart';
 import '../widgets/home/home_back_button.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/home/home_feed_states.dart';
+import '../widgets/tablet_layout.dart';
 
 // 漫画图的默认提供方放在 ComicImageTile 里（墨水屏包装也在那），这里转出
 // 给既有调用方 / 测试继续从本页面导入。
@@ -182,7 +181,6 @@ class _ComicReaderPageState extends State<ComicReaderPage>
     _einkCoordinator = ReaderEinkCoordinator(
       hardwareRepository: _einkHardware,
       refreshInterval: () => _einkRefreshInterval,
-      isEinkEnabled: () => einkModeNotifier.value,
       initialChapterId: widget.chapters.isEmpty
           ? null
           : widget.chapters[_chapterIndex].itemId,

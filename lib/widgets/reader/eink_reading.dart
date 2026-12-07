@@ -1,32 +1,14 @@
 import 'dart:typed_data';
 
-import '../../services/reader_preferences.dart';
 
 /// 墨水屏阅读的纯逻辑决策，抽出来是为了可单测；接线只在 reader_page 里。
 ///
-/// 背景：墨水屏上任何动画帧都会留残影，所以墨水屏模式必须：
-/// - 翻页零动画（翻页方式强制“无”+ 滑动直翻，章节边界动画也随之跳过，
-///   因为 ReaderPagedView 在 turnStyle == none 时不播章节转场）；
+/// 背景：墨水屏上任何动画帧都会留残影，所以阅读页翻页零动画（翻页方式
+/// 固定“无”+ 滑动直翻），这里只剩字重一条可调的决策：
 /// - 正文最低 500 字重（Flutter 没有开关亚像素抗锯齿的 API，加粗是唯一
 ///   能用的笔画加深手段；用户自选更高字重时保留）。
-ReaderPageTurnStyle einkEffectiveTurnStyle({
-  required bool eink,
-  required bool instantSwipeTurn,
-  required ReaderPageTurnStyle pageTurnStyle,
-}) {
-  if (eink || instantSwipeTurn) return ReaderPageTurnStyle.none;
-  return pageTurnStyle;
-}
-
-bool einkEffectiveInstantSwipe({
-  required bool eink,
-  required bool instantSwipeTurn,
-}) => eink || instantSwipeTurn;
-
-int einkEffectiveFontWeight({required bool eink, required int fontWeight}) {
-  if (!eink) return fontWeight;
-  return fontWeight < 500 ? 500 : fontWeight;
-}
+int einkEffectiveFontWeight(int fontWeight) =>
+    fontWeight < 500 ? 500 : fontWeight;
 
 /// 把 RGBA 字节就地转成墨水屏友好的灰度抖动图。
 ///

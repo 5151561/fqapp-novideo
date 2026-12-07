@@ -1,11 +1,10 @@
-import 'platform_channel.dart';
-
 import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'platform_channel.dart';
 import 'reader_background_store.dart';
 
 class ReaderDeviceStatus {
@@ -262,7 +261,7 @@ class ReaderFonts {
       // Only drop the entry when it is still this request: the path may have
       // been evicted and re-requested while this one was in flight.
       if (identical(_families[path], request)) {
-        _families.remove(path);
+        unawaited(_families.remove(path));
         _order.remove(path);
       }
       rethrow;

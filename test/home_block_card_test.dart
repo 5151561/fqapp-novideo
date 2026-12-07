@@ -1,7 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/widgets/home/home_shelf.dart';
+import 'package:material_ui/material_ui.dart';
 
 // `homeShelfColumns`：书架网格的列数。手机 3 列（内容宽 ≥324dp），小屏和
 // 大字号退回 2 列；平板/桌面按宽度放宽。

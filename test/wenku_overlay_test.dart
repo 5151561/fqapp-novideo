@@ -1,14 +1,13 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/widgets/wenku/src/glass_overlay_motion.dart';
 import 'package:fqapp/widgets/wenku/src/performance_preferences.dart';
 import 'package:fqapp/widgets/wenku/wenku_glass.dart';
 import 'package:fqapp/widgets/wenku/wenku_overlay.dart';
 import 'package:fqapp/widgets/wenku/wenku_theme.dart';
+import 'package:material_ui/material_ui.dart';
 
 Widget _host(
   Widget child, {
@@ -225,11 +224,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         navigatorObservers: [observer],
-        home: Scaffold(
+        home: const Scaffold(
           body: PerformanceScope(
-            preferences: const PerformancePreferences(),
+            preferences: PerformancePreferences(),
             explicitReduceMotion: true,
-            child: const Center(
+            child: Center(
               child: SizedBox(key: Key('anchor'), width: 60, height: 40),
             ),
           ),
@@ -545,7 +544,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final einkTheme = ThemeData(
-      extensions: const [WenkuAppearance(eink: true, highContrast: false)],
+      extensions: const [WenkuAppearance(highContrast: false)],
     );
     await tester.pumpWidget(_host(const SizedBox.shrink(), theme: einkTheme));
     await _openSheet<void>(

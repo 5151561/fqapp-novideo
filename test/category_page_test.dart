@@ -1,12 +1,10 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/models/category_front.dart';
 import 'package:fqapp/pages/category_page.dart';
-import 'package:fqapp/services/app_theme.dart' show einkModeNotifier;
 import 'package:fqapp/widgets/home/home_feed_states.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 官方 7.0.9.32 分类页形态：顶部频道 tab + 左侧维度栏 + 右侧分组堆叠的
 /// 等宽 chip 网格（手机三列，桌面按宽度加列）。左栏点击滚动定位分组，滚动
@@ -336,8 +334,6 @@ void main() {
   });
 
   testWidgets('墨水屏：官方灰橙退化为纯黑白', (tester) async {
-    einkModeNotifier.value = true;
-    addTearDown(() => einkModeNotifier.value = false);
     await pump(tester, front());
 
     Text tabText(String value) => tester.widget<Text>(

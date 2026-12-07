@@ -1,12 +1,11 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../services/reader_device.dart';
 import '../services/reader_preferences.dart';
-import '../widgets/home/home_design.dart';
 import '../widgets/reader/reader_tap_zone_sheet.dart';
 import '../widgets/reader/reader_theme.dart';
 import '../widgets/reader/reader_value_slider.dart';
@@ -726,13 +725,10 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
     ),
   );
 
-  ReaderThemePreset get _settingsPreset {
-    final palette = HomePalette.of(context);
-    if (palette.eink) return ReaderThemePreset.eink;
-    return palette.dark ? ReaderThemePreset.dark : ReaderThemePreset.light;
-  }
+  ReaderThemePreset get _settingsPreset => ReaderThemePreset.eink;
 
-  bool get _backgroundLocked => HomePalette.of(context).eink;
+  /// 墨水屏专用客户端：阅读背景固定纯黑白，预设 / 自定义背景永远只读。
+  bool get _backgroundLocked => true;
 
   ReaderThemePreset get _selectedPreset =>
       _backgroundLocked ? _settingsPreset : _value.themePreset;

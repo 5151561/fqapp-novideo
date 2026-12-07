@@ -179,7 +179,6 @@ class DetailArchiveIdentity extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                         onTap: canOpenAuthor ? onOpenAuthor : null,
-                        pressFeedback: canOpenAuthor,
                       ),
                     ),
                     if (canOpenAuthor) ...[
@@ -258,7 +257,6 @@ class DetailArchiveIdentity extends StatelessWidget {
     final readers = info.readLabel.trim();
     if (score.isEmpty && readers.isEmpty) return null;
     final scheme = Theme.of(context).colorScheme;
-    final eink = WenkuTheme.isEinkOf(context);
     final readLabel = readers.isEmpty
         ? ''
         : (readers.endsWith('在读') ? readers : '$readers人在读');
@@ -267,13 +265,9 @@ class DetailArchiveIdentity extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (score.isNotEmpty) ...[
-          Text(
+          const Text(
             '★',
-            style: TextStyle(
-              color: eink ? Colors.black : const Color(0xFFF2A93B),
-              fontSize: 12,
-              height: 1.5,
-            ),
+            style: TextStyle(color: Colors.black, fontSize: 12, height: 1.5),
           ),
           const SizedBox(width: 4),
           Text(
@@ -812,7 +806,6 @@ class DetailArchiveProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final eink = WenkuTheme.isEinkOf(context);
     final style = TextStyle(
       color: scheme.onSurfaceVariant,
       fontSize: 12,
@@ -848,11 +841,11 @@ class DetailArchiveProgress extends StatelessWidget {
         const SizedBox(height: 6),
         Container(
           key: const Key('detail_progress_bar'),
-          height: eink ? 5 : 4,
+          height: 5,
           decoration: BoxDecoration(
             color: track,
             borderRadius: radius,
-            border: eink ? Border.all(color: scheme.onSurface) : null,
+            border: Border.all(color: scheme.onSurface),
           ),
           child: ClipRRect(
             borderRadius: radius,
@@ -978,16 +971,13 @@ class _RankLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final eink = WenkuTheme.isEinkOf(context);
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
         key: const Key('detail_rank_pill'),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(
-          color: eink
-              ? Colors.transparent
-              : scheme.onSurface.withValues(alpha: .06),
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(99),
           border: Border.all(
             color: scheme.outlineVariant.withValues(alpha: .7),

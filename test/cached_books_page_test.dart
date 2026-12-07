@@ -1,10 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/cached_books_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
@@ -14,6 +11,8 @@ import 'package:fqapp/widgets/cache/cache_page_widgets.dart';
 import 'package:fqapp/widgets/home/home_design.dart';
 import 'package:fqapp/widgets/settings/settings_widgets.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/app_ui_host.dart';
 import 'support/fakes.dart';
@@ -66,15 +65,12 @@ void main() {
     final surface = tester.widget<Material>(
       find.descendant(of: card, matching: find.byType(Material)).first,
     );
-    expect(surface.color, const HomePalette(false, eink: true).surface);
+    expect(surface.color, const HomePalette(false).surface);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('墨水屏下删除图标用黑色而不是删除红', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    final original = einkModeNotifier.value;
-    einkModeNotifier.value = true;
-    addTearDown(() => einkModeNotifier.value = original);
     final cache = _ManagedMemoryCache();
     await cache.saveBook(
       CachedBook(

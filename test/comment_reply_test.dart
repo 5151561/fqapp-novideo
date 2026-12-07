@@ -135,7 +135,7 @@ void main() {
                 'content': {'text': ''},
               },
             },
-            {'reply_id': '2', 'Common': {}},
+            {'reply_id': '2', 'Common': <dynamic, dynamic>{}},
             {'reply_id': '3'},
             {
               'reply_id': '4',

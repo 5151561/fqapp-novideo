@@ -1,10 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fqapp/services/backend_transport.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-
-import 'package:fqapp/services/backend_transport.dart';
 
 /// 冷启动「核心即将启动」闸门的契约。
 ///

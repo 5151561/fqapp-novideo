@@ -529,8 +529,6 @@ class _UgcStoryCard extends StatelessWidget {
       82.0,
       108.0,
     );
-    final staticLoading =
-        palette.eink || MediaQuery.disableAnimationsOf(context);
     return HomePressable(
       onTap: onOpen,
       borderRadius: radius,
@@ -629,16 +627,7 @@ class _UgcStoryCard extends StatelessWidget {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        if (busy && !staticLoading)
-                          SizedBox(
-                            width: 12,
-                            height: 12,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 1.5,
-                              color: palette.muted,
-                            ),
-                          )
-                        else
+                        // 墨水屏不转圈：忙碌态换成静态沙漏图标。
                           Icon(
                             busy
                                 ? LucideIcons.hourglass
@@ -686,17 +675,8 @@ class _UgcStoryCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final fallback = DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: palette.eink
-              ? const [Colors.white, Colors.white]
-              : const [Color(0xFF75695A), Color(0xFF203A35)],
-        ),
-      ),
+    final fallback = ColoredBox(
+      color: Colors.white,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Align(
@@ -705,11 +685,11 @@ class _UgcStoryCover extends StatelessWidget {
             item.title.trim().isEmpty ? '短篇' : item.title.trim(),
             maxLines: 4,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 15,
               height: 1.35,
               fontWeight: FontWeight.w700,
-              color: palette.eink ? Colors.black : Colors.white,
+              color: Colors.black,
             ),
           ),
         ),
@@ -731,7 +711,6 @@ class _UgcStoryCover extends StatelessWidget {
         errorWidget: (_, _, _) => fallback,
       );
     }
-    if (!palette.eink) return cover;
     return ColorFiltered(
       colorFilter: einkCoverFilter,
       child: DecoratedBox(

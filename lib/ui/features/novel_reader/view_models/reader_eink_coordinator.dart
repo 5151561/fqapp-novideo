@@ -45,6 +45,9 @@ class ReaderEinkCoordinator {
 
   bool _physicalKeyTurnEnabled = false;
   void Function(int direction)? _onPhysicalKeyTurn;
+  // Cancelled through a local alias after the field is cleared (see
+  // `_syncVolumeKeys` / `dispose`), which the lint cannot follow.
+  // ignore: cancel_subscriptions
   StreamSubscription<int>? _volumeKeySubscription;
   bool _disposed = false;
 

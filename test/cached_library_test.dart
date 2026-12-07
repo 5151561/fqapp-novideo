@@ -1,11 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/cached_library.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
+import 'package:hive_ce/hive.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -60,7 +59,7 @@ void main() {
     () async {
       await novel();
       final catalog = Hive.box<dynamic>('chapter_cache_catalog_v1');
-      final raw = Map<String, dynamic>.from(catalog.get('book:same'));
+      final raw = Map<String, dynamic>.from(catalog.get('book:same') as Map);
       raw['cachedChapterIds'] = ['wrong'];
       raw['cachedByteCount'] = 1000;
       await catalog.put('book:same', raw);

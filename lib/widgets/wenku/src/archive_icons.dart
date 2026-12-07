@@ -2,16 +2,16 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'app_haptics.dart';
 import 'archive_motion.dart';
 import 'performance_preferences.dart';
-import 'app_haptics.dart';
 
 part 'archive_icon_art.dart';
-part 'archive_icon_motion.dart';
 part 'archive_icon_fold_art.dart';
+part 'archive_icon_motion.dart';
 
 /// Paper & Archive: original, optical 24-unit vectors. The launcher artwork is
 /// independent of this functional icon family.

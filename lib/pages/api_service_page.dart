@@ -11,9 +11,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../services/backend_service.dart';
 import '../services/lan_share_preferences.dart';
@@ -465,7 +465,7 @@ class _ApiServicePageState extends State<ApiServicePage> {
                 InkWell(
                   onTap: () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const LogViewerPage()),
+                    MaterialPageRoute<void>(builder: (_) => const LogViewerPage()),
                   ),
                   borderRadius: BorderRadius.circular(8),
                   child: Padding(

@@ -1,12 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/fanqie_sync_api.dart';
 import 'package:fqapp/services/fanqie_sync_service.dart';
 import 'package:fqapp/services/shelf_store.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _cookie = 'sessionid=abc; sid_tt=abc';

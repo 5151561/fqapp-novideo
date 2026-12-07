@@ -1,13 +1,11 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/models/rank.dart';
 import 'package:fqapp/pages/rank_page.dart';
-import 'package:fqapp/services/app_theme.dart' show einkModeNotifier;
 import 'package:fqapp/widgets/home/home_chip.dart';
 import 'package:fqapp/widgets/home/home_design.dart';
 import 'package:fqapp/widgets/home/home_feed_states.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 榜单页视觉对齐：层级用首页同款下划线文字 tab、分类用 HomeChip、
 /// 空榜与失败分开（共享空/错态）、名次与流尾跟随色板。
@@ -216,8 +214,6 @@ void main() {
   });
 
   testWidgets('墨水屏：名次与选中 tab 退化为纯黑', (tester) async {
-    einkModeNotifier.value = true;
-    addTearDown(() => einkModeNotifier.value = false);
     await pump(tester);
 
     expect(tester.widget<Text>(find.text('1')).style?.color, Colors.black);

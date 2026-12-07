@@ -1,17 +1,19 @@
 import 'dart:async';
-import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/pages/reader_page.dart';
-import 'package:fqapp/widgets/chapter_cache_sheet.dart';
-import 'package:fqapp/services/text_replacement_store.dart';
-import 'support/fakes.dart';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/text_replacement_rule.dart';
+import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/services/text_replacement_engine.dart';
+import 'package:fqapp/services/text_replacement_store.dart';
+import 'package:fqapp/widgets/chapter_cache_sheet.dart';
 import 'package:fqapp/widgets/reader/reader_chapter_layout.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fakes.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

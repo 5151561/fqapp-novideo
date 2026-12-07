@@ -11,10 +11,9 @@
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/fanqie_library_capture.dart';
 import '../services/backend_transport.dart';
@@ -146,10 +145,7 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
         if (mounted) setState(() => _captureProgress = message);
       },
       dark: scheme.brightness == Brightness.dark,
-      // Read the app-level e-ink flag, not the page's WenkuAppearance: this
-      // State sits above the ArchiveFeaturePage/WenkuScope that registers the
-      // extension, and the native login page needs the real global setting.
-      eink: HomePalette.of(context).eink,
+      eink: true,
     );
     if (mounted) {
       setState(() {

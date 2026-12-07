@@ -1,9 +1,8 @@
 import 'dart:ui' show Size;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/services/reader_preferences.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -90,7 +89,6 @@ void main() {
       showReadingInfo: false,
       followSystemBrightness: false,
       brightness: 0.3,
-      negativeBrightness: 0.45,
       fontPath: '/private/reader-fonts/test.font',
       fontName: '测试宋体.ttf',
       pageMode: ReaderPageMode.scroll,
@@ -115,7 +113,6 @@ void main() {
     expect(restored.showReadingInfo, isFalse);
     expect(restored.followSystemBrightness, isFalse);
     expect(restored.brightness, 0.3);
-    expect(restored.negativeBrightness, 0.45);
     expect(restored.fontPath, '/private/reader-fonts/test.font');
     expect(restored.fontName, '测试宋体.ttf');
     expect(restored.pageMode, ReaderPageMode.scroll);
@@ -175,7 +172,6 @@ void main() {
       'reader_show_reading_info': 'no',
       'reader_follow_system_brightness': 3,
       'reader_brightness': 0,
-      'reader_negative_brightness': 1,
       'reader_page_mode': 'unknown',
       'reader_column_mode': 'unknown',
       'reader_continuous_reading': 'yes',
@@ -197,7 +193,6 @@ void main() {
     expect(restored.showReadingInfo, isTrue);
     expect(restored.followSystemBrightness, isTrue);
     expect(restored.brightness, 0.02);
-    expect(restored.negativeBrightness, 0.75);
     expect(restored.pageMode, ReaderPageMode.paged);
     expect(restored.columnMode, ReaderColumnMode.auto);
     // A wrong-typed stored value falls back to the default (on).

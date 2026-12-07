@@ -96,7 +96,7 @@ void main() {
               'has_more': false,
               'next_offset': 10,
               'session_id': 'ugc-s1',
-              'items': [],
+              'items': <dynamic>[],
             },
           });
         }
@@ -106,7 +106,7 @@ void main() {
             'data': {'book_id': 'sq-1', 'chapter_count': 42},
           });
         }
-        return _jsonResponse({'code': 0, 'data': {}});
+        return _jsonResponse({'code': 0, 'data': <dynamic, dynamic>{}});
       });
 
       final client = ApiTransportClient(transport: transport);
@@ -178,10 +178,10 @@ void main() {
         if (path == '/api/v1/shuqi/search') {
           return _jsonResponse({
             'code': 200,
-            'data': {'items': []},
+            'data': {'items': <dynamic>[]},
           });
         }
-        return _jsonResponse({'code': 0, 'data': {}});
+        return _jsonResponse({'code': 0, 'data': <dynamic, dynamic>{}});
       });
 
       final search = SearchApiService(ApiTransportClient(transport: transport));
@@ -240,12 +240,12 @@ void main() {
           return _jsonResponse({
             'code': 0,
             'data': {
-              'reply_list': [],
+              'reply_list': <dynamic>[],
               'comment_list_info': {'total': 0},
             },
           });
         }
-        return _jsonResponse({'code': 0, 'data': {}});
+        return _jsonResponse({'code': 0, 'data': <dynamic, dynamic>{}});
       });
 
       final client = ApiTransportClient(transport: transport);
@@ -370,7 +370,7 @@ void main() {
               'data': {'content': '第一章正文'},
             });
           }
-          return _jsonResponse({'code': 0, 'data': {}});
+          return _jsonResponse({'code': 0, 'data': <dynamic, dynamic>{}});
         });
 
         final fakeTransportClient = ApiTransportClient(transport: transport);

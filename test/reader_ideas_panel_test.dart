@@ -1,10 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/chapter_ideas.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_ideas_panel.dart';
 import 'package:fqapp/widgets/reader/reader_ideas_sheet.dart';
+import 'package:material_ui/material_ui.dart';
 
 ChapterIdeas _ideas({int count = 12}) => ChapterIdeas(
   paragraphs: [
@@ -71,13 +71,13 @@ void main() {
   group('段评面板高度', () {
     Future<void> pumpPanel(WidgetTester tester) async {
       await tester.pumpWidget(
-        MaterialApp(
+        const MaterialApp(
           home: Scaffold(
             body: Align(
               alignment: Alignment.bottomCenter,
               child: ReaderIdeasPanel(
-                handleColor: const Color(0xFF999999),
-                child: const SizedBox.expand(key: Key('panel-body')),
+                handleColor: Color(0xFF999999),
+                child: SizedBox.expand(key: Key('panel-body')),
               ),
             ),
           ),

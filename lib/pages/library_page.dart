@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,22 +14,20 @@ import '../models/shelf_identity.dart';
 import '../models/shelf_view_state.dart';
 import '../models/shuqi_book.dart';
 import '../services/app_log.dart';
-import '../services/app_theme.dart';
 import '../services/book_open_preferences.dart';
 import '../services/book_updates.dart';
 import '../services/cached_library.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/connectivity_status.dart';
-import '../services/fanqie_sync_service.dart';
 import '../services/imported_book_store.dart';
 import '../services/library_store.dart';
 import '../services/reader_history.dart';
 import '../services/shelf_group_store.dart';
 import '../services/shelf_store.dart';
 import '../services/shelf_view_store.dart';
-import '../services/shell_visibility.dart';
 import '../ui/core/eink/eink_ui.dart';
 import '../ui/features/shelf/view_models/shelf_view_model.dart';
+import '../ui/features/shell/shell_visibility.dart';
 import '../widgets/bookshelf_card.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/shelf/shelf_design.dart';
@@ -57,7 +54,7 @@ part 'library_page_actions.dart';
 const _classicUnderlineDuration = Duration(milliseconds: 300);
 
 /// 书架页（统一经典 E-Ink 布局），通过 [ShelfViewModel] 与仓储层解耦。
-class LibraryPage extends StatefulWidget {
+class LibraryPage extends ConsumerStatefulWidget {
   /// 空书架上的「去书城找书」要切到首页 tab；由 RootShell 注入，测试里可以为
   /// 空，此时按钮不响应。
   final VoidCallback? onBrowse;
@@ -73,7 +70,7 @@ class LibraryPage extends StatefulWidget {
   /// 后台检查目录更新的最短间隔；下拉刷新总是强制检查。
   final Duration updateCheckInterval;
 
-  /// 本页在壳层里的下标，用来判断 [shellVisibleTab] 是否指向自己。
+  /// 本页在壳层里的下标，用来判断 [shellVisibleTabProvider] 是否指向自己。
   final int shellIndex;
 
   /// 可选预构建 ViewModel（供单测或自定义 DI 作用域使用）。
@@ -94,7 +91,7 @@ class LibraryPage extends StatefulWidget {
   });
 
   @override
-  State<LibraryPage> createState() => _LibraryPageState();
+  ConsumerState<LibraryPage> createState() => _LibraryPageState();
 }
 
 /// Bridges [ShelfViewStore] to [ShelfViewModel]'s pure-data preferences port.
@@ -137,7 +134,8 @@ class _ShelfViewStoreAdapter implements ShelfViewPreferencesAdapter {
 
 /// 书架页状态的共享 UI 字段与生命周期。业务聚合、分组筛选、批量选择与更新
 /// 刷新均由 [_viewModel] 负责。
-mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
+mixin _LibraryPageStateBase
+    on ConsumerState<LibraryPage>, WidgetsBindingObserver {
   List<String> get _tabTitles => const ['书架', '浏览历史', '已缓存'];
 
   int get _cachedTabIndex => ShelfState.cachedTabIndex;
@@ -275,51 +273,35 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
   final ValueNotifier<double> _tabProgress = ValueNotifier<double>(0);
   bool _visible = false;
 
-  ProviderContainer? _maybeContainer() {
-    try {
-      return ProviderScope.containerOf(context, listen: false);
-    } catch (_) {
-      return null;
-    }
-  }
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    shellVisibleTab.addListener(_onShellVisibility);
+    // listenManual 而不是 watch：切 tab 只通知 ViewModel，不重建整页。订阅
+    // 随 State 一起释放。
+    ref.listenManual<int?>(
+      shellVisibleTabProvider,
+      (_, _) => _onShellVisibility(),
+    );
     _syncClassicTabKeys();
     _scheduleClassicMeasure();
 
-    final container = _maybeContainer();
-    _readingHistoryRepository =
-        container?.read(readingHistoryRepositoryProvider) ??
-        HiveReadingHistoryRepository();
-    _chapterCacheRepository =
-        container?.read(chapterCacheRepositoryProvider) ??
-        HiveChapterCacheRepository();
-    _shelfGroupStore =
-        container?.read(shelfGroupStoreProvider) ?? ShelfGroupStore.instance;
+    _readingHistoryRepository = ref.read(readingHistoryRepositoryProvider);
+    _chapterCacheRepository = ref.read(chapterCacheRepositoryProvider);
+    _shelfGroupStore = ref.read(shelfGroupStoreProvider);
 
     final provided = widget.viewModel;
     if (provided != null) {
       _viewModel = provided;
       _ownsViewModel = false;
     } else {
-      final shelfRepository =
-          container?.read(shelfRepositoryProvider) ?? HiveShelfRepository();
-      final catalogRepository =
-          container?.read(catalogRepositoryProvider) ?? ApiCatalogRepository();
-      final preferencesRepository =
-          container?.read(preferencesRepositoryProvider) ??
-          SharedPreferencesRepository();
-      final fanqieSync = container?.read(fanqieSyncProvider) ?? FanqieSync.instance;
+      final fanqieSync = ref.read(fanqieSyncProvider);
       _viewModel = ShelfViewModel(
-        shelfRepository: shelfRepository,
+        shelfRepository: ref.read(shelfRepositoryProvider),
         readingHistoryRepository: _readingHistoryRepository,
         chapterCacheRepository: _chapterCacheRepository,
-        catalogRepository: catalogRepository,
-        preferencesRepository: preferencesRepository,
+        catalogRepository: ref.read(catalogRepositoryProvider),
+        preferencesRepository: ref.read(preferencesRepositoryProvider),
         viewPreferences: _ShelfViewStoreAdapter(ShelfViewStore.instance),
         cacheStoreOverride: widget.cacheStore,
         connectivity: widget.connectivity,
@@ -336,15 +318,17 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final shown = shellVisibleTab.value;
-    _applyVisibility(shown == null || shown == widget.shellIndex);
+    _applyVisibility(
+      isShellTabVisible(ref.read(shellVisibleTabProvider), widget.shellIndex),
+    );
     _scheduleClassicMeasure();
   }
 
   void _onShellVisibility() {
     if (!mounted) return;
-    final shown = shellVisibleTab.value;
-    _applyVisibility(shown == null || shown == widget.shellIndex);
+    _applyVisibility(
+      isShellTabVisible(ref.read(shellVisibleTabProvider), widget.shellIndex),
+    );
   }
 
   void _applyVisibility(bool visible) {
@@ -363,7 +347,6 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    shellVisibleTab.removeListener(_onShellVisibility);
     _tabProgress.dispose();
     if (_ownsViewModel) {
       _viewModel.dispose();
@@ -373,7 +356,7 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
 }
 
 /// 书架页状态：通过 [ListenableBuilder] 订阅 [ShelfViewModel] 状态快照。
-class _LibraryPageState extends State<LibraryPage>
+class _LibraryPageState extends ConsumerState<LibraryPage>
     with
         WidgetsBindingObserver,
         _LibraryPageStateBase,

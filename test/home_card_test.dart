@@ -1,14 +1,12 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/services/app_theme.dart' show einkModeNotifier;
 import 'package:fqapp/widgets/home/home_archive.dart';
 import 'package:fqapp/widgets/home/home_design.dart';
 import 'package:fqapp/widgets/home/home_media_card.dart';
 import 'package:fqapp/widgets/home/home_reading_row.dart';
 import 'package:fqapp/widgets/home/home_shelf.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 首页卡片的版式回归。
 ///
@@ -180,9 +178,6 @@ void main() {
     testWidgets('e-ink covers turn greyscale and get a black outline', (
       tester,
     ) async {
-      final original = einkModeNotifier.value;
-      einkModeNotifier.value = true;
-      addTearDown(() => einkModeNotifier.value = original);
       await pump(
         tester,
         SizedBox(
@@ -219,36 +214,6 @@ void main() {
       final border = (outline.decoration as BoxDecoration).border!;
       expect(border.top.color, Colors.black);
       expect(border.top.width, 1);
-    });
-
-    testWidgets('colour covers have neither the e-ink filter nor outline', (
-      tester,
-    ) async {
-      final original = einkModeNotifier.value;
-      einkModeNotifier.value = false;
-      addTearDown(() => einkModeNotifier.value = original);
-      await pump(
-        tester,
-        SizedBox(
-          width: 160,
-          child: StoryCover(item: book(title: '彩色书'), cacheWidth: 320),
-        ),
-      );
-
-      expect(
-        find.descendant(
-          of: find.byType(StoryCover),
-          matching: find.byType(ColorFiltered),
-        ),
-        findsNothing,
-      );
-      expect(
-        find.descendant(
-          of: find.byType(StoryCover),
-          matching: find.byType(DecoratedBox),
-        ),
-        findsNothing,
-      );
     });
   });
 

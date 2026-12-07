@@ -1,13 +1,11 @@
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-
 import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/pages/library_cached_view.dart';
+import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/app_style_tokens.dart';
 import 'package:fqapp/services/cached_library.dart';
@@ -19,9 +17,11 @@ import 'package:fqapp/services/secure_key_provider.dart';
 import 'package:fqapp/services/shelf_group_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
-import 'package:fqapp/widgets/tab_swipe_area.dart';
 import 'package:fqapp/widgets/home/home_chip.dart';
 import 'package:fqapp/widgets/shelf/shelf_kind_filter.dart';
+import 'package:fqapp/widgets/tab_swipe_area.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 
@@ -123,13 +123,13 @@ void main() {
   }) => MaterialApp(
     navigatorObservers: [?observer],
     theme: ThemeData(extensions: const [AppStyleTokens()]),
-    home: LibraryPage(
+    home: ProviderScope(child: LibraryPage(
       cacheStore: novels,
       cachedLibrary: library,
       readerStore: MemoryReaderStore(),
       onBrowse: browse,
       chapterCountLoader: (_) async => 2,
-    ),
+    )),
   );
 
   Finder cachedChip(String kind) => find.descendant(

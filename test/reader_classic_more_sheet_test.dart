@@ -1,11 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_classic_more_sheet.dart';
 import 'package:fqapp/widgets/reader/reader_theme.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _longTitle = '这是一本书名非常非常长而且必须保持单行省略的小说';
 const _longAuthor = '这是一位名字很长很长的小说作者';

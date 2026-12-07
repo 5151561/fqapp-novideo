@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/chapter_ideas.dart';
 
@@ -41,14 +41,14 @@ class ReaderJoinedChapterEnd extends StatelessWidget {
             style: const TextStyle(fontSize: 14, height: 1.4),
           ),
         ),
-      Row(
+      const Row(
         children: [
-          const Expanded(child: Divider()),
-          const Padding(
+          Expanded(child: Divider()),
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
             child: Text('本章完', style: TextStyle(fontSize: 12, height: 1.4)),
           ),
-          const Expanded(child: Divider()),
+          Expanded(child: Divider()),
         ],
       ),
     ],

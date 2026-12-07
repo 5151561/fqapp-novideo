@@ -195,8 +195,8 @@ class ArchiveSection extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 9),
-              Expanded(
-                child: const ArchivePart(
+              const Expanded(
+                child: ArchivePart(
                   start: 0,
                   end: .46,
                   child: ExcludeSemantics(

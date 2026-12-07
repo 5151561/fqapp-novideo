@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../services/sync/multi_device_sync_service.dart';
 import '../services/sync/sync_settings_store.dart';

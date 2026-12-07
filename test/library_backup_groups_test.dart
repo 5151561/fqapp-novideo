@@ -3,15 +3,14 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/library_backup.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/library_backup_service.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_group_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// 备份中的书架分组：可选顶层 `groups`、只补缺恢复、旧文件兼容。
 ///
@@ -110,7 +109,7 @@ void main() {
 
   test('invalid group documents are rejected before any restore write', () {
     final cases = <String, Object?>{
-      'version': {'version': 2, 'groups': {}, 'assignments': {}},
+      'version': {'version': 2, 'groups': <dynamic, dynamic>{}, 'assignments': <dynamic, dynamic>{}},
       'empty name': _organization(
         groups: {
           'g1-a': {'name': ' ', 'at': 1, 'deleted': false},

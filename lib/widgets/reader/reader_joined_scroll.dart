@@ -10,8 +10,8 @@ import '../../services/reader_underline_store.dart';
 import '../../services/text_replacement_engine.dart';
 import '../../ui/core/eink/eink_loading.dart';
 import 'reader_chapter_layout.dart';
-import 'reader_scroll_anchor.dart';
 import 'reader_joined_chapter_end.dart';
+import 'reader_scroll_anchor.dart';
 
 class JoinedReaderChapter {
   const JoinedReaderChapter(

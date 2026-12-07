@@ -1,12 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/media_history_store.dart';
 import 'package:fqapp/services/reader_history.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -57,7 +56,7 @@ void main() {
     test(
       '$kind legacy progress copy cannot cross the clear boundary',
       () async {
-        await Hive.box(
+        await Hive.box<dynamic>(
           'history',
         ).put('old', {'id': 'old', 'kind': kind, 'position': 12, 'time': 1});
         final pending = scopedHistoryStore(

@@ -1,14 +1,14 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/search_discovery.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/pages/search_page.dart';
 import 'package:fqapp/services/search_history_store.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
 
@@ -131,11 +131,11 @@ Future<void> _mountSearch(
   addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
   await tester.pumpWidget(
     MaterialApp(
-      home: SearchPage(
+      home: ProviderScope(child: SearchPage(
         historyStore: _MemorySearchHistory(),
         searchLoader: (_, {required tabType, required offset}) async => [],
         suggestLoader: suggest,
-      ),
+      )),
     ),
   );
   await tester.pumpAndSettle();

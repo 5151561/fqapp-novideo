@@ -1,4 +1,3 @@
-import 'platform_channel.dart';
 import 'dart:isolate';
 
 import 'package:flutter/services.dart';
@@ -7,6 +6,7 @@ import '../models/library_backup.dart';
 import 'ai_reading/ai_backup.dart';
 import 'ai_reading/ai_controller.dart';
 import 'library_store.dart';
+import 'platform_channel.dart';
 import 'shelf_group_store.dart';
 import 'shelf_store.dart';
 

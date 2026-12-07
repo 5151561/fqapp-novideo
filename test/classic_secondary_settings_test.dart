@@ -1,13 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/library_backup.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/about_page.dart';
@@ -17,13 +12,15 @@ import 'package:fqapp/pages/library_backup_page.dart';
 import 'package:fqapp/pages/log_viewer_page.dart';
 import 'package:fqapp/pages/text_replacement_page.dart';
 import 'package:fqapp/services/app_log.dart';
-import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/text_replacement_store.dart';
 import 'package:fqapp/widgets/home/home_feed_states.dart';
 import 'package:fqapp/widgets/settings/settings_widgets.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/app_ui_host.dart';
 
@@ -43,7 +40,6 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    einkModeNotifier.value = true;
     // Local stores back the statistics and backup pages. Initialise them
     // outside the fake-async test body: real file IO never completes there.
     directory = await Directory.systemTemp.createTemp('fqapp-secondary-');
@@ -53,7 +49,6 @@ void main() {
   });
 
   tearDown(() async {
-    einkModeNotifier.value = true;
     await Hive.close().timeout(
       const Duration(seconds: 10),
       onTimeout: () => const <void>[],

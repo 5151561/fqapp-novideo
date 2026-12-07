@@ -2,13 +2,9 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show Tristate;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/shelf_categories.dart';
 import 'package:fqapp/models/shelf_view_state.dart';
@@ -25,11 +21,15 @@ import 'package:fqapp/services/shelf_group_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
 import 'package:fqapp/widgets/bookshelf_card.dart';
-import 'package:fqapp/widgets/tab_swipe_area.dart';
 import 'package:fqapp/widgets/home/home_chip.dart';
 import 'package:fqapp/widgets/shelf/shelf_design.dart';
+import 'package:fqapp/widgets/tab_swipe_area.dart';
 import 'package:fqapp/widgets/wenku/book_collection_layout.dart';
 import 'package:fqapp/widgets/wenku/wenku_archive.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import 'support/fakes.dart';
 
@@ -226,7 +226,7 @@ void main() {
     testWidgets('toolbar pills clip press feedback to the visible capsule', (
       tester,
     ) async {
-      final size = const Size(360, 900);
+      const size = Size(360, 900);
       await tester.binding.setSurfaceSize(size);
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(_app(_style(), size: size));
@@ -839,14 +839,14 @@ void main() {
             _app(
               style,
               observer: observer,
-              page: LibraryPage(
+              page: ProviderScope(child: LibraryPage(
                 cacheStore: cache,
                 readerStore: MemoryReaderStore(entry: saved),
                 connectivity: () async {
                   probes++;
                   return (online: false, metered: false);
                 },
-              ),
+              )),
             ),
           );
           await tester.pumpAndSettle();
@@ -1156,7 +1156,7 @@ Future<void> _size(WidgetTester tester) async {
 
 Widget _app(
   ValueNotifier<AppStyleTokens> style, {
-  LibraryPage? page,
+  Widget? page,
   NavigatorObserver? observer,
   Size size = const Size(400, 900),
   TextScaler textScaler = TextScaler.noScaling,
@@ -1165,10 +1165,10 @@ Widget _app(
   valueListenable: style,
   child:
       page ??
-      LibraryPage(
+      ProviderScope(child: LibraryPage(
         cacheStore: MemoryChapterCache(),
         cachedLibrary: _EmptyCachedLibrary(),
-      ),
+      )),
   builder: (context, tokens, child) => MaterialApp(
     themeAnimationDuration: Duration.zero,
     theme: ThemeData(extensions: [tokens]),

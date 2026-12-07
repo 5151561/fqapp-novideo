@@ -1,17 +1,29 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fqapp/services/shell_visibility.dart';
+import 'package:fqapp/ui/features/shell/shell_visibility.dart';
 
 void main() {
-  // 进程级单例：任何用例前后都必须复位，否则后续用例会读到残留下标
-  // 被判成「隐藏」（分页定时器不启动、书架不补数据）。
-  setUp(resetShellVisibility);
-  tearDown(resetShellVisibility);
+  test('没有壳层时取 null，页面按「可见」处理', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
 
-  test('resetShellVisibility 回到「没有壳层」', () {
-    shellVisibleTab.value = 2;
-    expect(shellVisibleTab.value, 2);
+    expect(container.read(shellVisibleTabProvider), isNull);
+    expect(isShellTabVisible(null, 0), isTrue);
+    expect(isShellTabVisible(null, 1), isTrue);
+  });
 
-    resetShellVisibility();
-    expect(shellVisibleTab.value, isNull);
+  test('壳层用作用域覆盖发布下标，不同容器互不污染', () {
+    final shell = ProviderContainer(
+      overrides: [shellVisibleTabProvider.overrideWithValue(2)],
+    );
+    final standalone = ProviderContainer();
+    addTearDown(shell.dispose);
+    addTearDown(standalone.dispose);
+
+    expect(shell.read(shellVisibleTabProvider), 2);
+    // 旧实现是进程级 ValueNotifier：这里会读到上一个壳层残留的 2。
+    expect(standalone.read(shellVisibleTabProvider), isNull);
+    expect(isShellTabVisible(2, 2), isTrue);
+    expect(isShellTabVisible(2, 0), isFalse);
   });
 }

@@ -1,7 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/pages/ai_reading/settings/ai_settings_widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   // 回归背景：showDialog 的 future 在 pop 生效时即完成（退出动画尚未播放），

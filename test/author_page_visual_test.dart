@@ -1,12 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/models/author_profile.dart';
 import 'package:fqapp/pages/author_page.dart';
-import 'package:fqapp/services/app_theme.dart' show einkModeNotifier;
 import 'package:fqapp/widgets/detail/detail_archive.dart';
 import 'package:fqapp/widgets/home/home_back_button.dart';
 import 'package:fqapp/widgets/home/home_media_card.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 作者页视觉对齐：作品改成上游 `NovelRow` 式行（序档案头 + 封面 + 标题 /
 /// 元信息），头栏走 `ArchiveFeaturePage`，作者名只在头部出现一次，
@@ -119,8 +117,6 @@ void main() {
   });
 
   testWidgets('墨水屏等级章白底黑字黑描边', (tester) async {
-    einkModeNotifier.value = true;
-    addTearDown(() => einkModeNotifier.value = false);
     await pump(tester);
 
     final level = tester.widget<Text>(find.text('作家Lv.5'));

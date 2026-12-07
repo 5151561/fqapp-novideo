@@ -1,10 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fqapp/services/library_store.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import 'package:fqapp/services/library_store.dart';
 
 /// Regression cover for the add-history hot path: imported history is exempt
 /// from the 50-entry trim, so a large import must not make every local write
@@ -29,7 +28,7 @@ void main() {
     'imported history does not force a snapshot rebuild on every write',
     () async {
       await store.init();
-      final history = Hive.box('history');
+      final history = Hive.box<dynamic>('history');
       await history.putAll({
         for (var index = 0; index < 200; index++)
           'imported-$index': {
@@ -49,7 +48,7 @@ void main() {
 
   test('local history still trims to 50 despite imported records', () async {
     await store.init();
-    final history = Hive.box('history');
+    final history = Hive.box<dynamic>('history');
     await history.putAll({
       for (var index = 0; index < 200; index++)
         'imported-$index': {

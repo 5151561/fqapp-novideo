@@ -1,9 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/services/app_style_tokens.dart';
 import 'package:fqapp/widgets/home/classic_home_tab_bar.dart';
 import 'package:fqapp/widgets/tab_swipe_area.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A host that behaves like the real page: the tab bar sits outside the swipe
 /// area and the selection really moves when the swipe area asks for it.

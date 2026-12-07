@@ -100,9 +100,9 @@ extension _AuthorPageClassic on _AuthorPageState {
           slivers: [
             SliverToBoxAdapter(child: _classicHeader(palette)),
             if (works.isEmpty)
-              SliverToBoxAdapter(
+              const SliverToBoxAdapter(
                 child: HomeStateView(
-                  key: const Key('author_empty'),
+                  key: Key('author_empty'),
                   icon: LucideIcons.inbox,
                   title: '暂无可展示的作品',
                 ),

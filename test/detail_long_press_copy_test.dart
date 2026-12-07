@@ -1,7 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/book_detail.dart';
 import 'package:fqapp/models/comment_reply.dart';
@@ -11,6 +9,7 @@ import 'package:fqapp/widgets/detail/detail_comment_tile.dart';
 import 'package:fqapp/widgets/detail/detail_description.dart';
 import 'package:fqapp/widgets/detail/detail_hero.dart';
 import 'package:fqapp/widgets/home/home_design.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 
@@ -139,9 +138,9 @@ void main() {
       Scaffold(
         body: DetailHero(
           item: _book,
-          detail: BookDetail(
+          detail: const BookDetail(
             title: _title,
-            author: const BookAuthor(name: _author, id: 'author-1'),
+            author: BookAuthor(name: _author, id: 'author-1'),
           ),
           onOpenAuthor: () => opened++,
         ),

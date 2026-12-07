@@ -1,11 +1,7 @@
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/pages/mine_page.dart';
 import 'package:fqapp/pages/settings_page.dart';
 import 'package:fqapp/services/app_theme.dart';
@@ -17,15 +13,16 @@ import 'package:fqapp/widgets/mine/classic_mine_summary.dart';
 import 'package:fqapp/widgets/mine/classic_mine_top_books.dart';
 import 'package:fqapp/widgets/settings/settings_widgets.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     BookOpenPreferences.instance.resetForTest();
-    einkModeNotifier.value = true;
   });
   tearDown(() {
-    einkModeNotifier.value = true;
   });
 
   testWidgets('classic settings use the original single card and icon tiles', (

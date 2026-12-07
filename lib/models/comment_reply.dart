@@ -64,9 +64,9 @@ class CommentReply {
     if (text.isEmpty && imageUrls.isEmpty) return null;
     final user = common['user_info'];
     final base = user is Map ? user['base_info'] : null;
-    final baseMap = base is Map ? base : const {};
+    final baseMap = base is Map ? base : const <dynamic, dynamic>{};
     final stat = raw['stat'];
-    final statMap = stat is Map ? stat : const {};
+    final statMap = stat is Map ? stat : const <dynamic, dynamic>{};
     return CommentReply(
       id: _string(raw['reply_id']),
       text: text,
@@ -121,7 +121,7 @@ class CommentReplyPage {
     }
     // 短剧使用 common_list_info，小说旧接口使用 comment_list_info。
     final info = data['common_list_info'] ?? data['comment_list_info'];
-    final infoMap = info is Map ? info : const {};
+    final infoMap = info is Map ? info : const <dynamic, dynamic>{};
     return CommentReplyPage(
       replies: List.unmodifiable(replies),
       totalCount: _int(infoMap['total']),
@@ -150,7 +150,7 @@ String _replyToNickname(dynamic raw) {
   if (raw is! Map) return '';
   final user = raw['user_info'];
   final base = user is Map ? user['base_info'] : null;
-  final baseMap = base is Map ? base : const {};
+  final baseMap = base is Map ? base : const <dynamic, dynamic>{};
   return _string(
     baseMap['nick_name'] ??
         baseMap['user_name'] ??

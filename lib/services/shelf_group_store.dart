@@ -396,7 +396,7 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
       }
 
       final visibleGroups = nextGroups.values
-          .where((value) => value['deleted'] != true)
+          .where((value) => (value as Map)['deleted'] != true)
           .length;
       if (visibleGroups > maxVisibleGroups ||
           nextGroups.length > maxGroupRecords ||
@@ -494,7 +494,7 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
     final assignments = valid['assignments'] as Map<String, dynamic>;
     final visibleIds = <String>{
       for (final entry in groups.entries)
-        if (entry.value['deleted'] != true) entry.key,
+        if ((entry.value as Map)['deleted'] != true) entry.key,
     };
     final portableGroups = <String, dynamic>{
       for (final entry in groups.entries)
@@ -505,7 +505,7 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
     for (final entry in assignments.entries) {
       final key = entry.key;
       if (ShelfIdentity.isLocalContentKey(key)) continue;
-      final group = entry.value['group'] as String;
+      final group = (entry.value as Map)['group'] as String;
       if (group != unfiled && !visibleIds.contains(group)) continue;
       portableAssignments[key] = Map<String, dynamic>.from(entry.value as Map);
     }

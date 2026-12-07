@@ -4,10 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/data/repositories/eink_hardware_repository.dart';
 import 'package:fqapp/models/chapter_media.dart';
 import 'package:fqapp/models/media_item.dart';
@@ -18,6 +16,7 @@ import 'package:fqapp/services/reader_device.dart';
 import 'package:fqapp/widgets/comic/comic_image_tile.dart';
 import 'package:fqapp/widgets/home/home_sheet.dart';
 import 'package:fqapp/widgets/reader/eink_image_provider.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
@@ -39,13 +38,11 @@ void main() {
     );
   });
   tearDown(() {
-    einkModeNotifier.value = true;
     PaintingBinding.instance.imageCache.clear();
     PaintingBinding.instance.imageCache.clearLiveImages();
   });
 
-  testWidgets('墨水屏开关会重新包裹漫画图片并转灰度', (tester) async {
-    einkModeNotifier.value = false;
+  testWidgets('漫画图片始终包一层墨水屏灰度抖动', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -64,21 +61,14 @@ void main() {
       ),
     );
     await tester.pump();
-    Image tile() => tester.widget<Image>(find.byType(Image));
-    expect(tile().image, isA<MemoryImage>());
-
-    einkModeNotifier.value = true;
-    await tester.pump();
-    expect(tile().image, isA<EinkImageProvider>());
-
-    einkModeNotifier.value = false;
-    await tester.pump();
-    expect(tile().image, isA<MemoryImage>());
+    expect(
+      tester.widget<Image>(find.byType(Image)).image,
+      isA<EinkImageProvider>(),
+    );
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('墨水屏下漫画 chrome 与占位只用黑白且不转圈', (tester) async {
-    einkModeNotifier.value = true;
     final pending = Completer<ui.Image>();
     await tester.pumpWidget(
       _app(
@@ -139,7 +129,6 @@ void main() {
   });
 
   testWidgets('墨水屏下目录当前章仍有描边和勾选', (tester) async {
-    einkModeNotifier.value = true;
     final pending = Completer<ui.Image>();
     await tester.pumpWidget(
       _app(
@@ -170,7 +159,6 @@ void main() {
   testWidgets('漫画阅读器默认离散翻页模式，支持全刷按钮、硬件键与边缘点按无动画直跳', (
     tester,
   ) async {
-    einkModeNotifier.value = true;
     SharedPreferences.setMockInitialValues({
       'reader_eink_refresh_interval': 2,
       'reader_volume_key_turn': true,
@@ -293,7 +281,7 @@ Widget _app({
 }) => MaterialApp(
   theme:
       theme ??
-      AppTheme.createTheme(Brightness.light, einkMode: einkModeNotifier.value),
+      AppTheme.createTheme(Brightness.light),
   home: ComicReaderPage(
     bookId: 'comic-design',
     title: '漫画',

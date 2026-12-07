@@ -167,12 +167,12 @@ class NativeSyncTransport implements SyncTransport {
 
   @override
   Future<void> prepare() async {
-    await _call('prepare');
+    await _call<dynamic>('prepare');
   }
 
   @override
   Future<List<String>> list() async =>
-      (await _call<List>('list') ?? []).cast<String>();
+      (await _call<List<dynamic>>('list') ?? []).cast<String>();
   @override
   Future<Uint8List?> read(String name) {
     checkSlotName(name);
@@ -182,7 +182,7 @@ class NativeSyncTransport implements SyncTransport {
   @override
   Future<void> write(String name, Uint8List bytes) async {
     checkSlotName(name);
-    await _call('write', name, bytes);
+    await _call<dynamic>('write', name, bytes);
   }
 
   @override

@@ -1,6 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/media_item.dart';
 import '../../services/app_style_tokens.dart';
@@ -51,7 +51,6 @@ class StoryCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
     final fallback = CustomPaint(
       painter: ClassicHomeCoverArtwork(item.kind),
       child: Center(
@@ -78,7 +77,6 @@ class StoryCover extends StatelessWidget {
         errorWidget: (_, _, _) => fallback,
       );
     }
-    if (!palette.eink) return art;
     // 墨水屏：封面转灰阶，再压一圈 1dp 黑线（官方墨水屏模式的口径）。
     return ColorFiltered(
       colorFilter: einkCoverFilter,

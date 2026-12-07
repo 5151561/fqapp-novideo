@@ -225,12 +225,8 @@ extension _ReaderPageProgress on _ReaderPageState {
       unawaited(_maybeAiPrefetch());
     }
 
-    if (einkModeNotifier.value ||
-        _preferences.pageTurnStyle == ReaderPageTurnStyle.none) {
-      save();
-    } else {
-      _saveTimer = Timer(const Duration(milliseconds: 250), save);
-    }
+    // 墨水屏翻页没有动画，落位即保存，不用等转场结束。
+    save();
     // 分页模式的实际翻页：累加墨水屏刷新计数（覆盖音量键/自动翻页/点按翻页）。
     _recordEinkPageTurn();
   }
@@ -261,35 +257,6 @@ extension _ReaderPageProgress on _ReaderPageState {
     } else {
       await _next();
     }
-  }
-
-  /// Captures the page on screen so a chapter boundary can animate. Returns
-  /// null when paging is off or the reader is set to turn without animation.
-  ReaderChapterTurn? _captureChapterTurn(int direction) {
-    final effectiveTurnStyle = einkEffectiveTurnStyle(
-      eink: einkModeNotifier.value,
-      instantSwipeTurn: _preferences.instantSwipeTurn,
-      pageTurnStyle: _preferences.pageTurnStyle,
-    );
-    if (!_paged || effectiveTurnStyle == ReaderPageTurnStyle.none) {
-      return null;
-    }
-    final layout = _chapterLayout;
-    if (layout == null || layout.pages.isEmpty) return null;
-    return ReaderChapterTurn(
-      direction: direction,
-      page: layout.pages[_pageIndex.clamp(0, layout.pages.length - 1)],
-      spec: layout.spec,
-      bookmarked: _bookmarkedPagesFor(layout).contains(_pageIndex),
-      bookmarkColor: _effectivePreset.selectionAccentColor,
-    );
-  }
-
-  /// The boundary slide finished: drop the overlay so the rebuilt pagination
-  /// shows through. The chapter switch itself was already committed.
-  void _onChapterTurnCompleted() {
-    if (!mounted || _chapterTurnRequest == null) return;
-    _setState(() => _chapterTurnRequest = null);
   }
 
   Future<void> _maybeAiPrefetch() async {
@@ -449,9 +416,8 @@ extension _ReaderPageProgress on _ReaderPageState {
       _settleReadTime();
       await _persistProgress();
       if (!mounted) return;
-      final turn = _captureChapterTurn(-1);
       _setState(() => _index--);
-      await _load(startAtEnd: startAtEnd, chapterTurn: turn);
+      await _load(startAtEnd: startAtEnd);
     } finally {
       _changingChapter = false;
       _chapterNavigationCompletion = null;
@@ -474,9 +440,8 @@ extension _ReaderPageProgress on _ReaderPageState {
       _settleReadTime();
       await _persistProgress();
       if (!mounted) return;
-      final turn = _captureChapterTurn(1);
       _setState(() => _index++);
-      await _load(chapterTurn: turn);
+      await _load();
     } finally {
       _changingChapter = false;
       _chapterNavigationCompletion = null;

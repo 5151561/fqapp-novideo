@@ -1,10 +1,10 @@
-import 'platform_channel.dart';
 import 'package:flutter/services.dart';
 
 import '../models/fanqie_history.dart';
 import 'api_client.dart';
 import 'backend_transport.dart';
 import 'fanqie_library_import_service.dart';
+import 'platform_channel.dart';
 
 class FanqieHistoryImportService {
   static const _account = AppMethodChannel('fqapp/fanqie_account');

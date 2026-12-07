@@ -48,7 +48,7 @@ void main() {
   test('comic HTML fallback uses src order and the backend origin', () {
     final pages = parseComicImages({
       'data': {
-        'images': [],
+        'images': <dynamic>[],
         'content': '''
           <base href="https://unrelated.example/">
           <img src="/src/a.jpg?token=a%2Fb&amp;page=1">
@@ -80,7 +80,7 @@ void main() {
   test('empty or unsupported comic content is an explicit error', () {
     for (final data in [
       <String, dynamic>{},
-      {'images': []},
+      {'images': <dynamic>[]},
       {
         'images': [' ', 'file:///tmp/image.jpg'],
       },

@@ -1,11 +1,10 @@
-import '../tablet_layout.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../home/home_back_button.dart';
 import '../home/home_design.dart';
 import '../home/home_shelf.dart';
-import '../shelf/shelf_design.dart';
+import '../tablet_layout.dart';
 
 /// 设置类页面的共享骨架。
 ///
@@ -363,34 +362,23 @@ class SettingsSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final eink = palette.eink;
+    // 纯黑白开关：选中黑轨白钮，未选中白轨黑钮，轨道始终带黑描边。
     return Semantics(
       label: semanticLabel,
       child: Switch(
         value: value,
         onChanged: onChanged,
         thumbColor: WidgetStateProperty.resolveWith(
-          (states) => eink
-              ? (states.contains(WidgetState.selected)
-                    ? Colors.white
-                    : Colors.black)
-              : (states.contains(WidgetState.selected)
-                    ? Colors.white
-                    : (palette.dark ? palette.muted : Colors.white)),
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.white
+              : Colors.black,
         ),
         trackColor: WidgetStateProperty.resolveWith(
-          (states) => eink
-              ? (states.contains(WidgetState.selected)
-                    ? Colors.black
-                    : Colors.white)
-              : (states.contains(WidgetState.selected)
-                    ? palette.accentText
-                    : palette.line),
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.black
+              : Colors.white,
         ),
-        trackOutlineColor: WidgetStateProperty.resolveWith(
-          (states) => eink ? Colors.black : Colors.transparent,
-        ),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.black),
       ),
     );
   }
@@ -426,12 +414,8 @@ Future<bool> showSettingsConfirmDialog({
             onPressed: () => Navigator.pop(dialogContext, true),
             style: destructive
                 ? FilledButton.styleFrom(
-                    foregroundColor: palette.eink
-                        ? palette.ink
-                        : ShelfTokens.deleteRed,
-                    side: palette.eink
-                        ? const BorderSide(color: Colors.black)
-                        : null,
+                    foregroundColor: palette.ink,
+                    side: const BorderSide(color: Colors.black),
                   )
                 : null,
             child: Text(confirmLabel),

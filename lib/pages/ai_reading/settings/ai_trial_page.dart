@@ -4,12 +4,12 @@ import '../../../models/media_item.dart';
 import '../../../services/ai_reading/ai_chapter_snapshot.dart';
 import '../../../services/ai_reading/ai_controller.dart';
 import '../../../services/ai_reading/ai_feedback.dart';
-import '../../../services/ai_reading/ai_trials.dart';
-import '../../../services/chapter_cache_store.dart';
-import '../../../services/chapter_text_formatter.dart';
 import '../../../services/ai_reading/ai_models.dart';
 import '../../../services/ai_reading/ai_settings.dart';
 import '../../../services/ai_reading/ai_store.dart';
+import '../../../services/ai_reading/ai_trials.dart';
+import '../../../services/chapter_cache_store.dart';
+import '../../../services/chapter_text_formatter.dart';
 import '../../../widgets/ai_reading/ai_ui.dart';
 import '../../../widgets/home/home_design.dart';
 import '../../../widgets/settings/settings_widgets.dart';
@@ -356,7 +356,7 @@ class _AiTrialPageState extends State<AiTrialPage> {
         ),
         const SizedBox(height: 12),
         if (_trials.isEmpty)
-          AiInfoCard(
+          const AiInfoCard(
             title: '还没有试验记录',
             body: '运行一次试验后会显示在这里。',
             icon: Icons.history_toggle_off,

@@ -112,7 +112,7 @@ class BookComment {
     final imageUrls = parseCommentImageUrls(raw['image_url']);
     if (text.isEmpty && imageUrls.isEmpty) return null;
     final user = raw['user_info'];
-    final userMap = user is Map ? user : const {};
+    final userMap = user is Map ? user : const <dynamic, dynamic>{};
     return BookComment(
       id: _string(raw['comment_id']),
       text: text,
@@ -214,7 +214,7 @@ BookCommentPage parseParagraphComments(Map<String, dynamic> payload) {
   if (raw is! Map) return const BookCommentPage();
   final page = Map<String, dynamic>.from(raw);
   final info = page['common_list_info'];
-  final infoMap = info is Map ? info : const {};
+  final infoMap = info is Map ? info : const <dynamic, dynamic>{};
 
   final comments = <BookComment>[];
   final list = page['data_list'];
@@ -243,25 +243,25 @@ BookCommentPage parseParagraphComments(Map<String, dynamic> payload) {
 BookComment? _paragraphComment(dynamic comment, dynamic stat) {
   if (comment is! Map) return null;
   final common = comment['common'];
-  final commonMap = common is Map ? common : const {};
+  final commonMap = common is Map ? common : const <dynamic, dynamic>{};
   final content = commonMap['content'];
-  final contentMap = content is Map ? content : const {};
+  final contentMap = content is Map ? content : const <dynamic, dynamic>{};
   final text = _string(contentMap['text']);
   final imageList = contentMap['image_data_list'];
   final images = imageList is Map ? imageList['image_data'] : null;
   final imageUrls = parseCommentImageUrls(images);
   if (text.isEmpty && imageUrls.isEmpty) return null;
   final user = commonMap['user_info'];
-  final userMap = user is Map ? user : const {};
+  final userMap = user is Map ? user : const <dynamic, dynamic>{};
   final base = userMap['base_info'];
-  final baseMap = base is Map ? base : const {};
+  final baseMap = base is Map ? base : const <dynamic, dynamic>{};
   // Prefer the comment's own counters, and keep the sibling form working for
   // any payload that puts them there.
   final statMap = (comment['stat'] ?? stat) is Map
       ? (comment['stat'] ?? stat) as Map
-      : const {};
+      : const <dynamic, dynamic>{};
   final tag = userMap['user_tag'];
-  final tagMap = tag is Map ? tag : const {};
+  final tagMap = tag is Map ? tag : const <dynamic, dynamic>{};
   return BookComment(
     id: _string(comment['comment_id'] ?? commonMap['comment_id']),
     text: text,
@@ -297,7 +297,7 @@ bool _flag(dynamic value) {
 /// 回复数在几个地方出现过：段评放在 `comment.stat.reply_count`，书评列表放在
 /// 扁平字段，短剧用 `sub_comment_count`。取第一个非零值——同一个键优先，
 /// 避免上游把回复数搬到别的层级后整块评论都不显示回复入口。
-int _replyCountOf(Map statMap, Map commentMap, Map commonMap) {
+int _replyCountOf(Map<dynamic, dynamic> statMap, Map<dynamic, dynamic> commentMap, Map<dynamic, dynamic> commonMap) {
   final candidates = <dynamic>[
     statMap['reply_count'],
     commentMap['reply_count'],

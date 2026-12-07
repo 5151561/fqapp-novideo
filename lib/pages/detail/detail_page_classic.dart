@@ -83,7 +83,7 @@ extension _DetailPageClassic on _DetailPageState {
           tooltip: '本书 AI 阅读优化',
           onPressed: () => Navigator.push(
             context,
-            MaterialPageRoute(
+            MaterialPageRoute<void>(
               builder: (_) => AiBookSettingsPage(
                 bookId: _contentId,
                 title: widget.item.title,

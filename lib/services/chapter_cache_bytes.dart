@@ -13,7 +13,7 @@ class ChapterCacheByteCounter {
   /// assert that a reopened cache reuses the persisted measurement.
   int encodes = 0;
 
-  int bytesOf(Map entry) {
+  int bytesOf(Map<dynamic, dynamic> entry) {
     final text = entry['text'] as String;
     // Reuse the measurement persisted with the record only when it can be the
     // one this store wrote: at least one byte per UTF-16 code unit and at most

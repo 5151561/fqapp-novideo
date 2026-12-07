@@ -1,10 +1,9 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../services/app_theme.dart';
 import '../../services/chapter_text_formatter.dart';
 import '../../services/poster_cache.dart';
 import 'eink_image_provider.dart';
@@ -61,14 +60,12 @@ class _ReaderIllustrationState extends State<ReaderIllustration> {
   @override
   void initState() {
     super.initState();
-    einkModeNotifier.addListener(_onEinkChanged);
     _restartLoadTimer();
   }
 
   @override
   void dispose() {
     _loadTimer?.cancel();
-    einkModeNotifier.removeListener(_onEinkChanged);
     super.dispose();
   }
 
@@ -83,16 +80,6 @@ class _ReaderIllustrationState extends State<ReaderIllustration> {
     });
   }
 
-  void _onEinkChanged() {
-    if (!mounted) return;
-    setState(() {
-      _stalled = false;
-      _provider = _createProvider();
-      ++_attempt;
-    });
-    _restartLoadTimer();
-  }
-
   ImageProvider<Object> _createProvider() {
     final base =
         widget.providerFactory?.call(widget.image) ??
@@ -105,8 +92,7 @@ class _ReaderIllustrationState extends State<ReaderIllustration> {
           cacheManager: PosterCache.instance,
         );
     // 墨水屏：包一层灰度抖动处理，彩色插图不再靠屏幕自己量化。
-    if (einkModeNotifier.value) return EinkImageProvider(base);
-    return base;
+    return EinkImageProvider(base);
   }
 
   @override
@@ -147,9 +133,8 @@ class _ReaderIllustrationState extends State<ReaderIllustration> {
     final image = widget.image;
     final factory = widget.providerFactory;
     // 墨水屏：查看器也用白底黑字，黑底在墨水屏上是大块反色残影。
-    final eink = einkModeNotifier.value;
-    final chrome = eink ? Colors.white : Colors.black;
-    final onChrome = eink ? Colors.black : Colors.white;
+    const chrome = Colors.white;
+    const onChrome = Colors.black;
     navigator.push<void>(
       MaterialPageRoute(
         builder: (_) => Scaffold(
@@ -157,11 +142,11 @@ class _ReaderIllustrationState extends State<ReaderIllustration> {
           appBar: AppBar(
             backgroundColor: chrome,
             foregroundColor: onChrome,
-            title: Text('插图', style: TextStyle(color: onChrome)),
+            title: const Text('插图', style: TextStyle(color: onChrome)),
             leading: IconButton(
               tooltip: '关闭插图',
               onPressed: () => navigator.pop(),
-              icon: Icon(LucideIcons.x, color: onChrome),
+              icon: const Icon(LucideIcons.x, color: onChrome),
             ),
           ),
           body: SafeArea(

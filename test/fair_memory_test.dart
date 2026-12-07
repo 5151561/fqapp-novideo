@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/services/fair_memory.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 1x1 透明 PNG，给 TRIM 测试用的真实解码图。
 final _transparentPng = base64Decode(

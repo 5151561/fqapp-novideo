@@ -48,11 +48,11 @@ void main() {
         'stop',
       ]);
       expect(
-        calls.map((call) => call.arguments['session']).toSet(),
+        calls.map((call) => (call.arguments as Map)['session']).toSet(),
         hasLength(1),
       );
-      expect(calls.first.arguments['brightness'], -1.0);
-      expect(calls[1].arguments['brightness'], 0.25);
+      expect((calls.first.arguments as Map)['brightness'], -1.0);
+      expect((calls[1].arguments as Map)['brightness'], 0.25);
       expect(await device.start(followSystem: true, brightness: 0.5), isNull);
       expect(
         await device.setBrightness(followSystem: true, brightness: 0.5),
@@ -111,15 +111,15 @@ void main() {
         'stop',
       ]);
       expect(
-        calls.map((call) => call.arguments['session']).toSet(),
+        calls.map((call) => (call.arguments as Map)['session']).toSet(),
         hasLength(1),
       );
-      expect(calls.take(3).map((call) => call.arguments['enabled']), [
+      expect(calls.take(3).map((call) => (call.arguments as Map)['enabled']), [
         true,
         false,
         true,
       ]);
-      expect(calls.take(3).map((call) => call.arguments['showStatusBar']), [
+      expect(calls.take(3).map((call) => (call.arguments as Map)['showStatusBar']), [
         true,
         false,
         false,

@@ -381,7 +381,7 @@ void main() {
       reasoningPerMillionMicros: 12000000,
       effectiveAt: DateTime(2026),
     );
-    final usage = AiUsage(
+    const usage = AiUsage(
       promptTokens: 1000000,
       completionTokens: 500000,
       totalTokens: 1500000,

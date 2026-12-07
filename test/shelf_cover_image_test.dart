@@ -2,16 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/poster_cache.dart';
 import 'package:fqapp/widgets/home/home_archive.dart' show einkCoverFilter;
 import 'package:fqapp/widgets/shelf/shelf_cover_image.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _onePixelPng =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -38,7 +36,6 @@ void main() {
   late Directory temp;
 
   setUp(() {
-    einkModeNotifier.value = false;
     temp = Directory.systemTemp.createTempSync('fqapp_shelf_cover_test');
     // `PosterCache` is backed by `flutter_cache_manager`, which asks
     // path_provider for its directory. Give the widget tests a real scratch
@@ -50,7 +47,6 @@ void main() {
   });
 
   tearDown(() {
-    einkModeNotifier.value = false;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_pathProviderChannel, null);
     if (temp.existsSync()) temp.deleteSync(recursive: true);
@@ -238,7 +234,6 @@ void main() {
   });
 
   testWidgets('墨水屏启用灰度滤镜', (tester) async {
-    einkModeNotifier.value = true;
     await tester.pumpWidget(
       _host(ShelfCoverImage(item: _item(), width: 120, height: 160)),
     );

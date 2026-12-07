@@ -163,7 +163,7 @@ void main() {
     );
     // The owner's result is published before it grants the waiting slot. Its
     // listener cancels the waiter after the grant and before it resumes.
-    occupied.then((_) => request.cancel());
+    unawaited(occupied.then((_) => request.cancel()));
     blocker.complete('done');
     expect(await occupied, 'done');
     await expectLater(cancelled, throwsA(isA<BackendRequestAborted>()));

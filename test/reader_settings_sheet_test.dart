@@ -1,10 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/reader_device.dart';
@@ -12,6 +9,8 @@ import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_appearance_sheet.dart';
 import 'package:fqapp/widgets/reader/reader_classic_chrome.dart';
 import 'package:fqapp/widgets/reader/settings/reader_settings_widgets.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
 import 'support/reader_settings_nav.dart';
@@ -318,18 +317,18 @@ void main() {
     });
 
     testWidgets('自定义图片可导入、更换、删除并退回预设', (tester) async {
-      final oldPath = '/private/reader-backgrounds/old.png';
-      final newPath = '/private/reader-backgrounds/new.png';
+      const oldPath = '/private/reader-backgrounds/old.png';
+      const newPath = '/private/reader-backgrounds/new.png';
       final deleted = <String>[];
       final changed = await _openSheet(
         tester,
-        initial: ReaderPreferences(
+        initial: const ReaderPreferences(
           themePreset: ReaderThemePreset.parchment,
           customImagePath: oldPath,
           useCustomImage: true,
         ),
         onPickBackgroundImage: () async =>
-            ReaderBackgroundImage(path: newPath, name: 'new.png'),
+            const ReaderBackgroundImage(path: newPath, name: 'new.png'),
         onDeleteBackgroundImage: (path) async => deleted.add(path),
       );
 
@@ -363,11 +362,11 @@ void main() {
     });
 
     testWidgets('自定义图片档位首次点击直接进入选图', (tester) async {
-      final chosenPath = '/private/reader-backgrounds/first.png';
+      const chosenPath = '/private/reader-backgrounds/first.png';
       final changed = await _openSheet(
         tester,
         onPickBackgroundImage: () async =>
-            ReaderBackgroundImage(path: chosenPath, name: 'first.png'),
+            const ReaderBackgroundImage(path: chosenPath, name: 'first.png'),
       );
       await openReaderSettingsCategory(tester, 'theme');
       await tester.tap(find.byKey(const ValueKey('reader-theme-customImage')));
@@ -574,6 +573,8 @@ Future<List<ReaderPreferences>> _openSheet(
 }
 
 class _Device extends ReaderDevice {
+  // Closed by the `addTearDown(_events.close)` in the constructor.
+  // ignore: close_sinks
   final _events = StreamController<ReaderDeviceStatus>.broadcast(sync: true);
 
   _Device() {

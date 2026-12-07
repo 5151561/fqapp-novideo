@@ -1,4 +1,3 @@
-import 'platform_channel.dart';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -9,6 +8,7 @@ import '../models/media_item.dart';
 import 'api_client.dart';
 import 'backend_transport.dart';
 import 'library_store.dart';
+import 'platform_channel.dart';
 import 'shelf_store.dart';
 
 class FanqieImportPreview {

@@ -124,7 +124,7 @@ void main() {
 
     test('a page without a rank card yields the empty catalogue', () {
       expect(
-        RankCatalog.fromHomepagePayload({'code': 0, 'data': {}}).isEmpty,
+        RankCatalog.fromHomepagePayload({'code': 0, 'data': <dynamic, dynamic>{}}).isEmpty,
         isTrue,
       );
       expect(RankCatalog.empty.isEmpty, isTrue);
@@ -253,7 +253,7 @@ void main() {
     });
 
     test('a malformed payload yields an empty page', () {
-      expect(RankCatalog.parsePage({'code': 0, 'data': {}}).isEmpty, isTrue);
+      expect(RankCatalog.parsePage({'code': 0, 'data': <dynamic, dynamic>{}}).isEmpty, isTrue);
       expect(
         RankCatalog.parsePage({
           'code': 0,

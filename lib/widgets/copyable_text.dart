@@ -1,7 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/physics.dart';
-
-import '../services/app_theme.dart' show einkModeNotifier;
 
 /// 详情页里可长按选中、由系统菜单复制的文本（#477）。
 ///
@@ -23,7 +20,6 @@ class CopyableText extends StatefulWidget {
     this.overflow,
     this.textAlign,
     this.onTap,
-    this.pressFeedback = false,
     this.child,
   });
 
@@ -50,57 +46,23 @@ class CopyableText extends StatefulWidget {
   /// 就会失效。把 onTap 放进 region 内部的识别器，点按和长按都稳定命中。
   final VoidCallback? onTap;
 
-  /// 按下时给一点回弹缩放，仅用于看起来像按钮的文本（如作者行）。
-  /// 手感与 `HomePressable` 一致，但由 `Listener` 的原始指针事件驱动：
-  /// `InkWell` 的按下动画靠点击手势，选中区域会把点击抢走，动画就不再触发。
-  final bool pressFeedback;
-
   @override
   State<CopyableText> createState() => _CopyableTextState();
 }
 
-class _CopyableTextState extends State<CopyableText>
-    with SingleTickerProviderStateMixin {
+class _CopyableTextState extends State<CopyableText> {
   final _areaKey = GlobalKey<SelectionAreaState>();
   final _focus = FocusNode(debugLabel: 'CopyableText');
 
-  /// 与 `HomePressable` 相同的弹簧参数，按下缩小 2.8%。
-  late final AnimationController _scale = AnimationController.unbounded(
-    vsync: this,
-    value: 1,
-  );
-  bool _pressed = false;
-
   @override
   void dispose() {
-    _scale.dispose();
     _focus.dispose();
     super.dispose();
-  }
-
-  void _setPressed(bool pressed) {
-    if (!widget.pressFeedback || _pressed == pressed) return;
-    _pressed = pressed;
-    if (einkModeNotifier.value || MediaQuery.disableAnimationsOf(context)) {
-      _scale.stop();
-      _scale.value = 1;
-      return;
-    }
-    _scale.animateWith(
-      SpringSimulation(
-        const SpringDescription(mass: 1, stiffness: 420, damping: 30),
-        _scale.value,
-        pressed ? 0.972 : 1,
-        0,
-      ),
-    );
   }
 
   void _selectAll() {
     final area = _areaKey.currentState;
     if (area == null) return;
-    // 长按已转为选区，缩放要回到原位，别让文字一直缩着。
-    _setPressed(false);
     // `toolbar` 这个 cause 会让选区落定后再补上手柄和菜单，本平台没有菜单时
     // 就只剩选区，不会额外弹我们自己的提示条。
     _focus.requestFocus();
@@ -121,33 +83,13 @@ class _CopyableTextState extends State<CopyableText>
         );
     // 空文本没有可选内容，也不该为它拦下长按。
     if (widget.child == null && widget.text.trim().isEmpty) return plain;
-    Widget content = GestureDetector(
+    final content = GestureDetector(
       // 文本本身不参与命中测试，opaque 才能让长按落在整块文字范围内。
       behavior: HitTestBehavior.opaque,
       onTap: widget.onTap,
       onLongPress: _selectAll,
       child: plain,
     );
-    if (widget.pressFeedback) {
-      content = AnimatedBuilder(
-        animation: _scale,
-        builder: (context, child) =>
-            Transform.scale(scale: _scale.value, child: child),
-        child: content,
-      );
-    }
-    final area = SelectionArea(
-      key: _areaKey,
-      focusNode: _focus,
-      child: content,
-    );
-    if (!widget.pressFeedback) return area;
-    // Listener 不参与手势竞技场，所以按住不会影响长按选区与点按。
-    return Listener(
-      onPointerDown: (_) => _setPressed(true),
-      onPointerUp: (_) => _setPressed(false),
-      onPointerCancel: (_) => _setPressed(false),
-      child: area,
-    );
+    return SelectionArea(key: _areaKey, focusNode: _focus, child: content);
   }
 }

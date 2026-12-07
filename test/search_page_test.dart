@@ -1,13 +1,13 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/search_page.dart';
 import 'package:fqapp/services/search_history_store.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/search_finders.dart';
 
@@ -23,7 +23,7 @@ void main() {
       final requests = <(String, int, int)>[];
       await tester.pumpWidget(
         MaterialApp(
-          home: SearchPage(
+          home: ProviderScope(child: SearchPage(
             searchLoader:
                 (query, {required int tabType, required int offset}) async {
                   requests.add((query, tabType, offset));
@@ -35,7 +35,7 @@ void main() {
                     ),
                   ];
                 },
-          ),
+          )),
         ),
       );
       await tester.pumpAndSettle();
@@ -71,7 +71,7 @@ void main() {
       final offsets = <int>[];
       await tester.pumpWidget(
         MaterialApp(
-          home: SearchPage(
+          home: ProviderScope(child: SearchPage(
             searchLoader:
                 (query, {required int tabType, required int offset}) async {
                   offsets.add(offset);
@@ -88,7 +88,7 @@ void main() {
                     ),
                   ];
                 },
-          ),
+          )),
         ),
       );
       await tester.pumpAndSettle();
@@ -589,13 +589,13 @@ void main() {
     final queries = <String>[];
     await tester.pumpWidget(
       MaterialApp(
-        home: SearchPage(
+        home: ProviderScope(child: SearchPage(
           searchLoader:
               (query, {required int tabType, required int offset}) async {
                 queries.add(query);
                 return [];
               },
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();
@@ -623,12 +623,12 @@ void main() {
     final history = _DelayedHistory();
     await tester.pumpWidget(
       MaterialApp(
-        home: SearchPage(
+        home: ProviderScope(child: SearchPage(
           initialQuery: '新搜索',
           historyStore: history,
           searchLoader:
               (query, {required int tabType, required int offset}) async => [],
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();
@@ -676,11 +676,11 @@ void main() {
 }
 
 Widget _app(SearchPageLoader loader) => MaterialApp(
-  home: SearchPage(
+  home: ProviderScope(child: SearchPage(
     initialQuery: '测试',
     searchLoader: loader,
     historyStore: _DelayedHistory()..initial.complete([]),
-  ),
+  )),
 );
 
 List<String> _visibleKinds(WidgetTester tester) => searchVisibleKinds(tester);

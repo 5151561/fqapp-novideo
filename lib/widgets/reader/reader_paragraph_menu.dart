@@ -8,8 +8,8 @@
 // Arrow tips are omitted, as in the upstream selection toolbar.
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// What the reader can do with a long-pressed paragraph.
 enum ReaderParagraphAction {
@@ -138,10 +138,10 @@ class ReaderParagraphMenu extends StatelessWidget {
     );
     final barWidth = (count * _classicItemWidth + _classicMultiPadding * 2)
         .clamp(0.0, (view.width - _margin * 2).clamp(0.0, double.infinity));
-    final barHeight =
+    const barHeight =
         _classicVerticalPadding * 2 + _classicItemHeight + _arrowHeight;
 
-    final minLeft = _margin;
+    const minLeft = _margin;
     final maxLeft = (view.width - barWidth - _margin).clamp(
       minLeft,
       double.infinity,

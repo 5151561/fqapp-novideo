@@ -1,6 +1,6 @@
-import '../tablet_layout.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../tablet_layout.dart';
 import 'home_archive.dart';
 import 'home_design.dart';
 

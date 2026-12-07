@@ -1,12 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/app/router.dart';
 import 'package:fqapp/models/homepage_page.dart';
 import 'package:fqapp/models/search_discovery.dart';
@@ -23,11 +19,20 @@ import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_group_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
-import 'package:fqapp/services/shell_visibility.dart';
 import 'package:fqapp/services/tablet_preferences.dart';
 import 'package:fqapp/ui/features/shell/app_shell_scaffold.dart';
+import 'package:fqapp/ui/features/shell/shell_visibility.dart';
 import 'package:fqapp/widgets/shell_dock.dart';
 import 'package:fqapp/widgets/tablet_layout.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// 壳层发给下面页面的「当前可见 tab」（派生状态，见 shellVisibleTabProvider）。
+int? _shellVisibleTab(WidgetTester tester) => ProviderScope.containerOf(
+  tester.element(find.byType(StatefulNavigationShell)),
+).read(shellVisibleTabProvider);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -36,7 +41,6 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    resetShellVisibility();
     hiveDirectory = await Directory.systemTemp.createTemp('fqapp-router-test-');
     Hive.init(hiveDirectory.path);
     await LibraryStore.instance.init();
@@ -46,7 +50,6 @@ void main() {
   });
 
   tearDown(() async {
-    resetShellVisibility();
     await Hive.close();
     if (hiveDirectory.existsSync()) {
       await hiveDirectory.delete(recursive: true);
@@ -75,7 +78,7 @@ void main() {
       theme: AppTheme.createTheme(Brightness.light),
       themeAnimationDuration: Duration.zero,
       locale: const Locale('zh', 'CN'),
-      supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
+      supportedLocales: const [Locale('zh', 'CN')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(disableAnimations: true),
@@ -88,7 +91,7 @@ void main() {
   );
 
   testWidgets(
-    'StatefulShellRoute switches across /home, /library, /mine with zero animation and syncs shellVisibleTab',
+    'StatefulShellRoute switches across /home, /library, /mine with zero animation and publishes the visible tab',
     (tester) async {
       final homeScroll = ScrollController();
       final router = createAppRouter(
@@ -108,18 +111,18 @@ void main() {
       expect(find.byType(AppShellScaffold), findsOneWidget);
       expect(find.byType(ShellDock), findsOneWidget);
       expect(find.byType(HomePage), findsOneWidget);
-      expect(shellVisibleTab.value, 0);
+      expect(_shellVisibleTab(tester), 0);
       expect(router.state.uri.path, AppRoutes.home);
 
       final shellContext = tester.element(find.byType(AppShellScaffold));
-      expect(ModalRoute.of(shellContext)?.settings, isA<NoTransitionPage>());
+      expect(ModalRoute.of(shellContext)?.settings, isA<NoTransitionPage<void>>());
 
       // Switch to Library tab (single frame — no transition animation).
       await tester.tap(
         find.descendant(of: find.byType(ShellDock), matching: find.text('书架')),
       );
       await tester.pump();
-      expect(shellVisibleTab.value, 1);
+      expect(_shellVisibleTab(tester), 1);
       expect(router.state.uri.path, AppRoutes.library);
       expect(find.byType(LibraryPage), findsOneWidget);
       final shellState = tester.widget<AppShellScaffold>(
@@ -132,7 +135,7 @@ void main() {
         find.descendant(of: find.byType(ShellDock), matching: find.text('我的')),
       );
       await tester.pump();
-      expect(shellVisibleTab.value, 2);
+      expect(_shellVisibleTab(tester), 2);
       expect(router.state.uri.path, AppRoutes.mine);
       expect(find.byType(MinePage), findsOneWidget);
 
@@ -141,7 +144,7 @@ void main() {
         find.descendant(of: find.byType(ShellDock), matching: find.text('首页')),
       );
       await tester.pump();
-      expect(shellVisibleTab.value, 0);
+      expect(_shellVisibleTab(tester), 0);
       expect(router.state.uri.path, AppRoutes.home);
       expect(tester.takeException(), isNull);
     },
@@ -166,11 +169,11 @@ void main() {
       await tester.pumpAndSettle();
 
       Future<void> verifyRoute(String path, Type pageType) async {
-        router.push(path);
+        unawaited(router.push(path));
         await tester.pump();
         expect(find.byType(pageType), findsOneWidget);
         final pageContext = tester.element(find.byType(pageType));
-        expect(ModalRoute.of(pageContext)?.settings, isA<NoTransitionPage>());
+        expect(ModalRoute.of(pageContext)?.settings, isA<NoTransitionPage<void>>());
 
         router.pop();
         await tester.pump();
@@ -209,7 +212,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(MinePage), findsOneWidget);
-    expect(shellVisibleTab.value, 2);
+    expect(_shellVisibleTab(tester), 2);
 
     await tester.tap(find.byKey(const ValueKey('classic-mine-settings')));
     await tester.pump();
@@ -252,7 +255,7 @@ void main() {
       expect(find.byType(AppShellScaffold), findsOneWidget);
       expect(find.byType(HomePage), findsOneWidget);
       expect(router.state.uri.path, AppRoutes.home);
-      expect(shellVisibleTab.value, 0);
+      expect(_shellVisibleTab(tester), 0);
       expect(tester.takeException(), isNull);
     },
   );

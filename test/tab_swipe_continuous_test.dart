@@ -1,7 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/widgets/tab_swipe_area.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 有邻页预览时的「真页面滚动」换页回归。
 ///

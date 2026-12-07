@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fqapp/services/network_proxy_preferences.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -16,14 +16,14 @@ void main() {
   test('saved proxy survives a fresh load and can be disabled', () async {
     final preferences = NetworkProxyPreferences.instance;
     await preferences.save(
-      NetworkProxyConfig(enabled: true, url: 'http://127.0.0.1:7890'),
+      const NetworkProxyConfig(enabled: true, url: 'http://127.0.0.1:7890'),
     );
     expect((await preferences.load()).toJson(), {
       'enabled': true,
       'url': 'http://127.0.0.1:7890',
     });
     await preferences.save(
-      NetworkProxyConfig(enabled: false, url: 'http://127.0.0.1:7890'),
+      const NetworkProxyConfig(enabled: false, url: 'http://127.0.0.1:7890'),
     );
     expect((await preferences.load()).enabled, isFalse);
     expect((await preferences.load()).url, 'http://127.0.0.1:7890');

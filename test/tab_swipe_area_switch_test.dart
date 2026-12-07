@@ -1,7 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/widgets/tab_swipe_area.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 横滑换标签那一帧的观感。
 ///

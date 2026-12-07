@@ -148,7 +148,7 @@ void main() {
     });
 
     test('returns nothing for a payload without blocks', () {
-      expect(parseHomeCells(const {'code': 0, 'data': {}}), isEmpty);
+      expect(parseHomeCells(const {'code': 0, 'data': <dynamic, dynamic>{}}), isEmpty);
       // 老后端只有扁平列表时不能让页面变空：调用方退回 items。
       expect(parseHomeCells(const {'code': 0}), isEmpty);
     });

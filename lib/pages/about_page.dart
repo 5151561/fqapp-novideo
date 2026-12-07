@@ -13,9 +13,9 @@
 // (赞赏) stay on both presentations.
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../widgets/home/home_design.dart';
@@ -161,8 +161,8 @@ class _AboutInfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
-    final versionStyle = const TextStyle(fontSize: 13);
-    final titleStyle = const TextStyle(
+    const versionStyle = TextStyle(fontSize: 13);
+    const titleStyle = TextStyle(
       fontSize: 15,
       fontWeight: FontWeight.w600,
     );
@@ -276,25 +276,11 @@ class _AboutLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
     return Center(
       // The bundled logo is full-bleed; 12 of 80 keeps the plate's 15%
-      // corner radius so the image and the shadow outline agree.
-      child: Container(
+      // corner radius. 墨水屏没有彩色投影可投，所以这里没有阴影。
+      child: SizedBox(
         key: const ValueKey('about-logo-plate'),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          // 墨水屏没有彩色投影可投；留一圈阴影只会糊成一团黑。
-          boxShadow: palette.eink
-              ? null
-              : [
-                  BoxShadow(
-                    color: palette.accentText.withValues(alpha: 0.20),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-        ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: Image.asset(
@@ -373,16 +359,13 @@ class _SupportCard extends StatelessWidget {
 
   static const _sponsorUrl = 'https://afdian.com/a/ch6vip';
 
-  /// 爱发电品牌紫，与 README 里 shields.io 徽章同色。
-  static const _brandColor = Color(0xFF946CE6);
-
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
-    final brand = palette.eink ? palette.ink : _brandColor;
-    final onBrand = palette.eink ? palette.canvas : Colors.white;
+    final brand = palette.ink;
+    final onBrand = palette.canvas;
     final tint = brand.withValues(
-      alpha: palette.eink ? 0.06 : (palette.dark ? 0.20 : 0.10),
+      alpha: 0.06,
     );
 
     return Material(

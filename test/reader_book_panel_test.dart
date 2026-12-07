@@ -1,14 +1,10 @@
 import 'dart:async';
-import 'dart:ui' show SemanticsAction, Tristate;
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:ui' show SemanticsAction, Tristate;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-
 import 'package:fqapp/models/book_detail.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/text_replacement_rule.dart';
@@ -29,6 +25,9 @@ import 'package:fqapp/widgets/reader/reader_book_panel.dart';
 import 'package:fqapp/widgets/reader/reader_directory_sheet.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
 import 'package:fqapp/widgets/reader/reader_theme.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/app_ui_host.dart';
 import 'support/fakes.dart';

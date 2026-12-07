@@ -153,9 +153,7 @@ extension _ReaderPageIdeas on _ReaderPageState {
         // E-ink (#57): a dimmed scrim forces a full-screen gray wash and
         // ghosts on e-ink. Transparent keeps the page readable behind the
         // sheet; tapping outside still dismisses it.
-        barrierColor: einkModeNotifier.value
-            ? Colors.transparent
-            : Colors.black.withValues(alpha: 0.4),
+        barrierColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
         ),

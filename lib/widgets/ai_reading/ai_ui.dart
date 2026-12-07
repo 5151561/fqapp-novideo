@@ -71,20 +71,20 @@ class AiStatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
     final color = switch (tone) {
-      AiStatusTone.ok => palette.eink ? Colors.black : const Color(0xFF557A46),
+      AiStatusTone.ok => Colors.black,
       AiStatusTone.warn =>
-        palette.eink ? Colors.black : const Color(0xFF9A6A24),
+        Colors.black,
       AiStatusTone.error =>
-        palette.eink ? Colors.black : const Color(0xFF9C3D33),
+        Colors.black,
       AiStatusTone.neutral => palette.muted,
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: palette.eink ? 0 : 0.10),
+        color: color.withValues(alpha: 0),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
-          color: palette.eink ? Colors.black : color.withValues(alpha: 0.22),
+          color: Colors.black,
           width: 0.6,
         ),
       ),
@@ -403,11 +403,11 @@ class AiInfoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
     final color = switch (tone) {
-      AiStatusTone.ok => palette.eink ? Colors.black : const Color(0xFF557A46),
+      AiStatusTone.ok => Colors.black,
       AiStatusTone.warn =>
-        palette.eink ? Colors.black : const Color(0xFF9A6A24),
+        Colors.black,
       AiStatusTone.error =>
-        palette.eink ? Colors.black : const Color(0xFF9C3D33),
+        Colors.black,
       AiStatusTone.neutral => palette.muted,
     };
     return SurfacePanel(

@@ -65,7 +65,7 @@ void main() {
       final transport = MockClient(
         (_) async => _json({
           'code': 200,
-          'data': {'images': [], 'audio_url': ''},
+          'data': {'images': <dynamic>[], 'audio_url': ''},
         }),
       );
       addTearDown(transport.close);

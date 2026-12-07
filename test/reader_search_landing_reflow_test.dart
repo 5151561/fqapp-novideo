@@ -1,14 +1,14 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/chapter_ideas.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_device.dart';
-import 'package:fqapp/widgets/reader/reader_paged_view.dart';
 import 'package:fqapp/widgets/reader/reader_chapter_layout.dart';
+import 'package:fqapp/widgets/reader/reader_paged_view.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/app_ui_host.dart';
 import 'support/fakes.dart';

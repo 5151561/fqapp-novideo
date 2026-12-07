@@ -1,9 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/widgets/comment_emoji.dart';
 import 'package:fqapp/widgets/copyable_text.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   late List<String> copied;
@@ -94,9 +93,9 @@ void main() {
     mockClipboard(tester);
     await pump(
       tester,
-      CopyableText(
+      const CopyableText(
         '[微笑]这是一条书评',
-        child: const CommentEmojiText(
+        child: CommentEmojiText(
           text: '[微笑]这是一条书评',
           style: TextStyle(fontSize: 13),
         ),
@@ -115,42 +114,5 @@ void main() {
     // `[微笑]` 这个占位符——比把占位符原样抄进剪贴板更符合用户预期。
     expect(copied, ['这是一条书评']);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('按压回弹跟随指针，长按转选区后自动回落', (tester) async {
-    await pump(
-      tester,
-      const CopyableText(
-        '香瓜贼甜 ›',
-        textKey: Key('copyable_author'),
-        pressFeedback: true,
-      ),
-    );
-
-    double scale() => tester
-        .widget<Transform>(
-          find.descendant(
-            of: find.byType(CopyableText),
-            matching: find.byType(Transform),
-          ),
-        )
-        .transform
-        .storage[0];
-
-    final gesture = await tester.startGesture(
-      tester.getCenter(find.byKey(const Key('copyable_author'))),
-    );
-    // 先走一帧启动 ticker，再推进 250ms 让弹簧落下。
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(scale(), lessThan(0.99), reason: '按下应缩小');
-
-    // 持续按住越过长按阈值：选区和菜单接管，文字不能一直缩着。
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pumpAndSettle();
-    expect(scale(), closeTo(1, 0.01), reason: '长按后应回落');
-
-    await gesture.up();
-    await tester.pumpAndSettle();
   });
 }

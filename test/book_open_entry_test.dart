@@ -1,10 +1,9 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/services/book_open_preferences.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// `openBookDetail` 的入口分流（issue #103）：书架入口读书架那条偏好，发现入口
 /// 读发现那条。DetailPage 自身「进不进阅读器」的行为由 detail_page_test 覆盖，

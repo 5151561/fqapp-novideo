@@ -2,11 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/shelf_categories.dart';
 import 'package:fqapp/services/shelf_group_store.dart';
+import 'package:hive_ce/hive.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -295,7 +294,7 @@ void main() {
       for (final input in <Object?>[
         null,
         'text',
-        {'version': 1, 'groups': []},
+        {'version': 1, 'groups': <dynamic>[]},
         {
           'version': 1,
           'groups': {

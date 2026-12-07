@@ -313,10 +313,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     chapters: widget.chapters,
   );
 
-  Future<void> _load({
-    bool startAtEnd = false,
-    ReaderChapterTurn? chapterTurn,
-  }) async {
+  Future<void> _load({bool startAtEnd = false}) async {
     if (widget.chapters.isEmpty) return;
     _locationHighlightTimer?.cancel();
     _locationHighlight = null;
@@ -346,7 +343,6 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       _needsRestore = true;
       _requestedStartAtEnd = startAtEnd;
       _sessionActive = false;
-      _chapterTurnRequest = chapterTurn;
     });
     if (_scrollController.hasClients) _scrollController.jumpTo(0);
 
@@ -372,7 +368,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       if (!mounted || generation != _loadGeneration) return;
       if (_chapterCache[chapter.itemId] != null &&
           _chapterCache[chapter.itemId] != text) {
-        await _load(startAtEnd: startAtEnd, chapterTurn: chapterTurn);
+        await _load(startAtEnd: startAtEnd);
         return;
       }
       final cacheKey = '${widget.bookId}\u0000${chapter.itemId}';
@@ -419,7 +415,6 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       _setState(() {
         _error = '$e';
         _loading = false;
-        _chapterTurnRequest = null;
       });
     }
   }
@@ -443,7 +438,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       return await request;
     } finally {
       if (identical(_chapterRequests[id], request)) {
-        _chapterRequests.remove(id);
+        unawaited(_chapterRequests.remove(id));
       }
     }
   }
@@ -549,7 +544,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       await request;
     } finally {
       if (identical(_chapterRefreshes[chapter.itemId], request)) {
-        _chapterRefreshes.remove(chapter.itemId);
+        unawaited(_chapterRefreshes.remove(chapter.itemId));
       }
     }
   }

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../services/app_theme.dart';
 import '../../services/app_style_tokens.dart';
+import '../../services/app_theme.dart';
 import 'src/performance_preferences.dart';
 import 'wenku_archive.dart';
 
@@ -24,23 +24,18 @@ abstract final class WenkuMotion {
 /// ported Wenku8 surfaces below [WenkuScope].
 @immutable
 class WenkuAppearance extends ThemeExtension<WenkuAppearance> {
-  const WenkuAppearance({required this.eink, required this.highContrast});
+  const WenkuAppearance({required this.highContrast});
 
-  final bool eink;
   final bool highContrast;
 
   @override
-  WenkuAppearance copyWith({bool? eink, bool? highContrast}) =>
-      WenkuAppearance(
-        eink: eink ?? this.eink,
-        highContrast: highContrast ?? this.highContrast,
-      );
+  WenkuAppearance copyWith({bool? highContrast}) =>
+      WenkuAppearance(highContrast: highContrast ?? this.highContrast);
 
   @override
   WenkuAppearance lerp(WenkuAppearance? other, double t) => other == null
       ? this
       : WenkuAppearance(
-          eink: t < .5 ? eink : other.eink,
           highContrast: t < .5 ? highContrast : other.highContrast,
         );
 }
@@ -71,40 +66,18 @@ class WenkuTonalColors extends ThemeExtension<WenkuTonalColors> {
   final Color thumb;
   final Color action;
 
-  factory WenkuTonalColors.forScheme(
-    ColorScheme scheme, {
-    required bool eink,
-    required bool highContrast,
-  }) {
-    final dark = scheme.brightness == Brightness.dark;
-    if (eink) {
-      return WenkuTonalColors(
-        pageStart: Colors.white,
-        pageEnd: Colors.white,
-        milk: Colors.white,
-        darkMilk: Colors.black,
-        glassSurface: Colors.white,
-        active: Colors.black,
-        track: Colors.black,
-        thumb: Colors.white,
-        action: Colors.black,
-      );
-    }
-    final background = dark
-        ? const Color(0xFF151517)
-        : const Color(0xFFF6F6F6);
-    return WenkuTonalColors(
-      pageStart: background,
-      pageEnd: background,
-      milk: scheme.surface,
-      darkMilk: scheme.onSurface,
-      glassSurface: scheme.surface,
-      active: scheme.primary,
-      track: scheme.surfaceContainerHighest,
-      thumb: scheme.surface,
-      action: scheme.primary,
-    );
-  }
+  /// 墨水屏只有纯黑白两级，不随 ColorScheme 变化。
+  static const eink = WenkuTonalColors(
+    pageStart: Colors.white,
+    pageEnd: Colors.white,
+    milk: Colors.white,
+    darkMilk: Colors.black,
+    glassSurface: Colors.white,
+    active: Colors.black,
+    track: Colors.black,
+    thumb: Colors.white,
+    action: Colors.black,
+  );
 
   Color tint(Brightness brightness, double opacity) =>
       brightness == Brightness.dark
@@ -160,44 +133,27 @@ abstract final class WenkuTheme {
 
   static WenkuAppearance appearanceOf(BuildContext context) =>
       Theme.of(context).extension<WenkuAppearance>() ??
-      const WenkuAppearance(eink: true, highContrast: false);
+      const WenkuAppearance(highContrast: false);
 
-  static bool isEinkOf(BuildContext context) => appearanceOf(context).eink;
-
+  /// [requestedBrightness] 仅为保持调用方签名；墨水屏主题恒为纯白底。
   static ThemeData create(
     Brightness requestedBrightness, {
-    bool eink = true,
     bool highContrast = false,
   }) {
-    return _withWenkuExtensions(
-      AppTheme.createTheme(
-        eink ? Brightness.light : requestedBrightness,
-        einkMode: eink,
-      ),
-      eink: eink,
-      highContrast: highContrast,
+    final theme = AppTheme.createTheme(Brightness.light);
+    return theme.copyWith(
+      extensions: [
+        ...theme.extensions.values,
+        const AppStyleTokens(),
+        WenkuAppearance(highContrast: highContrast),
+        WenkuTonalColors.eink,
+      ],
     );
   }
-
-  static ThemeData _withWenkuExtensions(
-    ThemeData theme, {
-    required bool eink,
-    required bool highContrast,
-  }) => theme.copyWith(
-    extensions: [
-      ...theme.extensions.values,
-      const AppStyleTokens(),
-      WenkuAppearance(eink: eink, highContrast: highContrast),
-      WenkuTonalColors.forScheme(
-        theme.colorScheme,
-        eink: eink,
-        highContrast: highContrast,
-      ),
-    ],
-  );
 }
 
-/// Applies the ported Wenku8 monochrome theme and its finite entrance clock.
+/// Applies the ported Wenku8 monochrome theme. E-Ink has no entrance clock:
+/// every [ArchivePart] below is handed an already-completed animation.
 ///
 /// A host may wrap several pages in one scope. [WenkuPage] detects that scope
 /// and will not install a second theme or animation controller.
@@ -207,14 +163,12 @@ class WenkuScope extends StatefulWidget {
     required this.child,
     this.reduceMotion,
     this.highContrast,
-    this.entrance = true,
     this.performance = const PerformancePreferences(),
   });
 
   final Widget child;
   final bool? reduceMotion;
   final bool? highContrast;
-  final bool entrance;
   final PerformancePreferences performance;
 
   static bool isActive(BuildContext context) =>
@@ -224,83 +178,20 @@ class WenkuScope extends StatefulWidget {
   State<WenkuScope> createState() => _WenkuScopeState();
 }
 
-class _WenkuScopeState extends State<WenkuScope>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _entrance;
-  bool _started = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _entrance = AnimationController(
-      vsync: this,
-      duration: WenkuMotion.enter,
-      value: widget.entrance ? 0 : 1,
-    );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _syncMotion();
-  }
-
-  @override
-  void didUpdateWidget(WenkuScope oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.entrance != widget.entrance ||
-        oldWidget.reduceMotion != widget.reduceMotion ||
-        oldWidget.performance != widget.performance) {
-      _syncMotion();
-    }
-  }
-
-  void _syncMotion() {
-    final media = MediaQuery.maybeOf(context);
-    final eink = einkModeNotifier.value;
-    final reduce =
-        widget.reduceMotion ??
-        ((media?.disableAnimations ?? false) ||
-            (widget.performance.enabled && !widget.performance.motion));
-    if (!widget.entrance || eink || reduce) {
-      _entrance
-        ..stop()
-        ..value = 1;
-      return;
-    }
-    if (_started || _entrance.value > 0) return;
-    _started = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _entrance.value == 0) _entrance.forward();
-    });
-  }
-
-  @override
-  void dispose() {
-    _entrance.dispose();
-    super.dispose();
-  }
-
+class _WenkuScopeState extends State<WenkuScope> {
   @override
   Widget build(BuildContext context) {
     final media =
         MediaQuery.maybeOf(context) ??
         const MediaQueryData(size: Size(800, 600));
     final outer = Theme.of(context);
-    final eink = einkModeNotifier.value;
     final highContrast = widget.highContrast ?? media.highContrast;
-    final reduceMotion = widget.reduceMotion ?? media.disableAnimations;
-    final disableAnimations =
-        reduceMotion ||
-        eink ||
-        (widget.performance.enabled && !widget.performance.motion);
     final effectiveMedia = media.copyWith(
-      disableAnimations: disableAnimations,
+      disableAnimations: true,
       highContrast: highContrast,
     );
     final theme = WenkuTheme.create(
       outer.brightness,
-      eink: eink,
       highContrast: highContrast,
     );
     return MediaQuery(
@@ -309,12 +200,11 @@ class _WenkuScopeState extends State<WenkuScope>
         data: theme,
         child: PerformanceScope(
           preferences: widget.performance,
-          explicitReduceMotion: disableAnimations,
+          explicitReduceMotion: true,
           child: ArchiveMotionScope(
-            animation: _entrance,
-            enabled: !disableAnimations,
+            animation: kAlwaysCompleteAnimation,
+            enabled: false,
             child: _WenkuScopeMarker(
-              eink: eink,
               highContrast: highContrast,
               child: widget.child,
             ),
@@ -327,15 +217,13 @@ class _WenkuScopeState extends State<WenkuScope>
 
 class _WenkuScopeMarker extends InheritedWidget {
   const _WenkuScopeMarker({
-    required this.eink,
     required this.highContrast,
     required super.child,
   });
 
-  final bool eink;
   final bool highContrast;
 
   @override
   bool updateShouldNotify(_WenkuScopeMarker oldWidget) =>
-      eink != oldWidget.eink || highContrast != oldWidget.highContrast;
+      highContrast != oldWidget.highContrast;
 }

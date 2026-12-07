@@ -1,13 +1,11 @@
+import 'dart:async';
+
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/fanqie_library_capture.dart';
 import 'package:fqapp/models/library_backup.dart';
 import 'package:fqapp/models/media_item.dart';
@@ -16,7 +14,6 @@ import 'package:fqapp/pages/library_backup_page.dart';
 import 'package:fqapp/pages/log_viewer_page.dart';
 import 'package:fqapp/pages/text_replacement_page.dart';
 import 'package:fqapp/services/app_log.dart';
-import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/backend_transport.dart';
 import 'package:fqapp/services/book_txt_export.dart';
 import 'package:fqapp/services/fanqie_library_capture_service.dart';
@@ -25,6 +22,9 @@ import 'package:fqapp/services/shelf_group_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/text_replacement_store.dart';
 import 'package:fqapp/widgets/settings/settings_widgets.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/app_ui_host.dart';
 
@@ -39,8 +39,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    AppLog.instance.resetForTest();
-    einkModeNotifier.value = true;
+    unawaited(AppLog.instance.resetForTest());
     directory = await Directory.systemTemp.createTemp(
       'fqapp-secondary-actions-',
     );
@@ -51,8 +50,7 @@ void main() {
   });
 
   tearDown(() async {
-    AppLog.instance.resetForTest();
-    einkModeNotifier.value = true;
+    unawaited(AppLog.instance.resetForTest());
     await ShelfGroupStore.instance.whenIdle();
     await Hive.close().timeout(
       const Duration(seconds: 10),

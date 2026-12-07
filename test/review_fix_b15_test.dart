@@ -1,7 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/widgets/detail/detail_description.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('description measurement merges the ambient text style', (

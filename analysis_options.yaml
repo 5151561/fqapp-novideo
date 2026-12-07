@@ -14,6 +14,13 @@ formatter:
   trailing_commas: automate
 
 analyzer:
+  # Strict type checks: no implicit `dynamic` casts, no raw generic types and
+  # no silently-inferred `dynamic` type arguments. JSON boundaries spell out
+  # `<dynamic, dynamic>` / `as T` explicitly.
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
   # Generated output and local diagnostic copies are not application sources.
   exclude:
     - build/**
@@ -36,8 +43,17 @@ linter:
   # `// ignore_for_file: name_of_lint` syntax on the line or in the file
   # producing the lint.
   rules:
-    # avoid_print: false  # Uncomment to disable the `avoid_print` rule
-    # prefer_single_quotes: true  # Uncomment to enable the `prefer_single_quotes` rule
+    # Async / resource safety.
+    unawaited_futures: true
+    cancel_subscriptions: true
+    close_sinks: true
+    use_build_context_synchronously: true
+    # Type safety.
+    avoid_dynamic_calls: true
+    # Style / rebuild cost.
+    prefer_const_constructors: true
+    prefer_const_declarations: true
+    directives_ordering: true
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options

@@ -1,7 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/widgets/wenku/glass_controls.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 阅读设置面板在 wenku8 阅读界面移植后改成「分类卡片 → 分类内容」两层：
 /// 打开面板先落在分类网格，控件都在各自的分类里。

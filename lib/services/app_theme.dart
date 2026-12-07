@@ -5,13 +5,6 @@ import 'app_style_tokens.dart';
 /// Brand seed color retained for legacy callers until Task 3C cleanup.
 const appSeedColor = Color(0xFFEF5038);
 
-/// Persisted e-ink mode key: 'eink_mode' = bool.
-const einkModeKey = 'eink_mode';
-
-/// Dedicated E-Ink app: defaults to `true`. Retained until Task 3C cleans up
-/// remaining branching checks across widgets.
-final ValueNotifier<bool> einkModeNotifier = ValueNotifier(true);
-
 /// No page transition: e-ink screens ghost on every animated frame, so
 /// route changes must swap instantly instead of sliding / fading.
 class _NoPageTransitionBuilder extends PageTransitionsBuilder {
@@ -176,11 +169,8 @@ class AppTheme {
   }
 
   /// Always builds the pure black-on-white E-Ink theme regardless of
-  /// [brightness] or [einkMode].
-  static ThemeData createTheme(
-    Brightness brightness, {
-    bool einkMode = true,
-  }) {
+  /// [brightness].
+  static ThemeData createTheme(Brightness brightness) {
     return _createEinkTheme().copyWith(extensions: const [AppStyleTokens()]);
   }
 }

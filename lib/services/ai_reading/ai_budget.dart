@@ -655,7 +655,7 @@ class AiBudgetService {
         reason: '$message，本次请求将超出预算',
       );
     }
-    return AiBudgetDecision(allowed: true, usageRatio: 1);
+    return const AiBudgetDecision(allowed: true, usageRatio: 1);
   }
 
   AiBudgetProjection _emptyProjection(

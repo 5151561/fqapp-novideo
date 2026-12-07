@@ -1,14 +1,14 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../services/ai_reading/ai_budget.dart';
 import '../../../services/ai_reading/ai_client.dart';
-import '../../../services/ai_reading/ai_probe_service.dart';
 import '../../../services/ai_reading/ai_controller.dart';
 import '../../../services/ai_reading/ai_credentials.dart';
 import '../../../services/ai_reading/ai_models.dart';
+import '../../../services/ai_reading/ai_probe_service.dart';
 import '../../../services/ai_reading/ai_prompt.dart';
 import '../../../services/ai_reading/ai_request_foreground.dart';
 import '../../../services/ai_reading/ai_settings.dart';

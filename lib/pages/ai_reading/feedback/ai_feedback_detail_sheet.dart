@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../services/ai_reading/ai_feedback.dart';
 import '../../../services/ai_reading/ai_models.dart';
@@ -494,7 +494,7 @@ class _AiFeedbackDetailSheetState extends State<AiFeedbackDetailSheet> {
         ),
         const SizedBox(height: 12),
         if (relocated) ...[
-          AiInfoCard(
+          const AiInfoCard(
             title: '原文版本已变化',
             body: '正文已变化；可以按原文片段重新定位，或归档/删除。',
             icon: LucideIcons.triangle_alert,
@@ -727,7 +727,7 @@ class _AiFeedbackDetailSheetState extends State<AiFeedbackDetailSheet> {
   }
 
   Widget _actions(HomePalette palette) {
-    final destructive = palette.eink ? palette.ink : const Color(0xFF9C3D33);
+    final destructive = palette.ink;
     final status = _case.status;
     final buttons = <Widget>[];
     if (status == AiFeedbackStatus.deleted) {

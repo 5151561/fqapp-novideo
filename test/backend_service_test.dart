@@ -5,11 +5,11 @@ import 'dart:io';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:fqapp/services/network_proxy_preferences.dart';
 import 'package:fqapp/services/backend_service.dart';
 import 'package:fqapp/services/backend_transport.dart';
 import 'package:fqapp/services/core_library_manager.dart';
+import 'package:fqapp/services/network_proxy_preferences.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Lifecycle tests for the Rust-backed [BackendService].
 ///

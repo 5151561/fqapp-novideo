@@ -1,10 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/services/ai_reading/ai_controller.dart';
@@ -19,6 +16,9 @@ import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
 import 'package:fqapp/ui/core/eink/eink_ui.dart';
 import 'package:fqapp/widgets/reader/reader_directory_sheet.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fakes.dart';
 
@@ -575,7 +575,7 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             theme: ThemeData(extensions: const [AppStyleTokens()]),
-            home: LibraryPage(
+            home: ProviderScope(child: LibraryPage(
               cacheStore: MemoryChapterCache(),
               cachedLibrary: _EmptyCachedLibrary(),
               updateCheckInterval: const Duration(hours: 1),
@@ -584,7 +584,7 @@ void main() {
                 refreshProbes++;
                 return (online: false, metered: false);
               },
-            ),
+            )),
           ),
         );
         await tester.pumpAndSettle();

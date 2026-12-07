@@ -41,10 +41,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show DragStartBehavior;
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'src/performance_preferences.dart';
 import 'wenku_archive.dart';
 import 'wenku_glass.dart';
 import 'wenku_segments.dart';
@@ -83,13 +82,6 @@ abstract final class GlassControls {
       Theme.of(context).extension<WenkuTonalColors>()?.thumb ??
       ArchiveDesign.milk;
 
-  /// E-ink / high-contrast / performance-lite hosts use a plain ink switch
-  /// when reader surfaces opt in.
-  static bool _isPlain(BuildContext context) =>
-      MediaQuery.highContrastOf(context) ||
-      WenkuTheme.isEinkOf(context) ||
-      !PerformanceScope.of(context).glass;
-
   /// Upstream `AppControls.toggle`.
   static Widget toggle(
     BuildContext context, {
@@ -105,7 +97,7 @@ abstract final class GlassControls {
     Color? tint,
     bool plainFallback = false,
   }) {
-    if (plainFallback && _isPlain(context)) {
+    if (plainFallback) {
       // E-ink / high contrast: no lens, no translucent grey. A plain ink switch
       // keeps the current read, exactly like the archive's opaque endpoint.
       return Switch(
@@ -120,21 +112,11 @@ abstract final class GlassControls {
       );
     }
     final scheme = Theme.of(context).colorScheme;
-    final eink = WenkuTheme.isEinkOf(context);
-    final Color active;
-    final Color inactive;
-    final Color thumb;
-    if (eink) {
-      // Pure black/white: white track + black thumb when off, black track +
-      // white thumb when on.
-      active = scheme.onSurface;
-      inactive = scheme.surface;
-      thumb = value ? scheme.surface : scheme.onSurface;
-    } else {
-      active = accentColor ?? _accent(context);
-      inactive = trackColor ?? _track(context);
-      thumb = thumbColor ?? _thumb(context);
-    }
+    // Pure black/white: white track + black thumb when off, black track +
+    // white thumb when on.
+    final active = scheme.onSurface;
+    final inactive = scheme.surface;
+    final thumb = value ? scheme.surface : scheme.onSurface;
     // The disabled dimming stays inside AppGlassSwitch, exactly as upstream
     // `AppControls.toggle` -> `AppGlassSwitch`: pre-dimming here would apply
     // the alpha twice.
@@ -176,12 +158,15 @@ abstract final class GlassControls {
     // inverted e-ink endpoints.
     final customPalette =
         accentColor != null || trackColor != null || thumbColor != null;
-    final eink = !customPalette && WenkuTheme.isEinkOf(context);
-    final active = eink ? scheme.onSurface : (accentColor ?? _accent(context));
-    final inactive = eink
-        ? scheme.outlineVariant
-        : (trackColor ?? _track(context));
-    final thumb = eink ? scheme.surface : (thumbColor ?? _thumb(context));
+    final active = customPalette
+        ? (accentColor ?? _accent(context))
+        : scheme.onSurface;
+    final inactive = customPalette
+        ? (trackColor ?? _track(context))
+        : scheme.outlineVariant;
+    final thumb = customPalette
+        ? (thumbColor ?? _thumb(context))
+        : scheme.surface;
     // Disabled dimming belongs to AppGlassSlider, as in upstream
     // `AppControls.slider`; dimming the inputs here would double it.
     return AppGlassSlider(
@@ -406,9 +391,6 @@ class _AppGlassSliderState extends State<AppGlassSlider> {
                       ? widget.thumbColor
                       : widget.thumbColor.withValues(alpha: .55);
                   final scheme = Theme.of(context).colorScheme;
-                  final highContrast =
-                      WenkuTheme.isEinkOf(context) ||
-                      MediaQuery.highContrastOf(context);
                   double valueAt(double dx) =>
                       widget.min +
                       ((dx - inset) / travel).clamp(0.0, 1.0) * span;
@@ -447,12 +429,10 @@ class _AppGlassSliderState extends State<AppGlassSlider> {
                                 borderRadius: BorderRadius.circular(
                                   trackHeight / 2,
                                 ),
-                                border: highContrast
-                                    ? Border.all(
-                                        color: scheme.outline,
-                                        width: 1.0,
-                                      )
-                                    : null,
+                                border: Border.all(
+                                  color: scheme.outline,
+                                  width: 1.0,
+                                ),
                               ),
                             ),
                           ),

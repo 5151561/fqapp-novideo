@@ -1,7 +1,4 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/pages/about_page.dart';
 import 'package:fqapp/pages/api_service_page.dart';
 import 'package:fqapp/pages/library_backup_page.dart';
@@ -10,6 +7,8 @@ import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/widgets/settings/settings_archive_page.dart';
 import 'package:fqapp/widgets/settings/settings_widgets.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// 设置与「我的」的 Wenku8 档案化收敛：首页是 ArchiveMasthead + 分类
 /// FeatureEntry，分类页是 ArchiveFeaturePage + ContentPanel，控制件走
@@ -19,11 +18,9 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    einkModeNotifier.value = true;
   });
 
   tearDown(() {
-    einkModeNotifier.value = true;
   });
 
   Future<void> pumpSettings(WidgetTester tester) async {
@@ -83,7 +80,6 @@ void main() {
   });
 
   testWidgets('墨水屏下设置首页与分类页保持纯黑白可读', (tester) async {
-    einkModeNotifier.value = true;
     await pumpSettings(tester);
 
     expect(find.byType(ArchiveMasthead), findsOneWidget);

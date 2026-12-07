@@ -1,15 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/physics.dart' show ClampedSimulation;
+import 'package:material_ui/material_ui.dart';
 
 import '../../services/reader_preferences.dart';
 import '../../services/reader_underline_store.dart';
 import 'reader_bookmark_ribbon.dart';
 import 'reader_chapter_layout.dart';
-import 'reader_page_curl.dart';
 import 'reader_illustration.dart';
+import 'reader_page_curl.dart';
 import 'reader_text_selection.dart';
 
 /// One chapter boundary, animated instead of swapped.

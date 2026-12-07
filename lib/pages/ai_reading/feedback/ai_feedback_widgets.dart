@@ -18,9 +18,9 @@ Color aiFeedbackToneColor(
   HomePalette palette,
   AiStatusTone tone,
 ) => switch (tone) {
-  AiStatusTone.ok => palette.eink ? Colors.black : const Color(0xFF557A46),
-  AiStatusTone.warn => palette.eink ? Colors.black : const Color(0xFF9A6A24),
-  AiStatusTone.error => palette.eink ? Colors.black : const Color(0xFF9C3D33),
+  AiStatusTone.ok => Colors.black,
+  AiStatusTone.warn => Colors.black,
+  AiStatusTone.error => Colors.black,
   AiStatusTone.neutral => palette.muted,
 };
 
@@ -116,20 +116,20 @@ class AiFeedbackKindBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: palette.eink ? 0 : 0.10),
+        color: color.withValues(alpha: 0),
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
-          color: palette.eink ? Colors.black : color.withValues(alpha: 0.22),
+          color: Colors.black,
           width: 0.6,
         ),
       ),
       child: Text(
         kind.label,
-        style: TextStyle(
+        style: const TextStyle(
           fontSize: 12,
           height: 1.2,
           fontWeight: FontWeight.w600,
-          color: palette.eink ? Colors.black : color,
+          color: Colors.black,
         ),
       ),
     );

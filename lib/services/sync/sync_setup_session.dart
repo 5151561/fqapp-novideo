@@ -184,7 +184,7 @@ class _SetupSession implements SyncSetupSession {
       final rows =
           await const AppMethodChannel(
             'fqapp/sync_storage',
-          ).invokeMethod<List>('folders', {...config, 'endpoint': parent.id}) ??
+          ).invokeMethod<List<dynamic>>('folders', {...config, 'endpoint': parent.id}) ??
           [];
       result = [
         for (final row in rows)
@@ -217,7 +217,7 @@ class _SetupSession implements SyncSetupSession {
       ];
     } else {
       final rows =
-          await android!.call<List>('folders', {'parent': parent.id}) ?? [];
+          await android!.call<List<dynamic>>('folders', {'parent': parent.id}) ?? [];
       result = [
         for (final row in rows)
           _child(parent, (row as Map)['id'] as String, row['name'] as String),

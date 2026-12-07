@@ -28,12 +28,12 @@ void main() {
       expect(SearchCue.empty.isEmpty, isTrue);
       expect(SearchCue.empty.rotateIntervalMs, SearchCue.defaultIntervalMs);
       expect(
-        SearchCue.fromPayload(const {'code': 1, 'data_v1': []}).isEmpty,
+        SearchCue.fromPayload(const {'code': 1, 'data_v1': <dynamic>[]}).isEmpty,
         isTrue,
       );
       expect(
         SearchCue.fromPayload(const {
-          'data_v1': [],
+          'data_v1': <dynamic>[],
           'rotate_interval_ms': 0,
         }).rotateIntervalMs,
         SearchCue.defaultIntervalMs,

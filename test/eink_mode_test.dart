@@ -1,10 +1,9 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_theme.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Locks the #15/#9 contract: e-ink surfaces are pure white #FFFFFF with
 /// pure black #000000 text, never a tonal / seed-derived grey.
@@ -66,7 +65,6 @@ void main() {
       expect(theme.dividerTheme.color, Colors.black);
       expect(theme.dividerTheme.thickness, 1.0);
     }
-    expect(einkModeNotifier.value, isTrue);
   });
 
   test('e-ink reader preset survives a save / load round-trip', () async {

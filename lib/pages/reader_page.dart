@@ -1,103 +1,98 @@
-import '../widgets/tablet_layout.dart';
-
-import '../services/fanqie_sync_service.dart';
-
 import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
-import 'dart:ui' show ColorFilter, ImageFilter;
 
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../data/repositories/eink_hardware_repository.dart';
 import '../models/book_comment.dart';
+import '../models/book_detail.dart';
 import '../models/chapter_ideas.dart';
 import '../models/comment_reply.dart';
 import '../models/media_item.dart';
-import '../models/book_detail.dart';
-import 'author_page.dart';
 import '../models/shuqi_book.dart';
-import 'shuqi_detail_page.dart';
-import '../services/api_client.dart';
-import '../services/app_theme.dart';
-import '../services/chapter_cache_store.dart';
-import '../services/chapter_request_tracker.dart';
 import '../services/ai_reading/ai_controller.dart';
 import '../services/ai_reading/ai_coordinator.dart';
 import '../services/ai_reading/ai_models.dart';
+import '../services/api_client.dart';
+import '../services/chapter_cache_store.dart';
+import '../services/chapter_request_tracker.dart';
 import '../services/chapter_text_formatter.dart';
-import '../services/text_replacement_engine.dart';
-import '../services/text_replacement_store.dart';
+import '../services/fair_memory.dart';
+import '../services/fanqie_sync_service.dart';
 import '../services/imported_book_store.dart';
 import '../services/library_store.dart';
-import '../services/reader_device.dart';
 import '../services/reader_background_store.dart';
-import '../data/repositories/eink_hardware_repository.dart';
-import '../widgets/reader/eink_reading.dart';
-import '../ui/core/eink/eink_loading.dart';
-import '../ui/features/novel_reader/view_models/reader_chrome_view_model.dart';
-import '../ui/features/novel_reader/view_models/reader_eink_coordinator.dart';
-import '../services/fair_memory.dart';
 import '../services/reader_bookmark_store.dart';
-import '../services/system_share.dart';
+import '../services/reader_device.dart';
 import '../services/reader_full_search.dart';
 import '../services/reader_history.dart';
 import '../services/reader_preferences.dart';
 import '../services/reader_tap_zones.dart';
 import '../services/reader_underline_store.dart';
 import '../services/shelf_store.dart';
-import '../services/shuqi_reader_source.dart';
 import '../services/shelf_toggle.dart';
+import '../services/shuqi_reader_source.dart';
+import '../services/system_share.dart';
+import '../services/text_replacement_engine.dart';
+import '../services/text_replacement_store.dart';
+import '../ui/core/eink/eink_loading.dart';
+import '../ui/features/novel_reader/view_models/reader_chrome_view_model.dart';
+import '../ui/features/novel_reader/view_models/reader_eink_coordinator.dart';
+import '../widgets/ai_reading/ai_ui.dart';
 import '../widgets/chapter_cache_sheet.dart';
+import '../widgets/reader/eink_reading.dart';
 import '../widgets/reader/reader_appearance_sheet.dart';
+import '../widgets/reader/reader_book_notes.dart';
+import '../widgets/reader/reader_book_panel.dart';
+import '../widgets/reader/reader_bookmark_pull.dart';
+import '../widgets/reader/reader_bookmarks_panel.dart';
 import '../widgets/reader/reader_bubble.dart';
 import '../widgets/reader/reader_chapter_layout.dart';
-import '../widgets/reader/reader_joined_scroll.dart';
-import '../widgets/reader/reader_bookmarks_panel.dart';
-import '../widgets/reader/reader_book_panel.dart';
-import '../widgets/reader/reader_book_notes.dart';
 import '../widgets/reader/reader_chrome.dart';
 import '../widgets/reader/reader_classic_chrome.dart';
 import '../widgets/reader/reader_classic_more_sheet.dart';
-import '../widgets/reader/reader_toast.dart';
-import '../widgets/reader/reader_bookmark_ribbon.dart';
-import '../widgets/reader/reader_bookmark_pull.dart';
-import '../widgets/reader/reader_full_search_panel.dart';
+import '../widgets/reader/reader_custom_background.dart';
 import '../widgets/reader/reader_cutout_insets.dart';
 import '../widgets/reader/reader_directory_sheet.dart';
-import '../widgets/reader/reader_illustration.dart';
+import '../widgets/reader/reader_full_search_panel.dart';
 import '../widgets/reader/reader_ideas_panel.dart';
 import '../widgets/reader/reader_ideas_sheet.dart';
+import '../widgets/reader/reader_illustration.dart';
+import '../widgets/reader/reader_joined_scroll.dart';
 import '../widgets/reader/reader_paged_view.dart';
 import '../widgets/reader/reader_paragraph_menu.dart';
-import 'ai_reading/ai_edit_detail_sheet.dart';
-import 'ai_reading/feedback/ai_missed_sheet.dart';
-import 'ai_reading/ai_reader_sheet.dart';
-import '../widgets/ai_reading/ai_ui.dart';
 import '../widgets/reader/reader_status_bar.dart';
 import '../widgets/reader/reader_text_selection.dart';
 import '../widgets/reader/reader_theme.dart';
-import '../widgets/reader/reader_custom_background.dart';
+import '../widgets/reader/reader_toast.dart';
+import '../widgets/tablet_layout.dart';
 import '../widgets/wenku/wenku_ui.dart';
-import 'text_replacement_page.dart';
+import 'ai_reading/ai_edit_detail_sheet.dart';
+import 'ai_reading/ai_reader_sheet.dart';
+import 'ai_reading/feedback/ai_missed_sheet.dart';
+import 'author_page.dart';
 import 'detail_page.dart';
+import 'shuqi_detail_page.dart';
+import 'text_replacement_page.dart';
 
 part 'reader/reader_page_auto_turn.dart';
+part 'reader/reader_page_book_panel.dart';
+part 'reader/reader_page_build.dart';
+part 'reader/reader_page_chapter_loading.dart';
+part 'reader/reader_page_content.dart';
 part 'reader/reader_page_fields.dart';
+part 'reader/reader_page_full_search.dart';
+part 'reader/reader_page_ideas.dart';
+part 'reader/reader_page_joined_content.dart';
+part 'reader/reader_page_navigation.dart';
+part 'reader/reader_page_preferences.dart';
+part 'reader/reader_page_progress.dart';
 part 'reader/reader_page_selection.dart';
 part 'reader/reader_page_selection_overlay.dart';
-part 'reader/reader_page_chapter_loading.dart';
-part 'reader/reader_page_ideas.dart';
-part 'reader/reader_page_preferences.dart';
-part 'reader/reader_page_navigation.dart';
-part 'reader/reader_page_book_panel.dart';
-part 'reader/reader_page_full_search.dart';
-part 'reader/reader_page_progress.dart';
-part 'reader/reader_page_build.dart';
-part 'reader/reader_page_content.dart';
-part 'reader/reader_page_joined_content.dart';
 
 typedef ChapterTextLoader = Future<String> Function(Chapter chapter);
 typedef _LoadedChapter = ({String text, bool fetched});
@@ -284,7 +279,6 @@ class _ReaderPageState extends State<ReaderPage>
     _einkCoordinator = ReaderEinkCoordinator(
       hardwareRepository: _einkHardware,
       refreshInterval: () => _preferences.einkRefreshInterval,
-      isEinkEnabled: () => einkModeNotifier.value,
       initialChapterId: widget.chapters.isEmpty
           ? null
           : widget.chapters[_index].itemId,

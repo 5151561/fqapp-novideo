@@ -1,5 +1,6 @@
-import 'platform_channel.dart';
 import 'package:flutter/services.dart';
+
+import 'platform_channel.dart';
 
 /// 音量键翻页桥。封装原生通道 `fqapp/volume-key`：
 ///

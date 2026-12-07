@@ -100,7 +100,7 @@ class RequestGate {
       } on Object catch (error, stack) {
         // Cancelled while queued: publish the abort so joiners retry alone.
         completer.completeError(error, stack);
-        if (share) _inflight.remove(key);
+        if (share) unawaited(_inflight.remove(key));
         return;
       }
       try {
@@ -112,7 +112,7 @@ class RequestGate {
         completer.completeError(error, stack);
       } finally {
         _release();
-        if (share) _inflight.remove(key);
+        if (share) unawaited(_inflight.remove(key));
       }
     }();
     return completer.future;

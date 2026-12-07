@@ -59,9 +59,6 @@ class Atmosphere extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tonal = theme.extension<WenkuTonalColors>();
-    final appearance = WenkuTheme.appearanceOf(context);
-    final plain = appearance.eink || MediaQuery.highContrastOf(context);
     final content = headerBackground == null
         ? child
         : Stack(
@@ -75,34 +72,8 @@ class Atmosphere extends StatelessWidget {
               child,
             ],
           );
-    final background = archiveBackdrop && !plain
-        ? Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned.fill(
-                child: ArchiveBackdrop(
-                  filmColor: tonal?.milk ?? theme.colorScheme.surface,
-                ),
-              ),
-              content,
-            ],
-          )
-        : content;
-    if (plain) {
-      return ColoredBox(color: theme.colorScheme.surface, child: background);
-    }
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: tonal != null
-              ? [tonal.pageStart, tonal.pageEnd]
-              : [theme.scaffoldBackgroundColor, theme.scaffoldBackgroundColor],
-        ),
-      ),
-      child: background,
-    );
+    // 墨水屏：纯色底，不叠档案背景与渐变。
+    return ColoredBox(color: theme.colorScheme.surface, child: content);
   }
 }
 
@@ -194,11 +165,7 @@ class FrostedHeader extends StatelessWidget {
     );
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final highContrast = MediaQuery.highContrastOf(context);
-    final eink = WenkuTheme.isEinkOf(context);
-    final borderColor = highContrast || eink
-        ? scheme.outline
-        : theme.dividerColor;
+    final borderColor = scheme.outline;
     return SizedBox(
       key: const ValueKey('frosted-navigation-plane'),
       height: statusHeight + toolbarHeight + extraHeight,
@@ -402,14 +369,10 @@ class _LiquidGlassState extends State<LiquidGlass> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final media = MediaQuery.of(context);
-    final highContrast = media.highContrast;
-    final eink = WenkuTheme.isEinkOf(context);
     final fillColor = widget.tintColor != null
         ? Color.alphaBlend(widget.tintColor!, scheme.surface)
         : scheme.surface;
-    final borderColor = highContrast || eink
-        ? scheme.outline
-        : theme.dividerColor;
+    final borderColor = scheme.outline;
     final interaction = Material(
       color: Colors.transparent,
       child: Semantics(
@@ -613,13 +576,11 @@ class _PaintedIconActionState extends State<_PaintedIconAction> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final highContrast =
-        MediaQuery.highContrastOf(context) || WenkuTheme.isEinkOf(context);
     final fill = widget.transparent ? Colors.transparent : scheme.surface;
     final borderSide = widget.transparent
         ? BorderSide.none
         : BorderSide(
-            color: highContrast ? scheme.outline : theme.dividerColor,
+            color: scheme.outline,
             width: 1.0,
           );
     return Semantics(
@@ -947,16 +908,10 @@ class GlassTextButton extends StatelessWidget {
     final geometry = _compactControlGeometry(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final eink =
-        WenkuTheme.isEinkOf(context) || MediaQuery.highContrastOf(context);
-    final action = theme.extension<WenkuTonalColors>()?.action ?? scheme.onSurface;
     final isSelected = selected == true;
-    final fillColor = isSelected
-        ? (eink ? scheme.onSurface : Color.lerp(scheme.surface, action, .10))
-        : null;
-    final textColor =
-        (isSelected ? (eink ? scheme.surface : action) : scheme.onSurface)
-            .withValues(alpha: onPressed == null ? .45 : 1);
+    final fillColor = isSelected ? scheme.onSurface : null;
+    final textColor = (isSelected ? scheme.surface : scheme.onSurface)
+        .withValues(alpha: onPressed == null ? .45 : 1);
     return Padding(
       padding: EdgeInsets.symmetric(vertical: smallFace ? 0 : 4),
       child: Semantics(

@@ -1,10 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/home_cell.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/search_discovery.dart';
@@ -28,6 +25,8 @@ import 'package:fqapp/widgets/home/home_reading_row.dart';
 import 'package:fqapp/widgets/home/home_shelf.dart';
 import 'package:fqapp/widgets/home/home_tab_bar.dart';
 import 'package:fqapp/widgets/tab_swipe_area.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 MediaItem _book(int i, {String prefix = '榜书'}) => MediaItem(
   id: '$prefix-$i',
@@ -1022,7 +1021,7 @@ void main() {
           builder: (context) => MediaQuery(
             data: MediaQuery.of(
               context,
-            ).copyWith(textScaler: TextScaler.linear(0.8)),
+            ).copyWith(textScaler: const TextScaler.linear(0.8)),
             child: ClassicHomeRankRail(
               title: '排行榜',
               names: boardNames,
@@ -1280,7 +1279,7 @@ void main() {
           builder: (context) => MediaQuery(
             data: MediaQuery.of(
               context,
-            ).copyWith(textScaler: TextScaler.linear(1.5)),
+            ).copyWith(textScaler: const TextScaler.linear(1.5)),
             child: ClassicHomeRankRail(
               title: '排行榜',
               names: const ['榜', '单', '剧', '新', '热', '收', '连', '完', '终'],
@@ -1524,7 +1523,7 @@ void main() {
           builder: (context) => MediaQuery(
             data: MediaQuery.of(
               context,
-            ).copyWith(textScaler: TextScaler.linear(2.0)),
+            ).copyWith(textScaler: const TextScaler.linear(2.0)),
             child: ClassicHomeRankRail(
               title: '排行榜',
               names: const [

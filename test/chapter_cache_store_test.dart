@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
+import 'package:hive_ce/hive.dart';
 
 void main() {
   late Directory directory;
@@ -117,7 +117,7 @@ void main() {
       await _write(store, 'x', '2', '正文二');
       // Another book's write evicts a chapter while 'x' still has text cached.
       await _write(store, 'x', '3', '正文三');
-      final box = Hive.box('chapter_cache_catalog_v1');
+      final box = Hive.box<dynamic>('chapter_cache_catalog_v1');
       // A catalogue survives while any of its chapters is still cached.
       expect(box.containsKey('book:x'), isTrue);
       // The interrupted download of 'a' resumes and fills its chapters.
@@ -143,7 +143,7 @@ void main() {
     'clear is ordered after pending writes and preserves reading history',
     () async {
       final store = ChapterCacheStore();
-      final history = await Hive.openBox('history');
+      final history = await Hive.openBox<dynamic>('history');
       await history.put('a', {'position': 35});
       final operations = [
         store.saveBook(_book('a')),
@@ -153,11 +153,11 @@ void main() {
       await Future.wait(operations);
       expect((await store.stats()).chapterCount, 0);
       expect(await store.books(), isEmpty);
-      expect(history.get('a')['position'], 35);
+      expect((history.get('a') as Map)['position'], 35);
       await _write(store, 'b', 'same', '正文二');
       await store.clear();
       expect((await store.stats()).byteCount, 0);
-      expect(history.get('a')['position'], 35);
+      expect((history.get('a') as Map)['position'], 35);
     },
   );
 
@@ -167,7 +167,7 @@ void main() {
       final store = ChapterCacheStore(maxBytes: 8);
       await store.saveBook(_book('a'));
       await store.read(bookId: 'a', chapterId: '__open__');
-      final box = Hive.box('chapter_cache_v1');
+      final box = Hive.box<dynamic>('chapter_cache_v1');
       await box.put('chapter:["a","same"]', {
         'bookId': 'a',
         'chapterId': 'same',
@@ -191,7 +191,7 @@ void main() {
       final store = ChapterCacheStore(maxBytes: 8);
       await store.saveBook(_book('a'));
       await store.read(bookId: 'a', chapterId: '__open__');
-      final box = Hive.box('chapter_cache_v1');
+      final box = Hive.box<dynamic>('chapter_cache_v1');
       // 1000 个汉字：UTF-16 长度 1000，真实 UTF-8 是 3000 字节。旧的
       // [len, len*3] 校验会把这个少报的 len 当成合法测量值，容量上限失效。
       await box.put('chapter:["a","same"]', {
@@ -211,7 +211,7 @@ void main() {
       final store = ChapterCacheStore();
       await store.saveBook(_book('a'));
       await store.read(bookId: 'a', chapterId: '__open__');
-      final box = Hive.box('chapter_cache_v1');
+      final box = Hive.box<dynamic>('chapter_cache_v1');
       await box.put('chapter:["a","same"]', {
         'bookId': 'a',
         'chapterId': 'same',
@@ -231,7 +231,7 @@ void main() {
       await store.saveBook(_book('ab'));
       await _write(store, 'ab', 'same', 'Unrelated content');
       await store.read(bookId: 'a', chapterId: '__open__');
-      final box = Hive.box('chapter_cache_v1');
+      final box = Hive.box<dynamic>('chapter_cache_v1');
       await box.put('chapter:["a","same"]', {'text': 42});
       await box.put('chapter:["a","truncated"]', 'truncated data');
       await store.clear(bookId: 'a');

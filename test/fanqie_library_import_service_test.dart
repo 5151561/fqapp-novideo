@@ -2,15 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/fanqie_library_capture.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/backend_transport.dart';
 import 'package:fqapp/services/fanqie_library_import_service.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Map<String, dynamic> _source(String resource, dynamic data) => {
   'resource': resource,

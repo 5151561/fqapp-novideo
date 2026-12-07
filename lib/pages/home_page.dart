@@ -1,26 +1,26 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app/providers.dart';
 import '../models/home_cell.dart';
-import '../models/search_discovery.dart';
 import '../models/media_item.dart';
+import '../models/search_discovery.dart';
 import '../services/app_log.dart';
 import '../services/book_open_preferences.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/frame_stats.dart';
-import '../services/shell_visibility.dart';
 import '../services/home_continue_preferences.dart';
 import '../services/home_page_affinity.dart';
 import '../services/library_store.dart';
+import '../ui/features/shell/shell_visibility.dart';
 import '../widgets/home/classic_home_feed_states.dart';
 import '../widgets/home/classic_home_skeleton.dart';
 import '../widgets/home/classic_home_stream_footer.dart';
-import '../widgets/home/home_hero.dart';
 import '../widgets/home/home_cell_renderers.dart';
 import '../widgets/home/home_design.dart';
+import '../widgets/home/home_hero.dart';
 import '../widgets/home/home_media_card.dart';
 import '../widgets/home/home_reading_row.dart';
 import '../widgets/home/home_shelf.dart';
@@ -30,9 +30,9 @@ import '../widgets/tab_swipe_area.dart';
 import 'cached_book_reader.dart';
 import 'category_page.dart';
 import 'detail_page.dart';
+import 'home_provider.dart';
 import 'rank_page.dart';
 import 'search_page.dart';
-import 'home_provider.dart';
 
 /// 书城首页：以书为主的书架。
 ///
@@ -60,7 +60,7 @@ class HomePage extends ConsumerStatefulWidget {
     this.shellIndex = 0,
   });
 
-  /// 本页在壳层里的下标，用来判断 [shellVisibleTab] 是否指向自己。
+  /// 本页在壳层里的下标，用来判断 [shellVisibleTabProvider] 是否指向自己。
   final int shellIndex;
 
   /// Classic search suggestions. Null keeps tests and standalone pages offline.
@@ -89,7 +89,12 @@ class _HomePageState extends ConsumerState<HomePage> {
   ScrollController get _scroll => _scrollFor(ref.read(homeProvider).tabIndex);
 
   ScrollController _scrollFor(int tab) => _tabScrolls.putIfAbsent(tab, () {
-    return ScrollController()..addListener(() {
+    // 滚动视图挂上 / 摘下 position 的那一刻，就是外部控制器需要换代理对象的
+    // 时机——由控制器自己通知，`build()` 不必每次都来问一遍。
+    return ScrollController(
+      onAttach: (_) => _scheduleExternalSync(),
+      onDetach: (_) => _scheduleExternalSync(),
+    )..addListener(() {
       if (mounted && ref.read(homeProvider).tabIndex == tab) _onScroll();
     });
   });
@@ -98,12 +103,35 @@ class _HomePageState extends ConsumerState<HomePage> {
   bool _externalSyncScheduled = false;
 
   void _scheduleExternalSync() {
-    if (_externalSyncScheduled) return;
+    if (_externalSyncScheduled || !mounted) return;
     _externalSyncScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _externalSyncScheduled = false;
       _syncExternalScroll();
     });
+  }
+
+  bool _continuationCheckScheduled = false;
+
+  /// 状态变了以后，等这一帧排完版再看要不要续页。
+  ///
+  /// 短页、空页没有滚动事件可等：`maxScrollExtent` 要到新内容布局完才是
+  /// 准的，所以放到帧后。由 `ref.listen` 触发——状态发布必然伴随一次
+  /// 重建，这个回调一定等得到下一帧。
+  void _scheduleContinuationCheck() {
+    if (_continuationCheckScheduled || !mounted) return;
+    _continuationCheckScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _continuationCheckScheduled = false;
+      if (mounted) _onScroll();
+    });
+  }
+
+  /// 视口或内容尺寸变了但没有滚动（窗口缩放、图片撑开）：同样可能让短页
+  /// 露底，在这里补一次检查。只看纵向，区块里的横滑榜单不算。
+  bool _onScrollMetrics(ScrollMetricsNotification notification) {
+    if (notification.metrics.axis == Axis.vertical) _onScroll();
+    return false;
   }
 
   void _syncExternalScroll() {
@@ -188,7 +216,12 @@ class _HomePageState extends ConsumerState<HomePage> {
       _onLocalDataChanged,
     );
     unawaited(HomeContinuePreferences.instance.load());
-    shellVisibleTab.addListener(_onShellVisibility);
+    // listenManual 而不是 watch：切 tab 只动定时器，不重建整页。订阅随 State
+    // 一起释放。
+    ref.listenManual<int?>(
+      shellVisibleTabProvider,
+      (_, _) => _onShellVisibility(),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(homeProvider.notifier).load();
     });
@@ -202,11 +235,23 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   @override
+  void didUpdateWidget(HomePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.scrollController, widget.scrollController)) return;
+    // 壳层换了控制器：把代理的 position 从旧的摘下来，帧末接到新的上。
+    final attached = _externalPosition;
+    if (attached != null) oldWidget.scrollController?.detach(attached);
+    _externalPosition = null;
+    _scheduleExternalSync();
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final visible =
-        shellVisibleTab.value == null ||
-        shellVisibleTab.value == widget.shellIndex;
+    final visible = isShellTabVisible(
+      ref.read(shellVisibleTabProvider),
+      widget.shellIndex,
+    );
     if (_visible == visible) return;
     _visible = visible;
     // Muting tickers does not stop this page's pagination timer.
@@ -225,9 +270,10 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// （真机每次切底部 tab 都跟着一帧 50–280ms 的 UI 耗时）。
   void _onShellVisibility() {
     if (!mounted) return;
-    final visible =
-        shellVisibleTab.value == null ||
-        shellVisibleTab.value == widget.shellIndex;
+    final visible = isShellTabVisible(
+      ref.read(shellVisibleTabProvider),
+      widget.shellIndex,
+    );
     if (_visible == visible) return;
     _visible = visible;
     if (!_visible) {
@@ -243,7 +289,6 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   void dispose() {
     _loadMoreTimer?.cancel();
-    shellVisibleTab.removeListener(_onShellVisibility);
     _historyListenable?.removeListener(_onLocalDataChanged);
     HomeContinuePreferences.instance.dismissedId.removeListener(
       _onLocalDataChanged,
@@ -337,7 +382,12 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget build(BuildContext context) {
     final state = ref.watch(homeProvider);
     _tabStates[state.tabIndex] = state;
-    _scheduleExternalSync();
+    // 副作用留在监听里，`build()` 只描述界面：状态发布后帧末检查续页，
+    // 分类切换后给外部控制器换代理的 position。
+    ref.listen<HomeState>(homeProvider, (previous, next) {
+      _scheduleContinuationCheck();
+      if (previous?.tabIndex != next.tabIndex) _scheduleExternalSync();
+    });
     final palette = HomePalette.of(context);
     // 顶栏分类固定用本地表（推荐/小说/漫画/短篇），下标与 `homeProvider` 的
     // 本地表（`usesLocalTabs`）一一对应。
@@ -388,26 +438,26 @@ class _HomePageState extends ConsumerState<HomePage> {
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final gridWidth = constraints.maxWidth - homeGutter * 2;
-                      // 短页要能自己续上：没有滚动事件时，也让页面在布局后
-                      // 检查一次是否已经到底。
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (mounted) _onScroll();
-                      });
-                      return ClipRect(
-                        child: TabSwipeArea.pages(
-                          index: selected,
-                          count: categories.length,
-                          onSelect: selectVisible,
-                          // The header lives outside the swipe area, so it
-                          // cannot see the drag offset; this is how the
-                          // underline learns to follow the finger.
-                          onProgress: (value) {
-                            if (_tabProgress.value != value) {
-                              _tabProgress.value = value;
-                            }
-                          },
-                          pageBuilder: (context, target) =>
-                              _buildTabPage(target, gridWidth, textScale),
+                      // 短页要能自己续上：没有滚动事件时，由尺寸变化通知
+                      // 触发一次「是否已经到底」的检查。
+                      return NotificationListener<ScrollMetricsNotification>(
+                        onNotification: _onScrollMetrics,
+                        child: ClipRect(
+                          child: TabSwipeArea.pages(
+                            index: selected,
+                            count: categories.length,
+                            onSelect: selectVisible,
+                            // The header lives outside the swipe area, so it
+                            // cannot see the drag offset; this is how the
+                            // underline learns to follow the finger.
+                            onProgress: (value) {
+                              if (_tabProgress.value != value) {
+                                _tabProgress.value = value;
+                              }
+                            },
+                            pageBuilder: (context, target) =>
+                                _buildTabPage(target, gridWidth, textScale),
+                          ),
                         ),
                       );
                     },
@@ -458,12 +508,14 @@ class _HomePageState extends ConsumerState<HomePage> {
     final palette = HomePalette.of(context);
     final kind = ref.read(homeProvider.notifier).identityOf(target).kind;
     if (kind == 'ugc') {
-      return ValueListenableBuilder<int?>(
-        valueListenable: shellVisibleTab,
-        builder: (context, shellTab, _) => UgcStoryFeed(
+      return Consumer(
+        builder: (context, ref, _) => UgcStoryFeed(
           scrollController: _scrollFor(target),
           active:
-              (shellTab == null || shellTab == widget.shellIndex) &&
+              isShellTabVisible(
+                ref.watch(shellVisibleTabProvider),
+                widget.shellIndex,
+              ) &&
               ref.read(homeProvider).tabIndex == target,
         ),
       );
@@ -807,7 +859,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   void _openCategory() {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const CategoryPage()),
+      MaterialPageRoute<void>(builder: (_) => const CategoryPage()),
     );
   }
 
@@ -819,7 +871,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   void _openRanks() {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const RankPage()),
+      MaterialPageRoute<void>(builder: (_) => const RankPage()),
     );
   }
 

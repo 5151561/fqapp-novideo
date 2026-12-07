@@ -2,12 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
+
+import 'package:flutter/services.dart';
+
+import '../platform_channel.dart';
 import 'sync_document.dart';
 import 'sync_folder_name.dart';
 import 'sync_transport.dart';
 import 'weiyun_hash.dart';
-import '../platform_channel.dart';
-import 'package:flutter/services.dart';
 
 typedef SaveSyncCredentials =
     Future<void> Function(Map<String, String> updates);
@@ -54,7 +56,7 @@ class AndroidCloudSyncTransport implements SyncTransport {
 
   Future<void> open() async {
     if (session != null) return;
-    final opened = await call<Map>('open', {
+    final opened = await call<Map<dynamic, dynamic>>('open', {
       'provider': config['provider'],
       'password': config['password'],
       'forceRefresh': config['forceRefresh'] == 'true',
@@ -69,15 +71,15 @@ class AndroidCloudSyncTransport implements SyncTransport {
   Future<void> prepare() async {
     await open();
     if ((config['folderId'] ?? '').isNotEmpty) {
-      await call('selectFolder', {'folderId': config['folderId']});
+      await call<dynamic>('selectFolder', {'folderId': config['folderId']});
     } else {
-      await call('prepare', {'folder': _folder(config)});
+      await call<dynamic>('prepare', {'folder': _folder(config)});
     }
   }
 
   @override
   Future<List<String>> list() async =>
-      (await call<List>('list') ?? []).cast<String>();
+      (await call<List<dynamic>>('list') ?? []).cast<String>();
   @override
   Future<Uint8List?> read(String name) {
     checkSlotName(name);
@@ -87,13 +89,13 @@ class AndroidCloudSyncTransport implements SyncTransport {
   @override
   Future<void> write(String name, Uint8List bytes) async {
     checkSlotName(name);
-    await call('write', {'name': name, 'bytes': bytes});
+    await call<dynamic>('write', {'name': name, 'bytes': bytes});
   }
 
   @override
   void close() {
     if (session != null) {
-      call('close').catchError((Object _) => null);
+      call<dynamic>('close').catchError((Object _) => null);
       session = null;
     }
   }
@@ -250,7 +252,8 @@ class WeiyunSyncTransport implements SyncTransport {
     if (envelope['isError'] == true) {
       throw const SyncFailure('微云拒绝请求，请检查授权目录和 Token');
     }
-    for (final item in envelope['content'] as List) {
+    for (final entry in envelope['content'] as List<dynamic>) {
+      final item = entry as Map<dynamic, dynamic>;
       if (item['type'] != 'text') continue;
       final data = Map<String, dynamic>.from(
         jsonDecode(item['text'] as String) as Map,
@@ -283,8 +286,8 @@ class WeiyunSyncTransport implements SyncTransport {
           (r['pdir_key'] as String).isNotEmpty) {
         fileParent = r['pdir_key'] as String;
       }
-      final dirs = (r['dir_list'] as List? ?? []).cast<Map>();
-      final files = (r['file_list'] as List? ?? []).cast<Map>();
+      final dirs = (r['dir_list'] as List? ?? []).cast<Map<dynamic, dynamic>>();
+      final files = (r['file_list'] as List? ?? []).cast<Map<dynamic, dynamic>>();
       all.addAll([...dirs, ...files].map((e) => Map<String, dynamic>.from(e)));
       final finish = r['finish_flag'];
       if (finish == true ||
@@ -395,7 +398,7 @@ class WeiyunSyncTransport implements SyncTransport {
       if (r['file_exist'] == true || r['upload_state'] == 2) return;
       final channels = r['channel_list'] as List? ?? [];
       final writable = channels
-          .cast<Map>()
+          .cast<Map<dynamic, dynamic>>()
           .where((c) => (c['len'] as num) > 0)
           .toList();
       if (writable.isEmpty) throw const SyncFailure('微云未返回上传通道');
@@ -407,7 +410,7 @@ class WeiyunSyncTransport implements SyncTransport {
         'filename': name,
         'file_size': bytes.length,
         'file_sha': hashes['file_sha'],
-        'block_sha_list': [],
+        'block_sha_list': <dynamic>[],
         'check_sha': hashes['check_sha'],
         'upload_key': r['upload_key'],
         'channel_list': channels,
@@ -472,7 +475,7 @@ class AliSyncTransport implements SyncTransport {
 
   Future<void> authenticate() async {
     if (drive.isNotEmpty) return;
-    Map token;
+    Map<dynamic, dynamic> token;
     try {
       token = jsonDecode(config['password'] ?? '') as Map;
     } catch (_) {
@@ -591,7 +594,7 @@ class AliSyncTransport implements SyncTransport {
       if (parts.length != 1) throw const SyncFailure('阿里返回了不支持的上传分片');
       final r = await http.send(
         'PUT',
-        parts.single['upload_url'] as String,
+        (parts.single as Map<dynamic, dynamic>)['upload_url'] as String,
         bytes: bytes,
       );
       if (r.status < 200 || r.status >= 300) {

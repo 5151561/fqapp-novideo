@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/text_replacement_rule.dart';
 import '../../services/ai_reading/ai_controller.dart';
@@ -370,7 +370,7 @@ class _AiReaderSheetState extends State<_AiReaderSheet> {
                 child: TextButton.icon(
                   onPressed: () {
                     Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(
+                      MaterialPageRoute<void>(
                         builder: (_) => AiBookSettingsPage(
                           bookId: widget.bookId,
                           title: widget.bookTitle,

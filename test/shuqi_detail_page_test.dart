@@ -1,12 +1,11 @@
 import 'dart:convert';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/pages/shuqi_detail_page.dart';
 import 'package:fqapp/services/secure_key_provider.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 

@@ -7,38 +7,13 @@ class AiSandboxStyle {
   AiSandboxStyle(BuildContext context) : palette = HomePalette.of(context);
 
   final HomePalette palette;
-  Color get line => palette.eink
-      ? Colors.black
-      : palette.dark
-      ? const Color(0xFF3B3B40)
-      : palette.line;
-  Color get soft =>
-      palette.dark && !palette.eink ? const Color(0xFF303034) : palette.soft;
-  Color get accent => palette.eink
-      ? Colors.black
-      : palette.dark
-      ? const Color(0xFFFF9C86)
-      : HomePalette.accentStrong;
-  Color get primary => palette.eink
-      ? Colors.black
-      : palette.dark
-      ? const Color(0xFFF7755D)
-      : HomePalette.accent;
-  Color get error => palette.eink
-      ? Colors.black
-      : palette.dark
-      ? const Color(0xFFFFB4AB)
-      : const Color(0xFFBA1A1A);
-  Color get success => palette.eink
-      ? Colors.black
-      : palette.dark
-      ? const Color(0xFF8DD6AA)
-      : const Color(0xFF28724B);
-  Color get highlight => palette.eink
-      ? Colors.white
-      : palette.dark
-      ? const Color(0xFF52332D)
-      : const Color(0xFFFFEBE4);
+  Color get line => Colors.black;
+  Color get soft => palette.soft;
+  Color get accent => Colors.black;
+  Color get primary => Colors.black;
+  Color get error => Colors.black;
+  Color get success => Colors.black;
+  Color get highlight => Colors.white;
   double get editorRadius => 12;
 
   ButtonStyle textButton({bool muted = false, double size = 13}) =>
@@ -55,9 +30,7 @@ class AiSandboxStyle {
 
   ButtonStyle get runButton => FilledButton.styleFrom(
     backgroundColor: primary,
-    foregroundColor: palette.dark && !palette.eink
-        ? const Color(0xFF251B18)
-        : Colors.white,
+    foregroundColor: Colors.white,
     minimumSize: const Size(48, 46),
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),

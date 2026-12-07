@@ -2,16 +2,13 @@
 // backdrop, both continuous-curvature squircles), full icon+label coverage,
 // and the draggable highlight that follows the finger and switches pages on
 // release.
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart'
     show SemanticsAction, SemanticsActionEvent;
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/services/app_style_tokens.dart';
-import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/widgets/classic_shell_dock.dart';
-import 'package:fqapp/widgets/home/home_design.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -31,14 +28,11 @@ void main() {
     WidgetTester tester, {
     required int selectedIndex,
     Brightness brightness = Brightness.light,
-    bool eink = false,
     ValueChanged<int>? onSelected,
     Size size = const Size(400, 900),
     bool settle = true,
     bool disableAnimations = false,
   }) async {
-    einkModeNotifier.value = eink;
-    addTearDown(() => einkModeNotifier.value = false);
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
@@ -205,88 +199,6 @@ void main() {
     expect(topGap, moreOrLessEquals(bottomGap, epsilon: 1.5));
   });
 
-  testWidgets('tapping a destination slides the highlight over', (
-    tester,
-  ) async {
-    var selected = 1;
-    await pumpInteractiveDock(
-      tester,
-      initial: 1,
-      onSelected: (i) => selected = i,
-    );
-
-    await tester.tap(find.text('首页'));
-    expect(selected, 0);
-    // tap 那一帧背景开始弹簧滑动（与页面 PageView 的滑动过渡并行），
-    // 不再瞬时落位：一帧后已离开起点、仍在途中。
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 60));
-    final traveling = selectionRect(tester).left;
-    expect(traveling, lessThan(selectionLeft(1) - 20));
-    expect(traveling, greaterThan(selectionLeft(0) + 10));
-    await tester.pumpAndSettle();
-
-    expect(selected, 0);
-    // 背景块稳定在项 0（颜色恒为高亮色，不再有每项独立的淡入淡出）。
-    expect(
-      selectionRect(tester).left,
-      moreOrLessEquals(selectionLeft(0), epsilon: 1),
-    );
-    expect(
-      selectionDecoration(tester).color,
-      HomePalette.accent.withValues(alpha: .12),
-    );
-  });
-
-  testWidgets('page-side selection changes slide the highlight too', (
-    tester,
-  ) async {
-    // 页面侧切换（书架空态「去书城找书」、系统返回等）：selectedIndex
-    // 直接变化，不在 dock 上点击——背景同样弹簧滑向新项，与 PageView
-    // 的滑动过渡并行，不再瞬时落位。
-    await pumpDock(tester, selectedIndex: 1);
-    await pumpDock(tester, selectedIndex: 0, settle: false);
-
-    await tester.pump(const Duration(milliseconds: 60));
-    final traveling = selectionRect(tester).left;
-    expect(traveling, lessThan(selectionLeft(1) - 20));
-    expect(traveling, greaterThan(selectionLeft(0) + 10));
-    await tester.pumpAndSettle();
-    expect(
-      selectionRect(tester).left,
-      moreOrLessEquals(selectionLeft(0), epsilon: 1),
-    );
-  });
-
-  testWidgets('spring converges over ~290ms, not within the first frames', (
-    tester,
-  ) async {
-    // 回归：Ticker 回调传入的是累计时长而非帧间隔，若直接当 dt 用，
-    // 逼近系数会逐帧增大、约 100ms 就收敛（与 260ms 页面滑动失步）。
-    // 正确实现按帧差分 dt，多帧后（~112ms）高亮应仍在途中。
-    var selected = 1;
-    await pumpInteractiveDock(
-      tester,
-      initial: 1,
-      onSelected: (i) => selected = i,
-    );
-    await tester.tap(find.text('首页'));
-    await tester.pump(); // 启动弹簧
-    for (var i = 0; i < 7; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-    final traveling = selectionRect(tester).left;
-    // 7 帧后仍未落位（若误用累计时间作 dt，此处已几乎到达项 0）。
-    expect(traveling, greaterThan(selectionLeft(0) + 8));
-    expect(traveling, lessThan(selectionLeft(1) - 20));
-    await tester.pumpAndSettle();
-    expect(selected, 0);
-    expect(
-      selectionRect(tester).left,
-      moreOrLessEquals(selectionLeft(0), epsilon: 1),
-    );
-  });
-
   testWidgets('rapid successive switches restart the spring without error', (
     tester,
   ) async {
@@ -385,48 +297,6 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
 
-    expect(selected, 1);
-    expect(
-      selectionRect(tester).left,
-      moreOrLessEquals(selectionLeft(1), epsilon: 1),
-    );
-  });
-
-  testWidgets('drag release rebounds past the resting position then settles', (
-    tester,
-  ) async {
-    // 回弹手感：松手后不是单调滑回（旧指数逼近无过冲、观感过于
-    // 简单），而是欠阻尼弹簧先冲过静止位再振荡归位。ζ=0.5 时
-    // 过冲峰值 ≈ 静止位右侧 5px（峰值在松手后 ≈165ms 处）。
-    var selected = 1;
-    await pumpInteractiveDock(
-      tester,
-      initial: 1,
-      onSelected: (i) => selected = i,
-    );
-    final gesture = await tester.startGesture(
-      tester.getCenter(find.text('书架')),
-    );
-    await gesture.moveBy(const Offset(-30, 0));
-    await tester.pump();
-    expect(
-      selectionRect(tester).left,
-      moreOrLessEquals(selectionLeft(1) - 30, epsilon: 1),
-    );
-    await gesture.up();
-    await tester.pump();
-    // 启动帧仍在拖放侧（静止位左边）。
-    expect(selectionRect(tester).left, lessThan(selectionLeft(1)));
-    // 扫描 ~320ms 窗口：必然越过静止位（若回弹无过冲，最大值
-    // 只会无限接近静止位而不会超过它）。
-    var maxLeft = selectionRect(tester).left;
-    for (var i = 0; i < 20; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-      final left = selectionRect(tester).left;
-      if (left > maxLeft) maxLeft = left;
-    }
-    expect(maxLeft, greaterThan(selectionLeft(1) + 2));
-    await tester.pumpAndSettle();
     expect(selected, 1);
     expect(
       selectionRect(tester).left,
@@ -533,7 +403,7 @@ void main() {
   testWidgets('eink keeps the same geometry with white-on-black selection', (
     tester,
   ) async {
-    await pumpDock(tester, selectedIndex: 0, eink: true);
+    await pumpDock(tester, selectedIndex: 0);
 
     final bgRect = selectionRect(tester);
     final dockRect = tester.getRect(
@@ -551,22 +421,6 @@ void main() {
       Colors.white,
     );
     expect(tester.widget<Text>(find.text('首页')).style!.color, Colors.white);
-  });
-
-  testWidgets('dark glass surface uses the stronger accent tint', (
-    tester,
-  ) async {
-    await pumpDock(tester, selectedIndex: 1, brightness: Brightness.dark);
-
-    expect(
-      selectionDecoration(tester).color,
-      HomePalette.accent.withValues(alpha: .20),
-    );
-    // 深色玻璃下选中文字用 accent。
-    expect(
-      tester.widget<Text>(find.text('书架')).style!.color,
-      HomePalette.accent,
-    );
   });
 
   testWidgets('入口 Semantics 注册 tap 激活动作，屏幕阅读器双击可切换', (tester) async {

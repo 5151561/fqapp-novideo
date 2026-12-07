@@ -51,7 +51,7 @@ class ImportedManifestCache<T extends Object> {
 /// Decodes one `book.json` payload. Kept with the cache because both serve the
 /// chapter-read path; the validation rules are unchanged from the old method.
 ImportedBook? _importedBookFromManifest(
-  Map raw, {
+  Map<dynamic, dynamic> raw, {
   required String expectedId,
   required String directory,
 }) {

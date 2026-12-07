@@ -1,11 +1,10 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_bookmark_pull.dart';
 import 'package:fqapp/widgets/reader/reader_theme.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _bodyKey = ValueKey('pull-body');
 const _contentKey = ValueKey('reader-bookmark-content');

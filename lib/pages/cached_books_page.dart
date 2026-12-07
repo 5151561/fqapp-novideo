@@ -11,12 +11,12 @@
 //   keys and tooltips.
 // - `formatCacheBytes`, `AppText`, `ContentPanel`, `ArchiveFeaturePage`,
 //   `ArchiveSection` and `GlassIconButton` are re-used as-is. E-ink delete
-//   colour still follows `HomePalette.eink`.
+//   colour is the E-Ink black.
 // - The classic style keeps the original SettingsScaffold shell, summary card
 //   and SettingsGroupCard rows; both presentations share this page's State.
 //   Export, open-cached-reader, clear, delete and byte stats are unchanged.
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/media_item.dart';
 import '../services/api_client.dart';
@@ -27,7 +27,6 @@ import '../services/shuqi_reader_source.dart';
 import '../widgets/cache/cache_page_widgets.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/settings/settings_widgets.dart';
-import '../widgets/shelf/shelf_design.dart';
 import '../widgets/wenku/wenku_ui.dart';
 import 'cached_book_reader.dart';
 
@@ -258,8 +257,7 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
   String _sourceLabel(CachedBook book) =>
       book.id.startsWith('shuqi:') ? '书旗' : '番茄';
 
-  Color _deleteColor(BuildContext context) =>
-      HomePalette.of(context).eink ? Colors.black : ShelfTokens.deleteRed;
+  Color _deleteColor(BuildContext context) => Colors.black;
 
   /// Export/delete actions shared by both presentations. Only colours, not
   /// behaviour, differ: the export button keeps its key and shows progress,

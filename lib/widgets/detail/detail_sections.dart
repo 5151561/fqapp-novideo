@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../home/home_design.dart';
 
@@ -16,8 +16,8 @@ class DetailStarRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
-    final filled = palette.eink ? palette.ink : HomePalette.accent;
-    final empty = palette.eink ? palette.surface : palette.line;
+    final filled = palette.ink;
+    final empty = palette.surface;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

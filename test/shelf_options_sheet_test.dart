@@ -1,10 +1,9 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/models/shelf_view_state.dart';
 import 'package:fqapp/widgets/wenku/shelf_options_sheet.dart';
 import 'package:fqapp/widgets/wenku/wenku_glass.dart';
 import 'package:fqapp/widgets/wenku/wenku_theme.dart';
+import 'package:material_ui/material_ui.dart';
 
 Widget _host(Widget child) => MaterialApp(
   theme: WenkuTheme.create(Brightness.light),

@@ -1,9 +1,9 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/widgets/wenku/src/archive_icons.dart';
 import 'package:fqapp/widgets/wenku/wenku_feature.dart';
+import 'package:material_ui/material_ui.dart';
 
 void _noop() {}
 
@@ -69,7 +69,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.createTheme(Brightness.light),
-        home: Scaffold(
+        home: const Scaffold(
           body: Center(
             child: SizedBox(
               width: 240,
@@ -116,7 +116,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.createTheme(Brightness.light),
-        home: Scaffold(
+        home: const Scaffold(
           body: Center(
             child: SizedBox(
               width: 360,

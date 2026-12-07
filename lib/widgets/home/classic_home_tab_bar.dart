@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -40,15 +39,6 @@ class ClassicHomeTabBar extends StatefulWidget {
 
   /// 指示条相对内容区底部留白（与原来标签内 Column 的 5px 间隔接近）。
   static const double indicatorBottomGap = 6;
-
-  /// 指示条滑动的时长，对齐 Material 的 kTabScrollDuration。
-  ///
-  /// 独立于文字动画（180ms）：下划线要在两个标签中心之间「走」一段距离，
-  /// 用文字那么短的时长几乎是一帧跳过去，看起来像没动。
-  static const Duration indicatorDuration = Duration(milliseconds: 300);
-
-  /// 选中项居中滚动的时长，对齐 Material 的 kTabScrollDuration。
-  static const Duration scrollDuration = Duration(milliseconds: 300);
 
   final int selectedIndex;
   final ValueChanged<int> onSelect;
@@ -157,28 +147,14 @@ class _ClassicHomeTabBarState extends State<ClassicHomeTabBar> {
       position.maxScrollExtent,
     );
     if ((target - position.pixels).abs() < 0.5) return;
-    // eink / 系统减弱动态效果：直接落位，不做滚动动画（与标签动画同门）。
-    final motionless =
-        HomePalette.of(context).eink || MediaQuery.disableAnimationsOf(context);
-    if (motionless) {
-      _scroll.jumpTo(target);
-    } else {
-      unawaited(
-        _scroll.animateTo(
-          target,
-          duration: ClassicHomeTabBar.scrollDuration,
-          curve: Curves.easeOutCubic,
-        ),
-      );
-    }
+    // 墨水屏直接落位，不做滚动动画。
+    _scroll.jumpTo(target);
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
-    final duration = palette.eink || MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 180);
+    const duration = Duration.zero;
     // The underline travels between two centres, so it needs its own, longer
     // duration: at the text's 180ms it looks like it jumps. While a finger is
     // down it must not animate at all — an implicit animation would keep
@@ -188,10 +164,7 @@ class _ClassicHomeTabBarState extends State<ClassicHomeTabBar> {
       _centerPending = false;
       _scheduleCenter();
     }
-    final indicatorDuration =
-        palette.eink || MediaQuery.disableAnimationsOf(context) || following
-        ? Duration.zero
-        : ClassicHomeTabBar.indicatorDuration;
+    const indicatorDuration = Duration.zero;
     final scaler = MediaQuery.textScalerOf(context);
     final categories = widget.categories;
     // 标签宽度只在字号/字重/语言方向变化时才变；横滑期间顶栏每帧重建，

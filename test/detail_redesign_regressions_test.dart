@@ -1,14 +1,12 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/detail_page.dart';
-import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/widgets/detail/detail_archive.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 
@@ -339,8 +337,6 @@ void main() {
   testWidgets('e-ink renders the rating and primary action in black', (
     tester,
   ) async {
-    einkModeNotifier.value = true;
-    addTearDown(() => einkModeNotifier.value = false);
     await _pumpBook(
       tester,
       detailPayload: {

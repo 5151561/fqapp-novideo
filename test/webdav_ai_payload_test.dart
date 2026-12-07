@@ -2,14 +2,13 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-
 import 'package:fqapp/models/library_backup.dart';
 import 'package:fqapp/models/webdav_sync_document.dart';
 import 'package:fqapp/services/sync/sync_document.dart';
 import 'package:fqapp/services/sync/upstream_webdav_exchange.dart';
 import 'package:fqapp/services/webdav_client.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 void main() {
   test('WebDAV projection keeps the AI container opaque', () async {

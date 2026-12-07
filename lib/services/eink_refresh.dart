@@ -1,6 +1,7 @@
-import 'platform_channel.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+
+import 'platform_channel.dart';
 
 /// 墨水屏整屏刷新。
 ///

@@ -77,7 +77,7 @@ class _ClassicTabButton extends StatelessWidget {
               const SizedBox(height: 4),
               // The underline is drawn once for the whole row now, so it can
               // slide between tabs instead of each tab fading its own in.
-              SizedBox(width: 26, height: 3),
+              const SizedBox(width: 26, height: 3),
             ],
           ),
         ),

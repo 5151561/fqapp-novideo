@@ -1,4 +1,3 @@
-import 'platform_channel.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -13,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:xml/xml.dart';
 
 import '../models/media_item.dart';
+import 'platform_channel.dart';
 
 part 'imported_manifest_cache.dart';
 

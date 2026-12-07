@@ -1,8 +1,6 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/book_detail.dart';
 import 'package:fqapp/models/chapter_ideas.dart';
@@ -11,6 +9,7 @@ import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/widgets/detail/detail_reviews.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
 import 'package:fqapp/widgets/reader/reader_status_bar.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 import 'support/reader_settings_nav.dart';

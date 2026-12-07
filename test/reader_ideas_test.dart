@@ -1,18 +1,16 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/chapter_ideas.dart';
 import 'package:fqapp/models/comment_reply.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
-import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/eink_refresh.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_ideas_sheet.dart';
 import 'package:fqapp/widgets/reader/reader_illustration.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
 
@@ -389,7 +387,7 @@ void main() {
     testWidgets('展开的回复显示头像与配图（issue #179）', (tester) async {
       await pumpSheet(
         tester,
-        load: (_, _) async => BookCommentPage(
+        load: (_, _) async => const BookCommentPage(
           comments: [BookComment(id: 'a1', text: '这段太真实了', replyCount: 2)],
         ),
         replyLoader: (_) async => const CommentReplyPage(
@@ -436,7 +434,7 @@ void main() {
     testWidgets('评论正文里的表情令牌渲染成图片（issue #173）', (tester) async {
       await pumpSheet(
         tester,
-        load: (_, _) async => BookCommentPage(
+        load: (_, _) async => const BookCommentPage(
           comments: [BookComment(id: 'a1', text: '这段[微笑]太真实了')],
         ),
       );
@@ -778,8 +776,6 @@ void main() {
       // #172: on devices without the vendor EPD channel the sheet-close
       // refresh used to fall back to the software white flash, blanking the
       // body behind the closing sheet. E-ink sheet close must never flash.
-      einkModeNotifier.value = true;
-      addTearDown(() => einkModeNotifier.value = false);
       final flash = EinkRefreshService.instance.flashRequest;
       final before = flash.value;
       await pumpReader(

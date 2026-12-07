@@ -1101,7 +1101,7 @@ List<Map<String, dynamic>>? _chapterListFromVolume(dynamic volume) {
     if (map['chapterList'] is List) return _asMapList(map['chapterList']);
     // Some older responses use a map keyed by chapter id.
     return map.values
-        .whereType<Map>()
+        .whereType<Map<dynamic, dynamic>>()
         .map((m) => Map<String, dynamic>.from(m))
         .toList();
   }
@@ -1111,7 +1111,7 @@ List<Map<String, dynamic>>? _chapterListFromVolume(dynamic volume) {
 List<Map<String, dynamic>>? _asMapList(dynamic value) {
   if (value is! List) return null;
   return value
-      .whereType<Map>()
+      .whereType<Map<dynamic, dynamic>>()
       .map((m) => Map<String, dynamic>.from(m))
       .toList();
 }

@@ -3,10 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-
 import 'package:fqapp/services/ai_reading/ai_client.dart';
 import 'package:fqapp/services/ai_reading/ai_coordinator.dart';
 import 'package:fqapp/services/ai_reading/ai_credentials.dart';
@@ -16,6 +12,9 @@ import 'package:fqapp/services/ai_reading/ai_settings.dart';
 import 'package:fqapp/services/ai_reading/ai_store.dart';
 import 'package:fqapp/services/ai_reading/ai_trials.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import '../support/secure_key_storage_mock.dart';
 
@@ -48,7 +47,7 @@ http.Response _emptyEdits() => http.Response(
 
 bool _hasRecovery(http.Request request) {
   final body = jsonDecode(request.body) as Map;
-  final system = (body['messages'] as List).first['content'] as String;
+  final system = ((body['messages'] as List).first as Map)['content'] as String;
   return system.contains(kAiRestoreCensoredWordsPrompt.trim());
 }
 

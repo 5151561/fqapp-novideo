@@ -1,10 +1,6 @@
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/ai_reading/settings/ai_book_settings_page.dart';
@@ -15,15 +11,18 @@ import 'package:fqapp/services/catalogue_order_preferences.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/widgets/detail/classic_detail_read_bar.dart';
+import 'package:fqapp/widgets/detail/detail_archive.dart';
 import 'package:fqapp/widgets/detail/detail_chapter_row.dart';
 import 'package:fqapp/widgets/detail/detail_cover_tile.dart';
-import 'package:fqapp/widgets/home/home_design.dart';
-import 'package:fqapp/widgets/detail/detail_archive.dart';
 import 'package:fqapp/widgets/detail/detail_hero.dart';
 import 'package:fqapp/widgets/detail/detail_reviews.dart';
-import 'package:fqapp/widgets/home/home_shelf.dart';
 import 'package:fqapp/widgets/detail/detail_states.dart';
+import 'package:fqapp/widgets/home/home_design.dart';
+import 'package:fqapp/widgets/home/home_shelf.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
 
@@ -174,7 +173,7 @@ void main() {
       await tester.idle();
       await tester.pump();
       final page = observer.lastRoute;
-      expect(page, isA<MaterialPageRoute>());
+      expect(page, isA<MaterialPageRoute<void>>());
       final routed = (page! as MaterialPageRoute).builder(
         tester.element(find.byType(DetailPage)),
       );
@@ -554,7 +553,7 @@ void main() {
       await tester.tap(find.byKey(const Key('detail_action_ai')));
       await tester.idle();
       final route = observer.lastRoute;
-      expect(route, isA<MaterialPageRoute>());
+      expect(route, isA<MaterialPageRoute<void>>());
       final page = (route! as MaterialPageRoute).builder(context);
       expect(page, isA<AiBookSettingsPage>());
       final settings = page as AiBookSettingsPage;

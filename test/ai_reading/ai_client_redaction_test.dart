@@ -3,11 +3,10 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-
 import 'package:fqapp/services/ai_reading/ai_client.dart';
 import 'package:fqapp/services/ai_reading/ai_models.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 // Synthetic opaque markers deliberately do not rely on a provider key format.
 const _marker = r'opaque-fixture-7Qw9.A$z+[]';
@@ -178,7 +177,7 @@ void main() {
         test(
           'transport echo redacted: stream=$stream clientException=$clientException stage=$stage',
           () async {
-            final detail = 'Connection failed raw=($_rawKey); trimmed=$_marker';
+            const detail = 'Connection failed raw=($_rawKey); trimmed=$_marker';
             final exception = clientException
                 ? http.ClientException(detail)
                 : StateError(detail);

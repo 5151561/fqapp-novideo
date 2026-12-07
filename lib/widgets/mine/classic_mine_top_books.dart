@@ -1,16 +1,16 @@
 // Legacy presentation from issue #288, fqapp-backup@f329399.
 // Reads the current application stores; no legacy data or networking is copied.
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/reading_stats.dart';
 import '../../services/poster_cache.dart';
 import '../home/home_cell_blocks.dart';
 import '../home/home_design.dart';
 import '../home/home_media_card.dart';
-import '../home/home_shelf.dart';
 import '../home/home_sheet.dart';
+import '../home/home_shelf.dart';
 
 typedef ClassicMineOpenEntry = void Function(Map<String, dynamic> entry);
 

@@ -1,79 +1,37 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/physics.dart';
-
-import '../../services/app_theme.dart';
 
 /// Home colours for the unified classic / E-Ink presentation.
+///
+/// 墨水屏专用：所有纸面 / 文字 / 线条都是纯黑白（#15/#9），没有灰阶也没有
+/// 强调色。[dark] 只保留给仍按亮度分支的调用方（弹层底色、描边），不再
+/// 影响这里任何一个颜色。
 class HomePalette {
   static const accent = Color(0xFFEF5038);
   static const accentStrong = Color(0xFFC73D29);
   final bool dark;
 
-  /// #15/#9：墨水屏时所有纸面 / 文字 / 线条退化为纯黑白。
-  final bool eink;
+  const HomePalette(this.dark);
 
-  const HomePalette(
-    this.dark, {
-    this.eink = false,
-  });
+  factory HomePalette.of(BuildContext context) =>
+      HomePalette(Theme.of(context).brightness == Brightness.dark);
 
-  factory HomePalette.of(BuildContext context) => HomePalette(
-    Theme.of(context).brightness == Brightness.dark,
-    eink: einkModeNotifier.value,
-  );
-
-  Color get canvas {
-    if (eink) return Colors.white;
-    return dark ? const Color(0xFF151517) : const Color(0xFFF6F6F6);
-  }
-
-  Color get surface {
-    if (eink) return Colors.white;
-    return dark ? const Color(0xFF242427) : Colors.white;
-  }
-
-  Color get ink => eink
-      ? Colors.black
-      : (dark ? const Color(0xFFF5F1EB) : const Color(0xFF262522));
-  Color get muted => eink
-      ? Colors.black
-      : (dark ? const Color(0xFFA7A39E) : const Color(0xFF706C66));
-  Color get accentText => eink ? Colors.black : (dark ? accent : accentStrong);
-
-  Color get soft {
-    if (eink) return Colors.white;
-    return dark ? const Color(0xFF202023) : const Color(0xFFF1EEE9);
-  }
-
-  Color get line {
-    if (eink) return Colors.black;
-    return dark ? const Color(0xFF333336) : const Color(0xFFE8E4DE);
-  }
-
+  Color get canvas => Colors.white;
+  Color get surface => Colors.white;
+  Color get ink => Colors.black;
+  Color get muted => Colors.black;
+  Color get accentText => Colors.black;
+  Color get soft => Colors.white;
+  Color get line => Colors.black;
   Color get grid => Colors.transparent;
 
   /// 细线之上的定位方块：分区标签、选中态都用它。
-  Color get mark => eink ? Colors.black : ink;
+  Color get mark => Colors.black;
 
-  /// 官方搜索框底色 `skin_color_search_bar_bg_v2_light` = #FFFFFF
-  /// （res/values/colors.xml），暗色下用 surface。
-  Color get searchBar => eink
-      ? Colors.white
-      : (dark ? const Color(0xFF2A2A2E) : const Color(0xFFFFFFFF));
+  Color get searchBar => Colors.white;
+  Color get searchBarText => Colors.black;
 
-  /// 官方搜索框提示字色 `skin_color_search_bar_text_v3_light` = #66000000。
-  Color get searchBarText => eink
-      ? Colors.black
-      : (dark ? const Color(0xFF8E8A85) : const Color(0x66000000));
-
-  /// 官方正文次级色 `skin_color_gray_40_light` = **#66000000**（60% 黑）。
-  ///
-  /// 官方信息层级是「纯黑标题 + 60% 黑正文」两档；此前实现用的是
-  /// `#262522` + `#706C66` 两档实色灰，整体偏灰，与官方观感不同。
-  /// 暗色下按同一「次级」语义给 60% 白。
-  Color get body => eink
-      ? Colors.black
-      : (dark ? const Color(0x99FFFFFF) : const Color(0x66000000));
+  /// 正文次级色；墨水屏没有灰阶，与 [ink] 同为纯黑。
+  Color get body => Colors.black;
 }
 
 /// 底部弹层（bottom sheet）的底色。
@@ -102,8 +60,9 @@ RoundedRectangleBorder homeSheetShape(HomePalette palette, {double top = 24}) =>
     );
 
 /// Pointer, keyboard and accessibility activation share the same action.
-/// The spring settles after interaction; no idle animation is scheduled.
-class HomePressable extends StatefulWidget {
+///
+/// 没有按下缩放：墨水屏上任何逐帧动画都是残影，点按直接响应。
+class HomePressable extends StatelessWidget {
   final Widget child;
   final VoidCallback onTap;
 
@@ -122,56 +81,18 @@ class HomePressable extends StatefulWidget {
   });
 
   @override
-  State<HomePressable> createState() => _HomePressableState();
-}
-
-class _HomePressableState extends State<HomePressable>
-    with SingleTickerProviderStateMixin {
-  late final _scale = AnimationController.unbounded(vsync: this, value: 1);
-
-  void _press(bool pressed) {
-    if (einkModeNotifier.value || MediaQuery.disableAnimationsOf(context)) {
-      _scale.stop();
-      _scale.value = 1;
-      return;
-    }
-    _scale.animateWith(
-      SpringSimulation(
-        const SpringDescription(mass: 1, stiffness: 420, damping: 30),
-        _scale.value,
-        pressed ? 0.972 : 1,
-        0,
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    _scale.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _scale,
-    builder: (context, child) =>
-        Transform.scale(scale: _scale.value, child: child),
-    child: Semantics(
-      label: widget.semanticLabel,
-      button: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: widget.onTap,
-          onLongPress: widget.onLongPress,
-          onTapDown: (_) => _press(true),
-          onTapUp: (_) => _press(false),
-          onTapCancel: () => _press(false),
-          borderRadius: widget.borderRadius,
-          splashColor: HomePalette.accent.withValues(alpha: 0.08),
-          highlightColor: Colors.transparent,
-          child: widget.child,
-        ),
+  Widget build(BuildContext context) => Semantics(
+    label: semanticLabel,
+    button: true,
+    child: Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        borderRadius: borderRadius,
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        child: child,
       ),
     ),
   );

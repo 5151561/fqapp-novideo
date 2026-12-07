@@ -1,16 +1,15 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_chapter_layout.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
 import 'support/reader_settings_nav.dart';
@@ -27,7 +26,7 @@ void main() {
 
   group('ReaderPreferences extras', () {
     test('page turn style, toggles and auto-turn round trip', () async {
-      final preferences = ReaderPreferences(
+      const preferences = ReaderPreferences(
         pageTurnStyle: ReaderPageTurnStyle.cover,
         volumeKeyTurn: true,
         keepScreenOn: true,
@@ -42,7 +41,7 @@ void main() {
     });
 
     test('unknown style names fall back to slide and the interval clamps', () {
-      final preferences = ReaderPreferences(autoTurnSeconds: 999).normalized();
+      final preferences = const ReaderPreferences(autoTurnSeconds: 999).normalized();
       expect(preferences.autoTurnSeconds, 60);
       expect(preferences.pageTurnStyle, ReaderPageTurnStyle.slide);
     });
@@ -406,7 +405,7 @@ ReaderChapterLayout _layout() => ReaderChapterLayout(
   content: ChapterContent(
     blocks: [
       for (var i = 0; i < 40; i++)
-        ChapterParagraph('清晨的风从窗边吹来，带着山间草木的清香。林舟推开木窗。'),
+        const ChapterParagraph('清晨的风从窗边吹来，带着山间草木的清香。林舟推开木窗。'),
     ],
   ),
   spec: ReaderLayoutSpec(

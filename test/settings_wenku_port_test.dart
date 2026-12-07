@@ -1,20 +1,18 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/widgets/settings/settings_archive_rows.dart';
 import 'package:fqapp/widgets/wenku/glass_controls.dart';
 import 'package:fqapp/widgets/wenku/wenku_segments.dart';
 import 'package:fqapp/widgets/wenku/wenku_theme.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 设置单元保留的控件回归：`SettingsToggleRow` 与 `glass_controls.dart` 的 `AppGlassSwitch`。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   tearDown(() {
-    einkModeNotifier.value = true;
   });
 
   testWidgets('SettingsToggleRow 整行可点并渲染玻璃开关', (tester) async {
@@ -114,7 +112,6 @@ void main() {
   });
 
   testWidgets('墨水屏下玻璃开关仍是黑白两态', (tester) async {
-    einkModeNotifier.value = true;
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.createTheme(Brightness.light),
@@ -164,7 +161,6 @@ void main() {
   });
 
   testWidgets('墨水屏下 WenkuControls.toggle 开关两态轨道区分清晰', (tester) async {
-    einkModeNotifier.value = true;
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.createTheme(Brightness.light),
@@ -210,7 +206,6 @@ void main() {
   testWidgets('墨水屏下 GlassControls.chip 选中态反色填充且与未选中态清晰区分', (
     tester,
   ) async {
-    einkModeNotifier.value = true;
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.createTheme(Brightness.light),

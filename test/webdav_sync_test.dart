@@ -3,34 +3,33 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
 // The storage package owns this platform-interface dependency; the existing
 // test suite imports it directly to install a controlled in-memory backend.
 // ignore: depend_on_referenced_packages
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/library_backup.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/webdav_sync_document.dart';
 import 'package:fqapp/services/library_store.dart';
-import 'package:fqapp/services/shelf_group_store.dart';
 import 'package:fqapp/services/reader_preferences.dart';
+import 'package:fqapp/services/shelf_group_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
+import 'package:fqapp/services/sync/multi_device_sync_service.dart';
 import 'package:fqapp/services/sync/sync_document.dart';
 import 'package:fqapp/services/sync/sync_snapshot.dart';
 import 'package:fqapp/services/sync/sync_transport.dart';
-import 'package:fqapp/services/sync/multi_device_sync_service.dart';
 import 'package:fqapp/services/sync/upstream_webdav_exchange.dart';
 import 'package:fqapp/services/webdav_client.dart';
+import 'package:fqapp/widgets/reader/reader_theme.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/secure_key_storage_mock.dart';
-import 'package:fqapp/widgets/reader/reader_theme.dart';
 
 class _RealDavHttp extends HttpOverrides {}
 
@@ -85,7 +84,7 @@ void main() {
         ReaderThemePreset.mistBlue.theme(ThemeData()).scaffoldBackgroundColor,
         const Color(0xFFD8E4F0),
       );
-      final prefs = const ReaderPreferences(
+      const prefs = ReaderPreferences(
         themePreset: ReaderThemePreset.mistBlue,
       );
       await prefs.save();
@@ -242,7 +241,7 @@ void main() {
       ).backup.history.single['id'],
       'legacy',
     );
-    raw['removedShelf'] = [];
+    raw['removedShelf'] = <dynamic>[];
     expect(
       () => WebDavSyncDocument.decode(
         Uint8List.fromList(utf8.encode(jsonEncode(raw))),

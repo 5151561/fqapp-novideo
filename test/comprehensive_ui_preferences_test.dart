@@ -1,18 +1,18 @@
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
-
+import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/pages/settings_page.dart';
-import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 void main() {
   late Directory directory;
@@ -48,7 +48,7 @@ void main() {
     SharedPreferences.setMockInitialValues({'bookshelf_layout': 'compact'});
     ShelfViewStore.instance.resetForTest();
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(const MaterialApp(home: LibraryPage()));
+    await tester.pumpWidget(const MaterialApp(home: ProviderScope(child: LibraryPage())));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     // 非法旧值落到宫格，本地收藏仍在。
@@ -113,7 +113,7 @@ void main() {
     _failPreferenceWrites();
     ShelfViewStore.instance.resetForTest();
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(const MaterialApp(home: LibraryPage()));
+    await tester.pumpWidget(const MaterialApp(home: ProviderScope(child: LibraryPage())));
     await tester.pumpAndSettle();
     await _chooseMode(tester, 'list');
     // 写失败也不能回退版式，列表里的数据要照常显示。
@@ -129,7 +129,7 @@ void main() {
     _failPreferenceWrites(failLoad: true);
     ShelfViewStore.instance.resetForTest();
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(const MaterialApp(home: LibraryPage()));
+    await tester.pumpWidget(const MaterialApp(home: ProviderScope(child: LibraryPage())));
     for (var frame = 0; frame < 5; frame++) {
       await tester.pump(const Duration(milliseconds: 100));
     }

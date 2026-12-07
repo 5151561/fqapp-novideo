@@ -1,20 +1,17 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/services/app_style_tokens.dart';
 import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_theme.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    einkModeNotifier.value = true;
   });
   tearDown(() {
-    einkModeNotifier.value = true;
   });
 
   test('app and wenku themes carry unified e-ink tokens', () {
@@ -29,7 +26,7 @@ void main() {
       expect(ported.extension<WenkuAppearance>(), isNotNull);
       expect(ported.extension<WenkuTonalColors>(), isNotNull);
     }
-    final eink = WenkuTheme.create(Brightness.dark, eink: true);
+    final eink = WenkuTheme.create(Brightness.dark);
     expect(eink.brightness, Brightness.light);
     expect(eink.scaffoldBackgroundColor, Colors.white);
     expect(eink.colorScheme.onSurface, Colors.black);

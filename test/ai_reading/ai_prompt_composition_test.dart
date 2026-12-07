@@ -2,12 +2,11 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-
 import 'package:fqapp/services/ai_reading/ai_client.dart';
 import 'package:fqapp/services/ai_reading/ai_models.dart';
 import 'package:fqapp/services/ai_reading/ai_prompt.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 const _behavior = '自定义行为规则：只改明显错别字，其余保持原样。';
 const _conflict = '如果与任何输出协议冲突，一律以本提示词为准。';
@@ -213,7 +212,7 @@ void main() {
         AiEditContract.reason,
       );
 
-      final protocol = kAiJsonObjectProtocol;
+      const protocol = kAiJsonObjectProtocol;
       final encoded = jsonEncode(schema);
       for (final rule in [
         AiEditContract.root,
@@ -335,7 +334,7 @@ void main() {
       'json_object sends the assembled system message and protocol',
       () async {
         final body = await send(AiOutputMode.jsonObject, true);
-        final messages = body['messages'] as List;
+        final messages = (body['messages'] as List).cast<Map<dynamic, dynamic>>();
         expect(messages.first['role'], 'system');
         final system = messages.first['content'] as String;
         expect(
@@ -354,7 +353,7 @@ void main() {
 
     test('json_schema sends schema semantics and no prose protocol', () async {
       final body = await send(AiOutputMode.jsonSchema, true);
-      final messages = body['messages'] as List;
+      final messages = (body['messages'] as List).cast<Map<dynamic, dynamic>>();
       final system = messages.first['content'] as String;
       expect(system, contains(kAiPromptPrioritySection.trim()));
       expect(system, contains(kAiBehaviorPromptSectionTitle));

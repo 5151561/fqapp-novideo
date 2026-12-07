@@ -92,7 +92,7 @@ void main() {
       expect(
         ChapterIdeas.fromPayload(const {
           'code': 0,
-          'data': {'data': {}},
+          'data': {'data': <dynamic, dynamic>{}},
         }).isEmpty,
         isTrue,
       );

@@ -169,11 +169,9 @@ class _AiPromptEditorPageState extends State<AiPromptEditorPage> {
                     Expanded(
                       child: Text(
                         error,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 12,
-                          color: palette.eink
-                              ? Colors.black
-                              : const Color(0xFF9C3D33),
+                          color: Colors.black,
                         ),
                       ),
                     )

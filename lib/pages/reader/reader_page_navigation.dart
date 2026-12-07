@@ -111,6 +111,11 @@ extension _ReaderPageNavigation on _ReaderPageState {
     _stopAutoTurn();
     _readerPanelOpen = true;
     final preset = _effectivePreset;
+    // 在弹窗之外取一次：sheet 的 builder 每次重建都会重新执行，若在里面
+    // 调用就会给 FutureBuilder 换一个新 Future，重置状态并重复请求。
+    // `ignore()` 只是兜住「FutureBuilder 订阅之前就失败」的未处理错误，
+    // FutureBuilder 自己仍能在 snapshot 里拿到 error。
+    final detailFuture = _loadReaderBookDetail()..ignore();
     final action = await showModalBottomSheet<Object>(
       context: context,
       useRootNavigator: true,
@@ -127,7 +132,7 @@ extension _ReaderPageNavigation on _ReaderPageState {
         SafeArea(
           top: false,
           child: FutureBuilder<BookDetail>(
-            future: _loadReaderBookDetail(),
+            future: detailFuture,
             builder: (context, snapshot) => ReaderClassicMoreSheet(
               title: widget.title,
               author: snapshot.data?.author.name.isNotEmpty == true

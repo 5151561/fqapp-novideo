@@ -250,9 +250,9 @@ class ChapterCacheStore implements ChapterCache {
       value['text'] is String &&
       (value['text'] as String).trim().isNotEmpty;
 
-  int _bytes(Map entry) => _byteCounter.bytesOf(entry);
+  int _bytes(Map<dynamic, dynamic> entry) => _byteCounter.bytesOf(entry);
 
-  int _accessedAt(Map entry) {
+  int _accessedAt(Map<dynamic, dynamic> entry) {
     final value = entry['accessedAt'];
     return value is num && value.isFinite && value >= 0 ? value.toInt() : 0;
   }
@@ -269,12 +269,12 @@ class ChapterCacheStore implements ChapterCache {
       if (item.key is String) item.key as String: item.value,
   };
 
-  List<String> _cachedIds(Map record) => [
+  List<String> _cachedIds(Map<dynamic, dynamic> record) => [
     for (final id in (record['cachedChapterIds'] as List? ?? const []))
       if (id is String && id.isNotEmpty) id,
   ];
 
-  ChapterCacheStats _statsOf(Map record) => ChapterCacheStats(
+  ChapterCacheStats _statsOf(Map<dynamic, dynamic> record) => ChapterCacheStats(
     chapterCount: (record['cachedChapterCount'] as num?)?.toInt() ?? 0,
     byteCount: (record['cachedByteCount'] as num?)?.toInt() ?? 0,
   );
@@ -284,7 +284,8 @@ class ChapterCacheStore implements ChapterCache {
       _serialize((box) async {
         final key = _key(bookId, chapterId);
         final raw = await box.get(key);
-        if (!_isChapter(raw) ||
+        if (raw is! Map ||
+            !_isChapter(raw) ||
             raw['bookId'] != bookId ||
             raw['chapterId'] != chapterId) {
           return null;
@@ -470,7 +471,8 @@ class ChapterCacheStore implements ChapterCache {
         final parts = _chapterKeyParts(key);
         if (parts == null) continue;
         final raw = data != null ? data.get(key) : await lazy!.get(key);
-        if (!_isChapter(raw) ||
+        if (raw is! Map ||
+            !_isChapter(raw) ||
             raw['bookId'] != parts[0] ||
             raw['chapterId'] != parts[1]) {
           continue;
@@ -574,7 +576,7 @@ class ChapterCacheStore implements ChapterCache {
 
   /// A chapter the user asked to download, as opposed to one the reader cached
   /// on the way past: it is the user's own copy and the LRU pass leaves it be.
-  bool _isPinned(Map entry) => entry['pinned'] == true;
+  bool _isPinned(Map<dynamic, dynamic> entry) => entry['pinned'] == true;
 
   Future<void> _trim(Box<dynamic> box, {required String keepBook}) async {
     final catalog = await _catalogBox();
@@ -769,7 +771,8 @@ class ChapterCacheStore implements ChapterCache {
             'cachedAt': DateTime.now().millisecondsSinceEpoch,
           };
       record['cachedChapterIds'] = [
-        for (final chapter in chapters[item.key] ?? const []) chapter['itemId'],
+        for (final chapter in chapters[item.key] ?? const <Map<String, dynamic>>[])
+          chapter['itemId'],
       ];
       record['cachedChapterCount'] = item.value;
       record['cachedByteCount'] = bytes[item.key] ?? 0;
@@ -832,7 +835,8 @@ class ChapterCacheStore implements ChapterCache {
         final bookId = key.substring('book:'.length);
         final record = _map(raw);
         record['cachedChapterIds'] = [
-          for (final chapter in chapters[bookId] ?? const []) chapter['itemId'],
+          for (final chapter in chapters[bookId] ?? const <Map<String, dynamic>>[])
+            chapter['itemId'],
         ];
         record['cachedChapterCount'] = counts[bookId] ?? 0;
         record['cachedByteCount'] = bytes[bookId] ?? 0;

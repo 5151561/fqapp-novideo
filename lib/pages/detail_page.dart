@@ -1,15 +1,13 @@
-import '../widgets/tablet_layout.dart';
-import '../services/fanqie_sync_service.dart';
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/book_comment.dart';
 import '../models/book_detail.dart';
-import '../models/media_item.dart';
 import '../models/media_description.dart';
+import '../models/media_item.dart';
 import '../models/shuqi_book.dart';
 import '../services/api_client.dart';
 import '../services/book_open_preferences.dart';
@@ -17,18 +15,19 @@ import '../services/catalogue_order_preferences.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/chapter_download.dart';
 import '../services/connectivity_status.dart';
+import '../services/fanqie_sync_service.dart';
 import '../services/library_store.dart';
 import '../services/media_history_store.dart';
-import '../services/reading_resume.dart';
 import '../services/reader_history.dart';
+import '../services/reading_resume.dart';
 import '../services/shelf_store.dart';
 import '../services/user_facing_error.dart';
 import '../widgets/detail/classic_detail_directory_section.dart';
 import '../widgets/detail/classic_detail_read_bar.dart';
+import '../widgets/detail/desktop_detail_directory.dart';
 import '../widgets/detail/detail_archive.dart';
 import '../widgets/detail/detail_description.dart';
 import '../widgets/detail/detail_directory_sheet.dart';
-import '../widgets/detail/desktop_detail_directory.dart';
 import '../widgets/detail/detail_hero.dart';
 import '../widgets/detail/detail_id_row.dart';
 import '../widgets/detail/detail_reviews.dart';
@@ -39,13 +38,14 @@ import '../widgets/home/home_design.dart';
 import '../widgets/home/home_media_card.dart';
 import '../widgets/home/home_shelf.dart';
 import '../widgets/media_card.dart';
+import '../widgets/tablet_layout.dart';
 import '../widgets/wenku/wenku_ui.dart';
+import 'ai_reading/settings/ai_book_settings_page.dart';
 import 'author_page.dart';
 import 'cached_book_reader.dart';
 import 'comic_reader_page.dart';
 import 'reader_page.dart';
 import 'shuqi_detail_page.dart';
-import 'ai_reading/settings/ai_book_settings_page.dart';
 
 part 'detail/detail_page_classic.dart';
 
@@ -1010,7 +1010,7 @@ class _DetailPageState extends State<DetailPage> {
           if (!flush)
             const DetailSectionHeader(title: '书评')
           else
-            ArchiveSection(title: '书评', code: '03 / REVIEWS', subtitle: ''),
+            const ArchiveSection(title: '书评', code: '03 / REVIEWS', subtitle: ''),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: flush ? 0 : homeGutter),
             child: DetailInlineError(
@@ -1112,7 +1112,7 @@ class _DetailPageState extends State<DetailPage> {
       chapterUnit: _chapterUnit,
       currentIndex: _resumeIndex,
     );
-    if (mounted && chapter != null) _openChapter(chapter);
+    if (mounted && chapter != null) unawaited(_openChapter(chapter));
   }
 
   void _openAllReviews() {
@@ -1394,7 +1394,7 @@ class _DetailPageState extends State<DetailPage> {
         return;
       }
       final index = restored ?? 0;
-      _openChapter(_allChapters[index], replace: replace);
+      unawaited(_openChapter(_allChapters[index], replace: replace));
     } finally {
       if (mounted && generation == _openGeneration) {
         setState(() => _opening = false);

@@ -1,7 +1,7 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/widgets/comment_images.dart';
 import 'package:fqapp/widgets/reader/reader_illustration.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Comment attachments render at most at 144×180dp (#266): decoding them at
 /// the chapter-illustration cap of 2048×4096 spends ~33 MiB per bitmap on a

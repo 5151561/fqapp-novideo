@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:archive/archive.dart';
 
-import 'ai_models.dart';
 import 'ai_budget.dart';
 import 'ai_controller.dart';
+import 'ai_models.dart';
 import 'ai_settings.dart';
 import 'ai_store.dart';
 
@@ -295,7 +295,7 @@ class AiBackupService {
       includeTrialDetails: includeTrialDetails,
     );
     final bytes = utf8.encode(jsonEncode(payload.toJson()));
-    final compressed = GZipEncoder().encode(bytes);
+    final compressed = const GZipEncoder().encode(bytes);
     return base64Encode(compressed);
   }
 
@@ -304,7 +304,7 @@ class AiBackupService {
   /// a section that exists.
   Future<AiBackupRestoreResult> decodeAndRestore(String encoded) async {
     final bytes = base64Decode(encoded);
-    final unpacked = GZipDecoder().decodeBytes(bytes);
+    final unpacked = const GZipDecoder().decodeBytes(bytes);
     final payload = AiBackupPayload.fromJson(jsonDecode(utf8.decode(unpacked)));
     return restore(payload);
   }
@@ -313,7 +313,7 @@ class AiBackupService {
   /// library restore calls this before it touches shelf/history boxes.
   Future<AiBackupRestorePlan> prepareEncoded(String encoded) async {
     final bytes = base64Decode(encoded);
-    final unpacked = GZipDecoder().decodeBytes(bytes);
+    final unpacked = const GZipDecoder().decodeBytes(bytes);
     final payload = AiBackupPayload.fromJson(jsonDecode(utf8.decode(unpacked)));
     return prepare(payload);
   }

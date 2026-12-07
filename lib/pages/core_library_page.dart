@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../services/core_library_manager.dart';
 import '../widgets/home/home_design.dart';
@@ -110,7 +110,7 @@ class _CoreLibraryPageState extends State<CoreLibraryPage> {
                   trailing: state.pendingRestart ? const Text('待重启') : null,
                 ),
                 if (state.pendingRestart)
-                  SettingsRow(
+                  const SettingsRow(
                     icon: LucideIcons.info,
                     iconTile: true,
                     title: '已验证导入核心',

@@ -1,4 +1,3 @@
-import 'platform_channel.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -6,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../models/media_item.dart';
 import 'chapter_text_formatter.dart';
+import 'platform_channel.dart';
 
 /// Where a finished export landed, as the platform reported it.
 @immutable

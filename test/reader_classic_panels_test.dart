@@ -1,14 +1,9 @@
 import 'dart:convert';
 import 'dart:ui' show Tristate;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/book_detail.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
@@ -24,6 +19,10 @@ import 'package:fqapp/widgets/reader/reader_classic_chrome.dart';
 import 'package:fqapp/widgets/reader/reader_directory_sheet.dart';
 import 'package:fqapp/widgets/reader/reader_theme.dart';
 import 'package:fqapp/widgets/reader/settings/reader_settings_widgets.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/app_ui_host.dart';
 import 'support/fakes.dart';
@@ -763,10 +762,6 @@ void main() {
         findsNothing,
       );
       expect(find.byKey(const ValueKey('reader-brightness')), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('reader-negative-brightness')),
-        findsOneWidget,
-      );
       expect(find.byKey(const ValueKey('reader-font-size')), findsOneWidget);
       expect(find.text('阅读设置'), findsOneWidget);
 
@@ -803,15 +798,6 @@ void main() {
       await tester.pump();
       expect(brightnesses, isNotEmpty);
       expect(brightnessEnded, greaterThan(0));
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('reader-negative-brightness')),
-      );
-      await tester.drag(
-        find.byKey(const ValueKey('reader-negative-brightness')),
-        const Offset(60, 0),
-      );
-      await tester.pump(const Duration(milliseconds: 150));
-      expect(changes.last.negativeBrightness, greaterThan(0));
 
       // 更多设置 is the current full sheet: every option stays reachable.
       // Scroll to the deep 正文替换 entry and exercise it, instead of only

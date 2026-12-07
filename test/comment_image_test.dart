@@ -8,7 +8,7 @@ void main() {
       {'web_url': 'http://example.test/second.jpg'},
       {'web_url': 42},
       null,
-      {},
+      <dynamic, dynamic>{},
       '',
       'file:///private/image.jpg',
       'data:image/png;base64,AA',

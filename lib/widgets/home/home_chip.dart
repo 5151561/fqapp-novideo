@@ -39,9 +39,9 @@ class HomeChip extends StatelessWidget {
     // 黑底白字 / 白底黑字；非 eink 沿用搜索页的 soft → ink 选中。
     final background = selected ? palette.ink : palette.soft;
     final foreground = selected ? palette.canvas : palette.ink;
-    final side = palette.eink && !selected
-        ? const BorderSide(color: Colors.black)
-        : BorderSide.none;
+    final side = selected
+        ? BorderSide.none
+        : const BorderSide(color: Colors.black);
     return Semantics(
       label: semanticLabel,
       selected: selected,

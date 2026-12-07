@@ -207,9 +207,7 @@ class _RankPill extends StatelessWidget {
         decoration: BoxDecoration(
           color: detailRankFill(palette),
           borderRadius: BorderRadius.circular(99),
-          border: palette.eink
-              ? Border.all(color: palette.line, width: 1)
-              : null,
+          border: Border.all(color: palette.line, width: 1),
         ),
         child: Text(
           label,
@@ -251,7 +249,7 @@ class _HeroTags extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.soft,
         borderRadius: BorderRadius.circular(99),
-        border: palette.eink ? Border.all(color: palette.line) : null,
+        border: Border.all(color: palette.line),
       ),
       child: Text(
         tag,
@@ -338,7 +336,6 @@ class _MetaLine extends StatelessWidget {
                   style: style.copyWith(color: palette.ink),
                   onTap: onOpenAuthor,
                   // 作者行看着像按钮，保留按下回弹（拖动/长按都不影响）。
-                  pressFeedback: true,
                 ),
               )
             : CopyableText(name, style: style),

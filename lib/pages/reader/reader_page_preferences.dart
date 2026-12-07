@@ -22,12 +22,8 @@ extension _ReaderPagePreferences on _ReaderPageState {
         kind: 'book',
       );
 
-  /// 全局墨水屏模式覆盖阅读器显示预设（#15/#9）：开启时阅读器强制纯黑白，
-  /// 不改用户保存的预设。
-  ReaderThemePreset get _effectivePreset {
-    if (einkModeNotifier.value) return ReaderThemePreset.eink;
-    return _preferences.themePreset;
-  }
+  /// 阅读器显示预设固定为墨水屏纯黑白（#15/#9），不改用户保存的预设。
+  ReaderThemePreset get _effectivePreset => ReaderThemePreset.eink;
 
   Color get _effectiveBackgroundColor =>
       _displayPreferences.effectiveBackgroundColor;
@@ -39,21 +35,13 @@ extension _ReaderPagePreferences on _ReaderPageState {
   /// 两处直接传 [_preferences]，于是全局墨水屏开启后正文仍用用户保存预设的
   /// textColor（默认米白 #292724）——实测设备上正文主色 RGB(41,39,36)，
   /// 墨水屏把它量化成明显发灰的一档。保存的预设不动，关闭墨水屏即恢复。
-  ReaderPreferences get _displayPreferences {
-    if (einkModeNotifier.value) {
-      return _preferences.copyWith(
-        themePreset: ReaderThemePreset.eink,
-        useCustomImage: false,
-        // 墨水屏最低 500 字重：Flutter 没有关亚像素抗锯齿的 API，
-        // 加粗是唯一能用的笔画加深手段。
-        fontWeight: einkEffectiveFontWeight(
-          eink: true,
-          fontWeight: _preferences.fontWeight,
-        ),
-      );
-    }
-    return _preferences;
-  }
+  ReaderPreferences get _displayPreferences => _preferences.copyWith(
+    themePreset: ReaderThemePreset.eink,
+    useCustomImage: false,
+    // 墨水屏最低 500 字重：Flutter 没有关亚像素抗锯齿的 API，
+    // 加粗是唯一能用的笔画加深手段。
+    fontWeight: einkEffectiveFontWeight(_preferences.fontWeight),
+  );
 
   /// 原生层（MainActivity.dispatchKeyEvent）拦截到音量键后回调：仅在阅读页
   /// 当前路由、未显示控制栏、已开启音量键翻页、且为分页模式时翻页。
@@ -131,9 +119,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
     _setState(() {
       _preferences = preferences;
       _preferencesReady = true;
-      if (preferences.themePreset != ReaderThemePreset.dark) {
-        _dayTheme = preferences.themePreset;
-      }
     });
     _syncSystemBars();
     _syncVolumeKeyEnabled();
@@ -341,9 +326,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
     _setState(() {
       if (joinChanged) _chapterLayout = null;
       _preferences = preferences.normalized();
-      if (_preferences.themePreset != ReaderThemePreset.dark) {
-        _dayTheme = _preferences.themePreset;
-      }
       // 刷新间隔改变时清零计数，避免沿用旧阈值导致久不刷新或立刻刷新。
       if (intervalChanged) _einkCoordinator.resetPageTurnCounter();
     });
@@ -386,7 +368,7 @@ extension _ReaderPagePreferences on _ReaderPageState {
         onFollowSystem: _followSystemBrightness,
         autoTurnActive: _autoTurnTimer != null,
         onAutoTurn: _toggleAutoTurn,
-        einkOverride: einkModeNotifier.value,
+        einkOverride: true,
         onTextReplacement: _showTextReplacement,
         initialSection: section,
         onPreviewChanged: _setSettingsPreview,
@@ -441,23 +423,8 @@ extension _ReaderPagePreferences on _ReaderPageState {
     unawaited(_savePreferences());
   }
 
-  void _toggleNightTheme() {
-    // 全局墨水屏覆盖显示，点夜间不会有任何可见变化，先提示而非静默无响应。
-    if (einkModeNotifier.value) {
-      _showMessage('全局墨水屏已开启，背景固定为纯黑白');
-      return;
-    }
-    final nextPreset = _preferences.themePreset == ReaderThemePreset.dark
-        ? _dayTheme
-        : ReaderThemePreset.dark;
-    _previewPreferences(
-      _preferences.copyWith(
-        themePreset: nextPreset,
-        clearCustomBackground: true,
-      ),
-    );
-    unawaited(_savePreferences());
-  }
+  /// 墨水屏背景固定纯黑白，点夜间不会有任何可见变化：提示而非静默无响应。
+  void _toggleNightTheme() => _showMessage('墨水屏背景固定为纯黑白');
 
   Future<void> _showDirectory() => _showClassicBookPanel();
 

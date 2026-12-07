@@ -1,14 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-
 import 'package:fqapp/services/reader_bookmark_store.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_bookmarks_panel.dart';
 import 'package:fqapp/widgets/wenku/src/performance_preferences.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _mark = ReaderBookmark(
   bookId: 'book',
@@ -61,7 +60,7 @@ void main() {
       'rejects malformed fields, non-finite/fractional/negative numbers',
       () {
         expect(ReaderBookmark.fromMap(null), isNull);
-        expect(ReaderBookmark.fromMap([]), isNull);
+        expect(ReaderBookmark.fromMap(<dynamic>[]), isNull);
         for (final field in [
           'bookId',
           'chapterId',

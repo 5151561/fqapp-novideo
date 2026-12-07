@@ -2,11 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/media_history_store.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -67,13 +66,13 @@ void main() {
   test(
     'partial migrations resume without replacing newer saved data',
     () async {
-      final history = await Hive.openBox('history');
+      final history = await Hive.openBox<dynamic>('history');
       await history.put('existing', {
         'id': 'existing',
         'title': 'Current title',
         'episode': 5,
       });
-      final readTime = await Hive.openBox('read_time');
+      final readTime = await Hive.openBox<dynamic>('read_time');
       await readTime.put('existing', {'2026-9-8': 90.0});
       SharedPreferences.setMockInitialValues({
         'hist': jsonEncode([
@@ -143,7 +142,7 @@ void main() {
     'damaged Hive records cannot break history or reading statistics',
     () async {
       await store.init();
-      final history = Hive.box('history');
+      final history = Hive.box<dynamic>('history');
       await history.putAll({
         'valid': {'id': 'valid', 'time': 20, 'episode': '2', 'progress': '0.5'},
         'damaged': 'not a history record',
@@ -166,7 +165,7 @@ void main() {
       expect((await store.historyEntry('bad-fields'))?['episode'], isNull);
       await store.updateProgress('damaged', 1, .5);
 
-      final readTime = Hive.box('read_time');
+      final readTime = Hive.box<dynamic>('read_time');
       await readTime.putAll({
         'valid': {'2026-9-8': 60, 'bad': 'invalid', 'negative': -5},
         'damaged': 'invalid',
@@ -194,7 +193,7 @@ void main() {
     'history trimming removes actual keys despite damaged record IDs',
     () async {
       await store.init();
-      final history = Hive.box('history');
+      final history = Hive.box<dynamic>('history');
       await history.putAll({
         for (var index = 0; index < 100; index++)
           'key-$index': index == 0
@@ -210,7 +209,7 @@ void main() {
 
   test('imported history is capped instead of growing unbounded', () async {
     await store.init();
-    final history = Hive.box('history');
+    final history = Hive.box<dynamic>('history');
     await history.putAll({
       for (var index = 0; index < 10001; index++)
         'imported-$index': {
@@ -274,7 +273,7 @@ void main() {
     'history trimming retains fifty distinct items despite legacy backups',
     () async {
       await store.init();
-      final history = Hive.box('history');
+      final history = Hive.box<dynamic>('history');
       await history.putAll({
         for (var index = 0; index < 60; index++) ...{
           '$index': {'kind': 'audio', 'time': index},

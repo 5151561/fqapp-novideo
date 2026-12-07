@@ -1,9 +1,10 @@
-import 'platform_channel.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
+
+import 'platform_channel.dart';
 
 /// 小米澎湃 OS 公平运行内存适配（原生侧 `FairMemoryPlugin` 的 Dart 对端）。
 ///

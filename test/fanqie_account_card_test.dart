@@ -1,9 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/services/fanqie_sync_service.dart';
 import 'package:fqapp/widgets/mine/fanqie_account_card.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   Future<FanqieSync> create({String? cookie, bool linked = false}) async {

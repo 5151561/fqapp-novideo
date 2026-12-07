@@ -1,11 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_theme.dart';
 import 'package:fqapp/widgets/reader/reader_value_slider.dart';
 import 'package:fqapp/widgets/reader/settings/reader_more_settings_sheet.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   for (final layout in const [

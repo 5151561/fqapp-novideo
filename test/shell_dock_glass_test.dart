@@ -1,15 +1,12 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/widgets/shell_dock.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   setUp(() {
-    einkModeNotifier.value = true;
   });
   tearDown(() {
-    einkModeNotifier.value = true;
   });
 
   testWidgets('dock reports the shell index of each destination', (

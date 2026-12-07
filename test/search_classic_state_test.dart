@@ -1,12 +1,12 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/search_page.dart';
 import 'package:fqapp/services/book_open_preferences.dart';
 import 'package:fqapp/widgets/home/home_media_card.dart';
 import 'package:fqapp/widgets/search/classic_search_result_row.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/app_ui_host.dart';
 
@@ -25,7 +25,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       AppUiHost(
-        home: SearchPage(
+        home: ProviderScope(child: SearchPage(
           initialQuery: '视图锚点',
           searchLoader: (query, {required int tabType, required int offset}) {
             return Future.value([
@@ -36,7 +36,7 @@ void main() {
               ),
             ]);
           },
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();
@@ -71,11 +71,11 @@ void main() {
   testWidgets('a new empty search still focuses once', (tester) async {
     await tester.pumpWidget(
       AppUiHost(
-        home: SearchPage(
+        home: ProviderScope(child: SearchPage(
           searchLoader: (query, {required int tabType, required int offset}) {
             return Future.value([]);
           },
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();

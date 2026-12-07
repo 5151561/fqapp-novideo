@@ -229,7 +229,7 @@ void main() {
               {'web_url': 'https://example.test/first.jpg'},
               null,
               'invalid',
-              {},
+              <dynamic, dynamic>{},
               {'web_url': ''},
               {'web_url': 'file:///private/image.jpg'},
               {'web_url': 'https:///image.jpg'},
@@ -247,9 +247,9 @@ void main() {
     test('drops empty comments with unusable image data', () {
       for (final images in [
         null,
-        [],
-        {},
-        {'image_data': {}},
+        <dynamic>[],
+        <dynamic, dynamic>{},
+        {'image_data': <dynamic, dynamic>{}},
         {
           'image_data': [
             {'web_url': 'data:image/png;base64,abc'},
@@ -306,7 +306,7 @@ void main() {
 
     test('a business error yields an empty page', () {
       expect(parseParagraphComments({'code': 103001}).isEmpty, isTrue);
-      expect(parseParagraphComments({'code': 0, 'data': {}}).isEmpty, isTrue);
+      expect(parseParagraphComments({'code': 0, 'data': <dynamic, dynamic>{}}).isEmpty, isTrue);
     });
 
     test('entries without a body are dropped', () {

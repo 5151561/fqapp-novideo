@@ -1,11 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/home_page.dart';
 import 'package:fqapp/pages/home_provider.dart';
 import 'package:fqapp/services/api_client.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 书架版式在页面层的回归：推荐页只画书、主视觉不重复、追加失败可重试。
 ///
@@ -148,7 +147,7 @@ void main() {
                       );
                     }
                     nextCalls++;
-                    if (failNext) throw ApiException('网络开小差了');
+                    if (failNext) throw const ApiException('网络开小差了');
                     return HomepagePage(
                       items: [book('later', '后来之书')],
                       nextOffset: null,

@@ -1,10 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fqapp/services/library_store.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import 'package:fqapp/services/library_store.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -24,7 +23,7 @@ void main() {
 
   test('an undated history entry survives the trim it triggers', () async {
     await store.init();
-    final history = Hive.box('history');
+    final history = Hive.box<dynamic>('history');
     await history.putAll({
       for (var index = 0; index < 100; index++)
         'record-$index': {'id': 'record-$index', 'time': index},
@@ -45,7 +44,7 @@ void main() {
 
   test('clearHistory is not overtaken by a pending addHistory', () async {
     await store.init();
-    final history = Hive.box('history');
+    final history = Hive.box<dynamic>('history');
     await history.put('shared', {'kind': 'audio', 'position': 45, 'time': 100});
 
     final pending = store.addHistory({
@@ -76,7 +75,7 @@ void main() {
 
     expect(store.historySnapshot(), isEmpty);
     expect(store.readTimeSnapshot(), isEmpty);
-    expect(Hive.box('history').isEmpty, isTrue);
-    expect(Hive.box('read_time').isEmpty, isTrue);
+    expect(Hive.box<dynamic>('history').isEmpty, isTrue);
+    expect(Hive.box<dynamic>('read_time').isEmpty, isTrue);
   });
 }

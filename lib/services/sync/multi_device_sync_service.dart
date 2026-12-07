@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 import 'dart:isolate';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart'
@@ -11,16 +11,16 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_ce/hive.dart';
 
 import '../../models/library_backup.dart';
+import '../legacy_webdav_config_store.dart';
 import '../library_store.dart';
 import '../shelf_store.dart';
 import '../webdav_client.dart';
-import '../legacy_webdav_config_store.dart';
-import 'sync_document.dart';
+import 'cloud_sync_transport.dart';
 import 'sync_capture_work.dart';
+import 'sync_document.dart';
+import 'sync_settings_store.dart';
 import 'sync_snapshot.dart';
 import 'sync_transport.dart';
-import 'cloud_sync_transport.dart';
-import 'sync_settings_store.dart';
 import 'upstream_webdav_exchange.dart';
 
 String newSyncIdentity() => List.generate(
@@ -334,7 +334,7 @@ class MultiDeviceSyncService extends ChangeNotifier
       published: published,
       lastSuccess: timestamp == null
           ? null
-          : DateTime.fromMillisecondsSinceEpoch(timestamp),
+          : DateTime.fromMillisecondsSinceEpoch(timestamp as int),
       upstreamEstablished: saved['upstreamEstablished'] == true,
       pending: normalizedPending == null
           ? null

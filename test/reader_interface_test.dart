@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +10,7 @@ import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/reader_device.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_status_bar.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 import 'support/reader_settings_nav.dart';
@@ -148,16 +148,6 @@ void main() {
     await setReaderSliderValue(tester, 'reader-brightness', 0.3);
     expect(device.calls, contains('brightness:false:0.3'));
     expect((await ReaderPreferences.load()).followSystemBrightness, isFalse);
-    await setReaderSliderValue(tester, 'reader-negative-brightness', 0.45);
-    // 墨水屏下白点压暗滤镜被短路，白页不变灰。
-    expect(
-      tester
-          .widget<ImageFiltered>(
-            find.byKey(const ValueKey('reader-negative-brightness-filter')),
-          )
-          .enabled,
-      isFalse,
-    );
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     await tester.pump();
     expect(device.calls.last, 'suspend');
@@ -174,7 +164,6 @@ void main() {
     await tester.pump();
     expect(device.calls.last, 'close');
     expect((await ReaderPreferences.load()).followSystemBrightness, isTrue);
-    expect((await ReaderPreferences.load()).negativeBrightness, 0.45);
   });
 
   testWidgets(
@@ -391,6 +380,8 @@ ValueKey<String> _firstVisibleParagraph(WidgetTester tester) {
 }
 
 class _Device extends ReaderDevice {
+  // Closed by the `addTearDown(events.close)` in the constructor.
+  // ignore: close_sinks
   final events = StreamController<ReaderDeviceStatus>.broadcast(sync: true);
   final calls = <String>[];
   final status = ReaderDeviceStatus(

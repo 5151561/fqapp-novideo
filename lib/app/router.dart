@@ -1,5 +1,4 @@
 import 'package:flutter_lucide/flutter_lucide.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,7 +19,6 @@ import '../pages/settings_page.dart';
 import '../pages/text_replacement_page.dart';
 import '../pages/webdav_sync_page.dart';
 import '../services/api_client.dart';
-import '../services/shell_visibility.dart';
 import '../ui/features/shell/app_shell_scaffold.dart';
 
 /// Declarative route paths for the application.
@@ -90,7 +88,6 @@ GoRouter createAppRouter({
                   state,
                   LibraryPage(
                     onBrowse: () {
-                      shellVisibleTab.value = 0;
                       final shell = StatefulNavigationShell.maybeOf(context);
                       if (shell != null) {
                         shell.goBranch(0);
@@ -178,17 +175,6 @@ GoRouter createAppRouter({
     ),
   );
 }
-
-/// Riverpod provider exposing an auto-disposed [GoRouter] instance.
-final appRouterProvider = Provider.autoDispose<GoRouter>((ref) {
-  final homeScrollController = ScrollController();
-  final router = createAppRouter(homeScrollController: homeScrollController);
-  ref.onDispose(() {
-    router.dispose();
-    homeScrollController.dispose();
-  });
-  return router;
-});
 
 class _RouteErrorPage extends StatelessWidget {
   const _RouteErrorPage({required this.location, this.error});

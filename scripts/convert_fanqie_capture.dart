@@ -71,7 +71,7 @@ Future<void> main(List<String> args) async {
             {...record, 'addedAt': record['time']},
       ],
       'history': records,
-      'watched': [],
+      'watched': <dynamic>[],
     }),
   );
   stdout.writeln(

@@ -472,7 +472,7 @@ class _FakeCatalogRepository implements CatalogRepository {
 
   @override
   Future<Map<String, dynamic>> shuqiSearch(String key) async =>
-      onShuqiSearch?.call(key) ?? const {'data': []};
+      onShuqiSearch?.call(key) ?? const {'data': <dynamic>[]};
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>

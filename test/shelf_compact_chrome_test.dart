@@ -3,12 +3,11 @@
 // 这一组用例只锁“高度账”，不锁像素外观：底部胶囊 56 + 8 间隙 + 16 呼吸
 // 必须等于 ShelfTokens.contentBottomInset；书架一级 tab 用的 dense 段控件
 // 必须比默认档矮 6dp（胶囊 48 → 44、外留白 4 → 3）。
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/widgets/shelf/shelf_design.dart';
 import 'package:fqapp/widgets/wenku/wenku_segments.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
