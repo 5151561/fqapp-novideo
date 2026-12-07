@@ -5,8 +5,8 @@
 
 ## 一、偶发失败（4 处，共 6 条用例）
 
-全量并发跑时偶发，单文件跑稳定通过。失败点都是「界面在等一次真实磁盘 IO 结束才给反馈」，
-测试只能用真实时钟去等。本次只把测试里的等待上限放宽了（未复现、未验证能根治），根因在产品侧。
+全量并发跑时偶发，单文件跑稳定通过。**清理时没能复现**，下面的根因都是读代码得出的推测，
+动手前先确认。本次只把测试里的真实时钟等待上限放宽了（改完没有再跑过，不保证根治）。
 
 失败频次来自清理前的 16 次全量运行。
 
@@ -17,7 +17,7 @@
 | 3 | `detail_classic_test.dart:288` `a real tap on 入架 writes through the shared ShelfStore` | 3/16 | 点入架后按钮没变成「✓ 书架」 |
 | 4 | `reader_shuqi_encrypted_cache_test.dart:175` `Shuqi reader persists eight plaintext chapters…`<br>`reader_shuqi_encrypted_cache_test.dart:318` `failed Shuqi chapter retries once…` | 3/16<br>1/16 | 阅读器首章正文迟迟不出现（`must finish loading the first cached chapter`） |
 
-### 1–3：入架反馈被磁盘写入挡住
+### 1–3：推测是入架反馈在等 Hive 落盘（未复现）
 
 `lib/services/shelf_store.dart:144` 的 `toggle()`：
 
@@ -27,25 +27,26 @@ _revision.value++;                                     // 之后才通知界面
 return true;
 ```
 
-`lib/ui/features/shelf/shelf_toggle.dart:33` 和 `lib/pages/detail_page.dart:273` 又在 `await toggle()`
-之后才弹「已加入书架」/ 切按钮状态。Hive 的 `put` 是内存先更新、Future 等落盘才完成，所以
-界面反馈的时延 = 一次磁盘写入的时延。测试机负载高时超过等待预算就红；真机上（墨水屏设备 eMMC 慢）
-表现为点了入架、提示和按钮状态慢半拍。
+`lib/ui/features/shelf/shelf_toggle.dart:33` 和 `lib/pages/detail_page.dart:268` 都是 `await toggle()`
+返回后才弹「已加入书架」；按钮状态靠 `_revision` 刷新，同样排在 `await box.put` 之后。
+也就是界面反馈要等一次真实磁盘写入，测试只能拿真实时钟去等，负载高时可能超出等待预算。
 
-修复方向：内存更新后立即 `_revision.value++` 并给出提示，落盘不挡界面反馈（落盘失败再回滚并提示）。
-修完后这三处测试不再需要真实时钟轮询，可改回 `pump()` 一帧断言：
+先确认：在这三条用例里给 `box.put` 前后打点，看全量并发下耗时是否真的落在这里。
+确认后的修复方向：内存更新后立即 `_revision.value++` 并给出提示，落盘不挡界面反馈
+（落盘失败再回滚并提示）。修完后下面三处不再需要真实时钟轮询，可改回 `pump()` 一帧断言：
 
 - `test/reader_shelf_test.dart` 的 `_settleShelfWrite`
 - `test/reader_classic_chrome_test.dart` 的 `_settleShelfWrite`
 - `test/detail_classic_test.dart` 里的 `tapAndSettle`
 
-### 4：书旗阅读器首章加载等真实缓存 IO
+### 4：书旗阅读器首章加载（原因未知）
 
-`test/reader_shuqi_encrypted_cache_test.dart` 的 `_pumpUntil` 用真实时钟轮询首章正文。
-阅读器打开 → 读加密章节缓存（真实文件 IO）→ 解密 → 排版，这条链路上没有可注入的时钟或
-可等待的完成信号，测试只能猜时长。
+失败点是 `test/reader_shuqi_encrypted_cache_test.dart` 的 `_pumpUntil`：用真实时钟轮询，
+等首章正文出现，超时即红。用例已经注入了 `chapterCache` 和 `MemoryReaderStore`，
+剩下哪一步还在走真实 IO（注释写的是 Hive 文件 IO）没有查清。
 
-修复方向：给阅读器首章加载暴露一个可等待的完成信号（或让缓存读取可注入），测试等信号而不是等时间。
+待查：首章加载链路上是哪一次真实 IO 在全量并发下变慢；查清后要么让它可注入，
+要么给阅读器首章加载一个可等待的完成信号，测试等信号而不是等时间。
 
 ## 二、保留为红的用例（3 条，真实产品问题）
 
