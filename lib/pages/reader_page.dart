@@ -1,12 +1,14 @@
 import 'dart:async';
-import 'dart:collection';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/providers.dart';
+import '../app/routes.dart';
 import '../data/repositories/eink_hardware_repository.dart';
 import '../models/book_comment.dart';
 import '../models/book_detail.dart';
@@ -34,14 +36,19 @@ import '../services/reader_preferences.dart';
 import '../services/reader_tap_zones.dart';
 import '../services/reader_underline_store.dart';
 import '../services/shelf_store.dart';
-import '../services/shelf_toggle.dart';
 import '../services/shuqi_reader_source.dart';
 import '../services/system_share.dart';
 import '../services/text_replacement_engine.dart';
 import '../services/text_replacement_store.dart';
 import '../ui/core/eink/eink_loading.dart';
+import '../ui/features/novel_reader/view_models/reader_auto_turn_controller.dart';
+import '../ui/features/novel_reader/view_models/reader_chapter_text_cache.dart';
 import '../ui/features/novel_reader/view_models/reader_chrome_view_model.dart';
 import '../ui/features/novel_reader/view_models/reader_eink_coordinator.dart';
+import '../ui/features/novel_reader/view_models/reader_location_highlight.dart';
+import '../ui/features/novel_reader/view_models/reader_notice_controller.dart';
+import '../ui/features/novel_reader/view_models/reader_session_clock.dart';
+import '../ui/features/shelf/shelf_toggle.dart';
 import '../widgets/ai_reading/ai_ui.dart';
 import '../widgets/chapter_cache_sheet.dart';
 import '../widgets/reader/eink_reading.dart';
@@ -109,7 +116,7 @@ typedef ParagraphCommentResolver =
       String? cursor,
     );
 
-class ReaderPage extends StatefulWidget {
+class ReaderPage extends ConsumerStatefulWidget {
   final String bookId;
   final String title;
   final String cover;
@@ -175,12 +182,12 @@ class ReaderPage extends StatefulWidget {
   });
 
   @override
-  State<ReaderPage> createState() => _ReaderPageState();
+  ConsumerState<ReaderPage> createState() => _ReaderPageState();
 }
 
 // Note: 菜单覆盖层与正文布局分离；见
 // .agents/notes/implemented/feature/2026-09-10-reader-interface.md
-class _ReaderPageState extends State<ReaderPage>
+class _ReaderPageState extends ConsumerState<ReaderPage>
     with
         SingleTickerProviderStateMixin,
         WidgetsBindingObserver,
@@ -207,7 +214,7 @@ class _ReaderPageState extends State<ReaderPage>
     final loadGeneration = _loadGeneration;
     final chapter = _chapter;
     _captureScrollProgress();
-    final text = _chapterCache[chapter.itemId] ?? _content;
+    final text = _chapterTexts[chapter.itemId] ?? _content;
     final content = text == _content
         ? _chapterContent
         : ChapterContent.fromCacheText(text);
@@ -234,7 +241,7 @@ class _ReaderPageState extends State<ReaderPage>
       _chapterContent = content;
       _replacement = result;
       _savedPosition = position;
-      _locationHighlight = null;
+      _locationMark.clear();
       _selection = null;
       _selectionBarOpen = false;
       _chapterLayout = null;
@@ -254,9 +261,18 @@ class _ReaderPageState extends State<ReaderPage>
   /// the end caret's dot protrudes 6dp, plus 4dp of air.
   static const _barSelectionClearance = 10.0;
 
+  // The toast is part of this page's overlay stack; a notice appearing or
+  // leaving repaints it. `didChangeDependencies` can be the caller (through
+  // `_dismissReaderNotice`), where marking this element dirty is still legal.
+  void _onNoticeChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    _apiClient = ref.read(apiClientProvider);
+    _notice.addListener(_onNoticeChanged);
     _chrome = AnimationController(
       vsync: this,
       duration: WenkuMotion.enter,
@@ -358,9 +374,11 @@ class _ReaderPageState extends State<ReaderPage>
   void dispose() {
     _bookmarkStore.changes.removeListener(_refreshPageBookmarks);
     _pageBookmarksGeneration++;
-    _readerToastTimer?.cancel();
+    _notice
+      ..removeListener(_onNoticeChanged)
+      ..dispose();
     _chrome.dispose();
-    _locationHighlightTimer?.cancel();
+    _locationMark.dispose();
     _progressPreviewActive = false;
     _pendingChapterPreview = null;
     _chromeViewModel.dispose();
@@ -378,7 +396,7 @@ class _ReaderPageState extends State<ReaderPage>
     ++_replacementGeneration;
     _unregisterFairMemoryFlush?.call();
     _unregisterFairMemoryFlush = null;
-    _autoTurnTimer?.cancel();
+    _autoTurn.dispose();
     WidgetsBinding.instance.removeObserver(this);
     ++_deviceGeneration;
     unawaited(_deviceSubscription?.cancel());
@@ -389,7 +407,7 @@ class _ReaderPageState extends State<ReaderPage>
     unawaited(_device.close());
     _saveTimer?.cancel();
     _settleReadTime();
-    _sessionActive = false;
+    _session.stop();
     unawaited(_persistProgress());
     FanqieSync.instance.flushSoon();
     _scrollController.dispose();
@@ -411,7 +429,7 @@ class _ReaderPageState extends State<ReaderPage>
       ++_deviceGeneration;
       unawaited(_device.suspend());
       _settleReadTime();
-      _sessionActive = false;
+      _session.stop();
       _appActive = false;
       unawaited(_persistProgress());
     } else if (resumed && !_appActive) {
@@ -419,8 +437,7 @@ class _ReaderPageState extends State<ReaderPage>
       _syncSystemBars();
       unawaited(_refreshDevice());
       if (!_loading && _content.isNotEmpty) {
-        _readStart = DateTime.now();
-        _sessionActive = true;
+        _session.start();
         if (_chapterContent.needsRefresh()) {
           unawaited(_refreshCachedChapter(_chapter));
         }

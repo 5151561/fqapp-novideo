@@ -13,9 +13,9 @@ class SettingsCategory {
   /// 行会随全局偏好增删的分类用 builder：分类页每次重建都重新生成行。
   final List<SettingsItem> Function(BuildContext context)? itemsBuilder;
 
-  /// When set, tapping the category opens [pageBuilder] directly instead of
-  /// the generic category page.
-  final WidgetBuilder? pageBuilder;
+  /// When set, tapping the category opens this route directly instead of the
+  /// generic category page.
+  final String? route;
 
   final String? value;
 
@@ -25,7 +25,7 @@ class SettingsCategory {
     required this.subtitle,
     this.items = const [],
     this.itemsBuilder,
-    this.pageBuilder,
+    this.route,
     this.value,
   });
 }

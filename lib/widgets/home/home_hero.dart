@@ -61,6 +61,9 @@ class HomeHero extends StatefulWidget {
 }
 
 class _HomeHeroState extends State<HomeHero> {
+  /// 胶囊上下各多出来的可点范围：40dp 的胶囊配 48dp 的触控热区。
+  static const double _hitSlop = (48 - HomeHero.searchBarHeight) / 2;
+
   List<String> _words = const [];
   int _index = 0;
   Timer? _timer;
@@ -109,7 +112,14 @@ class _HomeHeroState extends State<HomeHero> {
     final animate = !MediaQuery.disableAnimationsOf(context);
     return Padding(
       // 官方 fua：paddingTop 6dp / paddingBottom 9dp，左右 16dp。
-      padding: HomeHero.searchBarVerticalInsets.copyWith(left: 16, right: 16),
+      // 上下各让出 [_hitSlop] 给胶囊的触控热区：胶囊画出来仍是 40dp 高，
+      // 可点范围是 48dp，整行占的高度不变。
+      padding: EdgeInsets.fromLTRB(
+        16,
+        HomeHero.searchBarVerticalInsets.top - _hitSlop,
+        16,
+        HomeHero.searchBarVerticalInsets.bottom - _hitSlop,
+      ),
       // 桌面宽窗里不再把搜索行拉满整条：2560 的窗口下一枚 2528 宽的空胶囊
       // 只剩一条灰带，「分类」还被推到窗口最右端。工具栏收到
       // [HomeHero.maxToolbarWidth]——约等于 6 张卡片的宽度，左端仍与网格、
@@ -124,29 +134,35 @@ class _HomeHeroState extends State<HomeHero> {
             children: [
               Expanded(
                 child: HomePressable(
-                  key: const Key('home_search_button'),
                   onTap: widget.onSearch,
                   borderRadius: BorderRadius.circular(HomeHero.searchBarRadius),
-                  semanticLabel: HomeHero.searchHint,
-                  child: Container(
-                    height: HomeHero.searchBarHeight,
-                    padding: const EdgeInsets.only(left: 16, right: 14),
-                    decoration: BoxDecoration(
-                      color: palette.searchBar,
-                      borderRadius: BorderRadius.circular(
-                        HomeHero.searchBarRadius,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          LucideIcons.search,
-                          size: 15,
-                          color: palette.muted,
+                  // 框内的提示语 / 热搜词由子节点自己读出来，这里只补动作名。
+                  semanticLabel: '搜索',
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: _hitSlop),
+                    child: KeyedSubtree(
+                      key: const Key('home_search_button'),
+                      child: Container(
+                        height: HomeHero.searchBarHeight,
+                        padding: const EdgeInsets.only(left: 16, right: 14),
+                        decoration: BoxDecoration(
+                          color: palette.searchBar,
+                          borderRadius: BorderRadius.circular(
+                            HomeHero.searchBarRadius,
+                          ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(child: _cueText(palette, animate)),
-                      ],
+                        child: Row(
+                          children: [
+                            Icon(
+                              LucideIcons.search,
+                              size: 15,
+                              color: palette.muted,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(child: _cueText(palette, animate)),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -187,26 +203,34 @@ class _HomeHeroState extends State<HomeHero> {
 
   /// 搜索行右端的「分类」入口：与搜索框同高同圆角的 40dp 胶囊。
   Widget _categoryPill(HomePalette palette) {
-    return GestureDetector(
-      key: const Key('home_category_button'),
-      behavior: HitTestBehavior.opaque,
-      onTap: widget.onCategory,
-      child: Container(
-        height: HomeHero.searchBarHeight,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          color: palette.searchBar,
-          borderRadius: BorderRadius.circular(HomeHero.searchBarRadius),
-        ),
-        child: Row(
-          children: [
-            Icon(LucideIcons.layout_grid, size: 15, color: palette.ink),
-            const SizedBox(width: 5),
-            Text(
-              HomeHero.categoryLabel,
-              style: TextStyle(fontSize: 13, color: palette.ink),
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onCategory,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: _hitSlop),
+          child: KeyedSubtree(
+            key: const Key('home_category_button'),
+            child: Container(
+              height: HomeHero.searchBarHeight,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: palette.searchBar,
+                borderRadius: BorderRadius.circular(HomeHero.searchBarRadius),
+              ),
+              child: Row(
+                children: [
+                  Icon(LucideIcons.layout_grid, size: 15, color: palette.ink),
+                  const SizedBox(width: 5),
+                  Text(
+                    HomeHero.categoryLabel,
+                    style: TextStyle(fontSize: 13, color: palette.ink),
+                  ),
+                ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );

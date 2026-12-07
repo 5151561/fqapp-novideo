@@ -2,8 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/providers.dart';
+import '../app/routes.dart';
 import '../models/book_comment.dart';
 import '../models/book_detail.dart';
 import '../models/media_description.dart';
@@ -66,9 +69,6 @@ class DetailExtras {
 
 typedef DetailExtrasLoader = Future<DetailExtras> Function(String bookId);
 
-Future<DetailExtras> _defaultExtras(String bookId) async =>
-    DetailExtras(comments: await ApiClient.instance.bookComments(bookId));
-
 class _Captured<T> {
   final T? value;
   final Object? error;
@@ -85,7 +85,7 @@ Future<_Captured<T>> _capture<T>(Future<T> future) async {
   }
 }
 
-class DetailPage extends StatefulWidget {
+class DetailPage extends ConsumerStatefulWidget {
   final MediaItem item;
   final Future<Map<String, dynamic>> Function(String bookId, {String tab})?
   detailLoader;
@@ -125,10 +125,19 @@ class DetailPage extends StatefulWidget {
   final bool autoOpenReader;
 
   @override
-  State<DetailPage> createState() => _DetailPageState();
+  ConsumerState<DetailPage> createState() => _DetailPageState();
 }
 
-class _DetailPageState extends State<DetailPage> {
+class _DetailPageState extends ConsumerState<DetailPage> {
+  // Dependencies are resolved once, while the element is mounted: `ref` must
+  // not be touched from dispose() or after an await that outlives the page.
+  late final ShelfStore _shelfStore;
+  late final FanqieSync _fanqieSync;
+  late final CatalogueOrderPreferences _catalogueOrderPreferences;
+  late final ApiClient _apiClient;
+  late final ChapterCacheStore _chapterCacheStore;
+  late final LibraryStore _libraryStore;
+
   Map<String, dynamic>? _detail;
   BookDetail? _bookDetail;
   BookCommentPage _comments = const BookCommentPage();
@@ -227,10 +236,10 @@ class _DetailPageState extends State<DetailPage> {
   }
 
   /// 是否已在本地书架。以 [ShelfStore] 为准，写入后由它的 listenable 触发重绘。
-  bool get _inShelf => ShelfStore.instance.containsItem(widget.item);
+  bool get _inShelf => _shelfStore.containsItem(widget.item);
 
   Future<void> _toggleShelf() async {
-    if (!ShelfStore.instance.isReady) {
+    if (!_shelfStore.isReady) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('本地书架暂不可用，请重试')));
@@ -256,8 +265,8 @@ class _DetailPageState extends State<DetailPage> {
                 : null,
             wordNumber: detail.wordNumber > 0 ? detail.wordNumber : null,
           );
-    final added = await ShelfStore.instance.toggle(item);
-    FanqieSync.instance.shelfChanged(item, onShelf: added);
+    final added = await _shelfStore.toggle(item);
+    _fanqieSync.shelfChanged(item, onShelf: added);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -270,6 +279,12 @@ class _DetailPageState extends State<DetailPage> {
   @override
   void initState() {
     super.initState();
+    _shelfStore = ref.read(shelfStoreProvider);
+    _fanqieSync = ref.read(fanqieSyncProvider);
+    _catalogueOrderPreferences = ref.read(catalogueOrderPreferencesProvider);
+    _apiClient = ref.read(apiClientProvider);
+    _chapterCacheStore = ref.read(chapterCacheStoreProvider);
+    _libraryStore = ref.read(libraryStoreProvider);
     _tab = kindLabels[widget.item.kind] ?? '小说';
     // A whole-book download outlives this page: coming back re-attaches to the
     // same batch instead of starting a second one.
@@ -299,7 +314,7 @@ class _DetailPageState extends State<DetailPage> {
 
   /// Restores upstream's persisted 目录正序/倒序 choice.
   Future<void> _loadCatalogueOrder() async {
-    final reversed = await CatalogueOrderPreferences.instance.load();
+    final reversed = await _catalogueOrderPreferences.load();
     if (!mounted || reversed == _catalogueReversed) return;
     setState(() => _catalogueReversed = reversed);
   }
@@ -356,10 +371,10 @@ class _DetailPageState extends State<DetailPage> {
     // so the page waits for the slower request, not the sum of both request
     // times.
     final detailFuture = _capture(
-      (widget.detailLoader ?? ApiClient.instance.detail)(_contentId, tab: _tab),
+      (widget.detailLoader ?? _apiClient.detail)(_contentId, tab: _tab),
     );
     final directoryFuture = _capture(
-      (widget.directoryLoader ?? ApiClient.instance.directoryChapters)(
+      (widget.directoryLoader ?? _apiClient.directoryChapters)(
         _contentId,
         tab: _tab,
       ),
@@ -455,7 +470,7 @@ class _DetailPageState extends State<DetailPage> {
     final retryGeneration = ++_directoryRetryGeneration;
     setState(() => _directoryRetrying = true);
     final result = await _capture(
-      (widget.directoryLoader ?? ApiClient.instance.directoryChapters)(
+      (widget.directoryLoader ?? _apiClient.directoryChapters)(
         _contentId,
         tab: _tab,
       ),
@@ -494,7 +509,9 @@ class _DetailPageState extends State<DetailPage> {
     if (widget.detailLoader != null || widget.directoryLoader != null) {
       return Future.value(const DetailExtras());
     }
-    return _defaultExtras(bookId);
+    return _apiClient
+        .bookComments(bookId)
+        .then((comments) => DetailExtras(comments: comments));
   }
 
   /// Reply fetching is opt-in for the same reason as [_loadExtras]: a caller
@@ -506,7 +523,7 @@ class _DetailPageState extends State<DetailPage> {
     }
     if (bookId.isEmpty) return null;
     return (commentId) =>
-        ApiClient.instance.commentReplies(bookId, commentId, groupId: bookId);
+        _apiClient.commentReplies(bookId, commentId, groupId: bookId);
   }
 
   /// Offset-based review paging, under the same offline rule as
@@ -520,7 +537,7 @@ class _DetailPageState extends State<DetailPage> {
     }
     if (_contentId.isEmpty) return null;
     return (offset) =>
-        ApiClient.instance.bookComments(_contentId, offset: offset);
+        _apiClient.bookComments(_contentId, offset: offset);
   }
 
   /// Appends the next review page. A failure keeps the loaded list and just
@@ -665,7 +682,7 @@ class _DetailPageState extends State<DetailPage> {
             runSpacing: 8,
             children: [
               ValueListenableBuilder<int>(
-                valueListenable: ShelfStore.instance.listenable,
+                valueListenable: _shelfStore.listenable,
                 builder: (context, _, _) => DetailShelfPill(
                   inShelf: _inShelf,
                   enabled: !_loading && _supported,
@@ -1141,7 +1158,7 @@ class _DetailPageState extends State<DetailPage> {
       running.cancel();
       return;
     }
-    final cache = widget.chapterCache ?? ChapterCacheStore.instance;
+    final cache = widget.chapterCache ?? _chapterCacheStore;
     unawaited(
       _startWholeBookDownload(cache).catchError((Object _) {
         if (mounted) _snack('缓存未能开始，请重试');
@@ -1180,7 +1197,7 @@ class _DetailPageState extends State<DetailPage> {
         ),
         loader:
             widget.chapterLoader ??
-            (chapter) => ApiClient.instance.contentText(chapter.itemId),
+            (chapter) => _apiClient.contentText(chapter.itemId),
         startIndex: startIndex,
         count: count,
       ),
@@ -1276,7 +1293,7 @@ class _DetailPageState extends State<DetailPage> {
   }
 
   Future<Map<String, dynamic>?> _readSavedRecord() async {
-    final store = widget.readerStore ?? LibraryStore.instance;
+    final store = widget.readerStore ?? _libraryStore;
     try {
       final saved = _isManga
           ? await ReaderHistory(
@@ -1348,7 +1365,7 @@ class _DetailPageState extends State<DetailPage> {
       _catalogueOrderSaving = true;
       _catalogueReversed = next;
     });
-    final saved = await CatalogueOrderPreferences.instance.save(next);
+    final saved = await _catalogueOrderPreferences.save(next);
     if (!mounted) return;
     setState(() => _catalogueOrderSaving = false);
     if (!saved) {
@@ -1438,17 +1455,14 @@ class _DetailPageState extends State<DetailPage> {
   }
 
   Future<void> _push(Widget page, {bool replace = false}) async {
+    final route = page is ComicReaderPage
+        ? AppRoutes.comicReader
+        : AppRoutes.reader;
     if (replace) {
       // 直接进入阅读：顶掉详情页，阅读器返回时回到点书的页面，而不是详情页。
-      await Navigator.pushReplacement(
-        context,
-        MaterialPageRoute<void>(builder: (_) => page),
-      );
+      await context.replacePage<void>(route, page);
     } else {
-      await Navigator.push(
-        context,
-        MaterialPageRoute<void>(builder: (_) => page),
-      );
+      await context.pushPage<void>(route, page);
     }
     if (mounted) unawaited(_refreshResume());
   }
@@ -1456,7 +1470,7 @@ class _DetailPageState extends State<DetailPage> {
   /// 本地整本缓存：目录请求失败时用它兜底，让已下载的书仍能离线阅读。
   Future<CachedBook?> _cachedCatalogue() async {
     try {
-      return await (widget.chapterCache ?? ChapterCacheStore.instance)
+      return await (widget.chapterCache ?? _chapterCacheStore)
           .cachedBook(_contentId);
     } catch (_) {
       return null;
@@ -1499,7 +1513,7 @@ class _DetailPageState extends State<DetailPage> {
 ///
 /// [entry] 决定用哪条偏好（issue #103）：书架、阅读历史这类「我的书」入口要显式
 /// 传 [BookOpenEntry.shelf]，发现入口用默认值即可。调用方不要再直接
-/// `Navigator.push(DetailPage(...))`，否则开关对那个入口不生效。
+/// `context.pushPage(AppRoutes.detail, DetailPage(...))`，否则开关对那个入口不生效。
 Future<void> openBookDetail(
   BuildContext context,
   MediaItem item, {
@@ -1508,28 +1522,18 @@ Future<void> openBookDetail(
   // 书旗条目走自己的详情页：它的 bookId 是另一套命名空间，番茄的 DetailPage
   // 会拿这个 id 去查番茄接口，必然查不到。
   if (isShuqiItem(item)) {
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => ShuqiDetailPage(
+    await context.pushPage<void>(AppRoutes.shuqiDetail, ShuqiDetailPage(
           bookId: item.id,
           initialTitle: item.title,
           initialCover: item.cover,
-        ),
-      ),
-    );
+        ));
     return;
   }
   final preferences = BookOpenPreferences.instance;
   await preferences.load();
   if (!context.mounted) return;
-  await Navigator.push(
-    context,
-    MaterialPageRoute<void>(
-      builder: (_) => DetailPage(
+  await context.pushPage<void>(AppRoutes.detail, DetailPage(
         item: item,
         autoOpenReader: preferences.directReaderFor(entry),
-      ),
-    ),
-  );
+      ));
 }

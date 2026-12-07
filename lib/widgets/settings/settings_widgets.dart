@@ -38,7 +38,8 @@ AppBar settingsAppBar(
     automaticallyImplyLeading: false,
     leading: showBack
         ? const Padding(
-            padding: EdgeInsets.only(left: 10),
+            // 左 8 + 48dp 热区 = leadingWidth 56；留 10 会把热区挤成 46dp。
+            padding: EdgeInsets.only(left: 8),
             child: Center(child: HomeBackButton()),
           )
         : null,

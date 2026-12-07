@@ -4,7 +4,7 @@
 // 必须等于 ShelfTokens.contentBottomInset；书架一级 tab 用的 dense 段控件
 // 必须比默认档矮 6dp（胶囊 48 → 44、外留白 4 → 3）。
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fqapp/services/app_theme.dart';
+import 'package:fqapp/ui/core/theme/app_theme.dart';
 import 'package:fqapp/widgets/shelf/shelf_design.dart';
 import 'package:fqapp/widgets/wenku/wenku_segments.dart';
 import 'package:material_ui/material_ui.dart';

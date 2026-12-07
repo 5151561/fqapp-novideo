@@ -15,11 +15,12 @@ import 'package:fqapp/services/ai_reading/ai_credentials.dart';
 import 'package:fqapp/services/ai_reading/ai_models.dart';
 import 'package:fqapp/services/ai_reading/ai_prompt.dart';
 import 'package:fqapp/services/ai_reading/ai_settings.dart';
-import 'package:fqapp/services/app_style_tokens.dart';
+import 'package:fqapp/ui/core/theme/app_style_tokens.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
+import '../support/routed_app.dart';
 import '../support/secure_key_storage_mock.dart';
 
 /// Controllable HTTP/SSE transport. Cancellation is delivered through the same
@@ -143,7 +144,7 @@ void main() {
     NavigatorObserver? observer,
   }) async {
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         navigatorObservers: [?observer],
         theme: theme ?? ThemeData(extensions: const [AppStyleTokens()]),
         home: Builder(
@@ -194,7 +195,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetViewPadding);
-      Widget app() => MaterialApp(
+      Widget app() => RoutedTestApp(
         theme: ThemeData(extensions: const [AppStyleTokens()]),
         home: const DeveloperToolsPage(),
       );
@@ -256,7 +257,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       for (final dark in [false, true]) {
         await tester.pumpWidget(
-          MaterialApp(
+          RoutedTestApp(
             theme: ThemeData(
               brightness: dark ? Brightness.dark : Brightness.light,
               extensions: const [AppStyleTokens()],
@@ -525,7 +526,7 @@ void main() {
       );
       for (final dark in [false, true]) {
         await tester.pumpWidget(
-          MaterialApp(
+          RoutedTestApp(
             theme: ThemeData(
               brightness: dark ? Brightness.dark : Brightness.light,
               extensions: const [AppStyleTokens()],
@@ -583,7 +584,7 @@ void main() {
         expect(tester.takeException(), isNull);
       }
       await tester.pumpWidget(
-        MaterialApp(
+        RoutedTestApp(
           home: Scaffold(
             body: SingleChildScrollView(
               child: AiSandboxResultView(
@@ -1108,7 +1109,7 @@ void main() {
       await tester.pumpWidget(
         ValueListenableBuilder<bool>(
           valueListenable: style,
-          builder: (context, dark, _) => MaterialApp(
+          builder: (context, dark, _) => RoutedTestApp(
             theme: ThemeData(
               brightness: dark ? Brightness.dark : Brightness.light,
               extensions: const [AppStyleTokens()],

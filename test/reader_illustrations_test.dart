@@ -2,13 +2,14 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
-import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_device.dart';
+import 'package:fqapp/ui/core/theme/app_theme.dart';
 import 'package:fqapp/widgets/reader/reader_illustration.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
 import 'package:material_ui/material_ui.dart';
@@ -56,7 +57,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.createTheme(Brightness.light),
-        home: ReaderPage(
+        home: ProviderScope(child: ReaderPage(
           bookId: _bookId,
           title: _bookTitle,
           // 从第二章起：`上一章` 按钮在首章是禁用的，从 0 开始点不到它。
@@ -67,7 +68,7 @@ void main() {
           chapterLoader: (chapter) async => _content().toCacheText(),
           readerDevice: _Device(),
           imageProviderFactory: _providerFor(portrait),
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();
@@ -905,7 +906,7 @@ Widget _app({
   List<Chapter>? chapters,
 }) => MaterialApp(
   theme: AppTheme.createTheme(Brightness.light),
-  home: ReaderPage(
+  home: ProviderScope(child: ReaderPage(
     bookId: _bookId,
     title: _bookTitle,
     chapters: chapters ?? [_chapter],
@@ -915,7 +916,7 @@ Widget _app({
     chapterLoader: loader ?? (_) async => _content().toCacheText(),
     readerDevice: _Device(),
     imageProviderFactory: provider,
-  ),
+  )),
 );
 
 ReaderImageProviderFactory _providerFor(ui.Image image) {

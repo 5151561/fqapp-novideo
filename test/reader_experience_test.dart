@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
@@ -295,7 +296,7 @@ void main() {
         addTearDown(() => tester.binding.setSurfaceSize(null));
         await tester.pumpWidget(
           MaterialApp(
-            home: ReaderPage(
+            home: ProviderScope(child: ReaderPage(
               bookId: 'reader-test',
               title: '测试书籍',
               chapters: [
@@ -309,7 +310,7 @@ void main() {
                 60,
                 (index) => '第 $index 段。这是一段用于验证音量键翻页的测试正文。',
               ).join('\n\n'),
-            ),
+            )),
           ),
         );
         await tester.pumpAndSettle();
@@ -354,7 +355,7 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
         MaterialApp(
-          home: ReaderPage(
+          home: ProviderScope(child: ReaderPage(
             bookId: 'reader-test',
             title: '测试书籍',
             chapters: [
@@ -368,7 +369,7 @@ void main() {
               60,
               (index) => '第 $index 段。这是一段用于验证自动翻页的测试正文。',
             ).join('\n\n'),
-          ),
+          )),
         ),
       );
       await tester.pumpAndSettle();

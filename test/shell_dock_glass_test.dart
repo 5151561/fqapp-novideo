@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fqapp/services/app_theme.dart';
+import 'package:fqapp/ui/core/theme/app_theme.dart';
 import 'package:fqapp/widgets/shell_dock.dart';
 import 'package:material_ui/material_ui.dart';
 

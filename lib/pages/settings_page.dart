@@ -23,8 +23,12 @@ import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/providers.dart';
+import '../app/routes.dart';
 import '../services/book_open_preferences.dart';
 import '../services/haptic_preferences.dart';
 import '../services/library_store.dart';
@@ -32,30 +36,32 @@ import '../services/tablet_preferences.dart';
 import '../widgets/settings/classic_settings_icons.dart';
 import '../widgets/settings/settings_archive_rows.dart';
 import '../widgets/settings/settings_widgets.dart';
-import 'about_page.dart';
-import 'ai_reading/settings/ai_settings_page.dart';
-import 'api_service_page.dart';
-import 'cached_books_page.dart';
-import 'core_library_page.dart';
-import 'library_backup_page.dart';
-import 'multi_device_sync_page.dart';
-import 'reader_preferences_page.dart';
 import 'settings_category_page.dart';
-import 'text_replacement_page.dart';
 
 /// Settings home: a list of category entries (PiliPlus multi-level
 /// navigation). Each category opens its own archive option page.
-class SettingsPage extends StatefulWidget {
+class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
 
   @override
-  State<SettingsPage> createState() => _SettingsPageState();
+  ConsumerState<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends State<SettingsPage> {
+class _SettingsPageState extends ConsumerState<SettingsPage> {
+  // Dependencies are resolved once, while the element is mounted: `ref` must
+  // not be touched from dispose() or after an await that outlives the page.
+  late final LibraryStore _libraryStore;
+  late final TabletPreferences _tabletPreferences;
+  late final HapticPreferences _hapticPreferences;
+  late final BookOpenPreferences _bookOpenPreferences;
+
   @override
   void initState() {
     super.initState();
+    _libraryStore = ref.read(libraryStoreProvider);
+    _tabletPreferences = ref.read(tabletPreferencesProvider);
+    _hapticPreferences = ref.read(hapticPreferencesProvider);
+    _bookOpenPreferences = ref.read(bookOpenPreferencesProvider);
   }
 
   @override
@@ -66,7 +72,7 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     // 开关读的是 ValueNotifier：先把持久化的值读出来，读到后自动重绘。
-    unawaited(BookOpenPreferences.instance.load());
+    unawaited(_bookOpenPreferences.load());
     return _buildContent(context);
   }
 
@@ -90,10 +96,7 @@ class _SettingsPageState extends State<SettingsPage> {
             icon: LucideIcons.book_open_check,
             title: '小说阅读器',
             subtitle: '阅读背景、翻页、字体与版面',
-            onTap: (context, _) => Navigator.push(
-              context,
-              MaterialPageRoute<void>(builder: (_) => const ReaderPreferencesPage()),
-            ),
+            onTap: (context, _) => context.push<void>(AppRoutes.readerPreferences),
           ),
           _shelfDirectReaderItem(),
           _discoverDirectReaderItem(),
@@ -101,19 +104,13 @@ class _SettingsPageState extends State<SettingsPage> {
             icon: CupertinoIcons.textformat,
             title: '正文替换',
             subtitle: '自定义普通文本或正则替换规则',
-            onTap: (context, _) => Navigator.push(
-              context,
-              MaterialPageRoute<void>(builder: (_) => const TextReplacementPage()),
-            ),
+            onTap: (context, _) => context.push<void>(AppRoutes.textReplacement),
           ),
           SettingsItem(
             icon: LucideIcons.sparkles,
             title: 'AI 阅读优化',
             subtitle: '校对、反馈保护、预校对与预算',
-            onTap: (context, _) => Navigator.push(
-              context,
-              MaterialPageRoute<void>(builder: (_) => const AiSettingsPage()),
-            ),
+            onTap: (context, _) => context.push<void>(AppRoutes.aiSettings),
           ),
         ],
       ),
@@ -126,52 +123,43 @@ class _SettingsPageState extends State<SettingsPage> {
             icon: Icons.sync,
             title: '多端同步',
             subtitle: '仅同步番茄收藏和阅读记录',
-            onTap: (context, _) => Navigator.push(
-              context,
-              MaterialPageRoute<void>(builder: (_) => const MultiDeviceSyncPage()),
-            ),
+            onTap: (context, _) => context.push<void>(AppRoutes.multiDeviceSync),
           ),
           SettingsItem(
             icon: CupertinoIcons.folder,
             title: '备份与导入',
             subtitle: '本机备份、恢复与番茄书架导入',
-            onTap: (context, _) => Navigator.push(
-              context,
-              MaterialPageRoute<void>(builder: (_) => const LibraryBackupPage()),
-            ),
+            onTap: (context, _) => context.push<void>(AppRoutes.libraryBackup),
           ),
           SettingsItem(
             icon: CupertinoIcons.book,
             title: '小说离线缓存',
             subtitle: '离线续读、查看占用和清理缓存',
-            onTap: (context, _) => Navigator.push(
-              context,
-              MaterialPageRoute<void>(builder: (_) => const CachedBooksPage()),
-            ),
+            onTap: (context, _) => context.push<void>(AppRoutes.cachedBooks),
           ),
           _clearHistItem(),
         ],
       ),
-      SettingsCategory(
+      const SettingsCategory(
         icon: CupertinoIcons.square_stack_3d_up,
         title: '核心库',
         subtitle: '查看、导入或恢复本机核心库',
-        pageBuilder: (_) => const CoreLibraryPage(),
-        items: const [],
+        route: AppRoutes.coreLibrary,
+        items: [],
       ),
-      SettingsCategory(
+      const SettingsCategory(
         icon: SettingsCategoryIcons.service,
         title: '服务',
         subtitle: '本地接口地址与可用端点',
-        pageBuilder: (_) => const ApiServicePage(),
-        items: const [],
+        route: AppRoutes.apiService,
+        items: [],
       ),
-      SettingsCategory(
+      const SettingsCategory(
         icon: SettingsCategoryIcons.about,
         title: '关于',
         subtitle: '版本与应用信息',
-        pageBuilder: (_) => const AboutPage(),
-        items: const [],
+        route: AppRoutes.about,
+        items: [],
       ),
     ];
 
@@ -211,21 +199,21 @@ class _SettingsPageState extends State<SettingsPage> {
         value: category.value,
         items: category.items,
         itemsBuilder: category.itemsBuilder,
-        pageBuilder: category.pageBuilder,
+        route: category.route,
       );
 
   static void _openCategory(BuildContext context, SettingsCategory cat) {
-    final pageBuilder = cat.pageBuilder;
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder:
-            pageBuilder ??
-            (_) => SettingsCategoryPage(
-              title: cat.title,
-              items: cat.items,
-              itemsBuilder: cat.itemsBuilder,
-            ),
+    final route = cat.route;
+    if (route != null) {
+      context.push<void>(route);
+      return;
+    }
+    context.pushPage<void>(
+      AppRoutes.settingsCategory,
+      SettingsCategoryPage(
+        title: cat.title,
+        items: cat.items,
+        itemsBuilder: cat.itemsBuilder,
       ),
     );
   }
@@ -236,7 +224,7 @@ class _SettingsPageState extends State<SettingsPage> {
     icon: Icons.tablet_mac_outlined,
     title: '平板模式',
     rowBuilder: (context) => ValueListenableBuilder<bool>(
-      valueListenable: TabletPreferences.instance.enabled,
+      valueListenable: _tabletPreferences.enabled,
       builder: (context, enabled, _) => SettingsToggleRow(
         icon: Icons.tablet_mac_outlined,
         title: '平板模式',
@@ -245,7 +233,7 @@ class _SettingsPageState extends State<SettingsPage> {
         value: enabled,
         onChanged: (value) async {
           try {
-            await TabletPreferences.instance.setEnabled(value);
+            await _tabletPreferences.setEnabled(value);
           } catch (_) {
             if (context.mounted) {
               ScaffoldMessenger.of(
@@ -262,7 +250,7 @@ class _SettingsPageState extends State<SettingsPage> {
     icon: CupertinoIcons.waveform,
     title: '振动反馈',
     rowBuilder: (context) => ValueListenableBuilder<bool>(
-      valueListenable: HapticPreferences.instance,
+      valueListenable: _hapticPreferences,
       builder: (context, value, _) => SettingsToggleRow(
         key: const ValueKey('settings-haptics'),
         icon: CupertinoIcons.waveform,
@@ -270,7 +258,7 @@ class _SettingsPageState extends State<SettingsPage> {
         description: '控制按钮与书架操作的振动，不影响系统键盘',
         value: value,
         onChanged: (enabled) async {
-          final saved = await HapticPreferences.instance.setEnabled(enabled);
+          final saved = await _hapticPreferences.setEnabled(enabled);
           if (!saved && context.mounted) {
             ScaffoldMessenger.of(
               context,
@@ -291,13 +279,13 @@ class _SettingsPageState extends State<SettingsPage> {
     icon: CupertinoIcons.book,
     title: '书架点书直接进入阅读',
     rowBuilder: (context) => ValueListenableBuilder<bool>(
-      valueListenable: BookOpenPreferences.instance.shelfDirectReader,
+      valueListenable: _bookOpenPreferences.shelfDirectReader,
       builder: (context, value, _) => SettingsToggleRow(
         icon: CupertinoIcons.book,
         title: '书架点书直接进入阅读',
         description: '在书架、阅读历史里点书时跳过详情页，接着上次进度读',
         value: value,
-        onChanged: (v) => BookOpenPreferences.instance.setShelfDirectReader(v),
+        onChanged: (v) => _bookOpenPreferences.setShelfDirectReader(v),
       ),
     ),
   );
@@ -306,14 +294,14 @@ class _SettingsPageState extends State<SettingsPage> {
     icon: CupertinoIcons.search,
     title: '首页与搜索点书直接进入阅读',
     rowBuilder: (context) => ValueListenableBuilder<bool>(
-      valueListenable: BookOpenPreferences.instance.discoverDirectReader,
+      valueListenable: _bookOpenPreferences.discoverDirectReader,
       builder: (context, value, _) => SettingsToggleRow(
         icon: CupertinoIcons.search,
         title: '首页与搜索点书直接进入阅读',
         description: '在首页、搜索、榜单、作者页等入口点书时跳过详情页',
         value: value,
         onChanged: (v) =>
-            BookOpenPreferences.instance.setDiscoverDirectReader(v),
+            _bookOpenPreferences.setDiscoverDirectReader(v),
       ),
     ),
   );
@@ -328,7 +316,7 @@ class _SettingsPageState extends State<SettingsPage> {
       context,
       '清空历史',
       '确定清空全部阅读历史与累计时长吗？',
-      LibraryStore.instance.clearReadingData,
+      _libraryStore.clearReadingData,
     ),
   );
 

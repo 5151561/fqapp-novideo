@@ -16,6 +16,7 @@ import 'package:fqapp/widgets/search/classic_search_scope_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/a11y.dart';
 import 'support/app_ui_host.dart';
 import 'support/search_finders.dart';
 
@@ -28,6 +29,60 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     BookOpenPreferences.instance.resetForTest();
+  });
+
+  Future<void> pumpForAccessibility(WidgetTester tester) async {
+    await tester.pumpWidget(
+      _host(
+        ProviderScope(
+          child: SearchPage(
+            initialQuery: '测试',
+            searchLoader: _loader((
+              query, {
+              required tabType,
+              required offset,
+            }) {
+              return [
+                SearchTab(
+                  title: '综合',
+                  items: [_item('one', '第一本'), _item('two', '第二本')],
+                  hasMore: false,
+                ),
+              ];
+            }),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('搜索结果页的可点击节点都有读屏标签，文字对比度达标', (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await pumpForAccessibility(tester);
+      await expectAccessible(tester, tapTargets: false);
+      // 范围条的分类项：chip 画出来不变，整格 48dp 高都可点。
+      final scope = find.byType(ClassicSearchScopeBar);
+      final chip = find.descendant(of: scope, matching: find.text('小说'));
+      final cell = find.ancestor(of: chip, matching: find.byType(MergeSemantics));
+      expect(tester.getSize(cell.first).height, greaterThanOrEqualTo(48));
+    } finally {
+      semantics.dispose();
+    }
+  });
+
+  // 欠账（版式要长高才能达标，改动肉眼可见，待定）：
+  // - 搜索框里的「清空」「搜索」图标 48×40dp（搜索框本身 40dp 高）；
+  // - 筛选行「评分不限」24dp 高，「状态不限」「字数不限」32dp 高。
+  testWidgets('搜索结果页的触控热区不小于 48dp', skip: true, (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await pumpForAccessibility(tester);
+      await expectAccessible(tester);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('classic search renders the old chrome and list/grid', (

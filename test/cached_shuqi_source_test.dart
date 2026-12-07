@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/app_ui_host.dart';
 import 'support/fakes.dart';
+import 'support/routed_app.dart';
 
 final _first = Chapter(itemId: '10', title: '第一章', volumeName: '');
 final _second = Chapter(itemId: '20', title: '第二章', volumeName: '');
@@ -90,7 +91,7 @@ void main() {
       final sink = _Sink();
       var fanqieCalls = 0;
       await tester.pumpWidget(
-        MaterialApp(
+        RoutedTestApp(
           home: CachedBooksPage(
             cacheStore: cache,
             exportSink: sink,
@@ -170,7 +171,7 @@ void main() {
       };
       bool? opened;
       await tester.pumpWidget(
-        MaterialApp(
+        RoutedTestApp(
           home: Builder(
             builder: (context) => TextButton(
               onPressed: () async {
@@ -261,7 +262,7 @@ void main() {
       final directoryIds = <String>[];
       bool? opened;
       await tester.pumpWidget(
-        MaterialApp(
+        RoutedTestApp(
           home: Builder(
             builder: (context) => TextButton(
               onPressed: () async {
@@ -367,7 +368,7 @@ void main() {
       final requests = <String>[];
       var fanqieCalls = 0;
       await tester.pumpWidget(
-        MaterialApp(
+        RoutedTestApp(
           home: CachedBooksPage(
             cacheStore: cache,
             exportSink: sink,
@@ -412,7 +413,7 @@ void main() {
       final sink = _Sink();
       var chapterCalls = 0;
       await tester.pumpWidget(
-        MaterialApp(
+        RoutedTestApp(
           home: CachedBooksPage(
             cacheStore: cache,
             exportSink: sink,
@@ -450,7 +451,7 @@ void main() {
       final sink = _Sink();
       var fanqieCalls = 0;
       await tester.pumpWidget(
-        MaterialApp(
+        RoutedTestApp(
           home: CachedBooksPage(
             cacheStore: cache,
             exportSink: sink,

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
@@ -702,16 +703,18 @@ Widget _readerApp({
       data: MediaQuery.of(context).copyWith(textScaler: textScaler),
       child: child!,
     ),
-    home: ReaderPage(
-      bookId: 'reader-test',
-      title: '测试书籍',
-      chapters: _chapters,
-      startIndex: 0,
-      localOnly: localOnly,
-      chapterLoader: chapterLoader ?? _shortChapterLoader,
-      readerStore: readerStore ?? _FakeReaderStore(),
-      chapterCache: chapterCache ?? MemoryChapterCache(),
-      ideasLoader: ideasLoader,
+    home: ProviderScope(
+      child: ReaderPage(
+        bookId: 'reader-test',
+        title: '测试书籍',
+        chapters: _chapters,
+        startIndex: 0,
+        localOnly: localOnly,
+        chapterLoader: chapterLoader ?? _shortChapterLoader,
+        readerStore: readerStore ?? _FakeReaderStore(),
+        chapterCache: chapterCache ?? MemoryChapterCache(),
+        ideasLoader: ideasLoader,
+      ),
     ),
   );
 }

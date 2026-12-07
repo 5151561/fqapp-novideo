@@ -13,7 +13,6 @@ import '../services/app_log.dart';
 import '../services/backend_service.dart';
 import '../services/fair_memory.dart';
 import '../services/fanqie_sync_service.dart';
-import '../services/frame_stats.dart';
 import '../services/haptic_preferences.dart';
 import '../services/home_feed_cache.dart';
 import '../services/legacy_encrypted_hive_migration.dart';
@@ -30,6 +29,7 @@ import '../services/sync/multi_device_sync_service.dart';
 import '../services/system_share.dart';
 import '../services/tablet_preferences.dart';
 import '../services/third_party_licenses.dart';
+import '../ui/core/diagnostics/frame_stats.dart';
 import '../widgets/home/classic_home_skeleton.dart';
 
 /// `runApp` 之前的运行时装配：许可证、应用内日志、帧耗时采样、系统分享与 Rust 日志桥。

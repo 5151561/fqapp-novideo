@@ -315,8 +315,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
 
   Future<void> _load({bool startAtEnd = false}) async {
     if (widget.chapters.isEmpty) return;
-    _locationHighlightTimer?.cancel();
-    _locationHighlight = null;
+    _locationMark.clear();
     _progressPreviewActive = false;
     _pendingChapterPreview = null;
     AiReadingController.instance.cancelPrefetch();
@@ -342,7 +341,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       _pageIndex = 0;
       _needsRestore = true;
       _requestedStartAtEnd = startAtEnd;
-      _sessionActive = false;
+      _session.stop();
     });
     if (_scrollController.hasClients) _scrollController.jumpTo(0);
 
@@ -359,15 +358,15 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       }
       if (!mounted || generation != _loadGeneration) return;
       // Cache updates may arrive while preferences/history are being read.
-      final text = _chapterCache[chapter.itemId] ?? loaded.text;
+      final text = _chapterTexts[chapter.itemId] ?? loaded.text;
       final content = ChapterContent.fromCacheText(text);
       if (content.withoutLeadingTitle(chapter.title).isEmpty) {
         throw const ApiException('本章暂无可显示正文，可切换下一章或从目录选择其他章节');
       }
       final replacement = await _replaceContent(content, chapter.title);
       if (!mounted || generation != _loadGeneration) return;
-      if (_chapterCache[chapter.itemId] != null &&
-          _chapterCache[chapter.itemId] != text) {
+      if (_chapterTexts[chapter.itemId] != null &&
+          _chapterTexts[chapter.itemId] != text) {
         await _load(startAtEnd: startAtEnd);
         return;
       }
@@ -424,23 +423,12 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     bool readDiskCache = true,
   }) async {
     final id = chapter.itemId;
-    final cached = _chapterCache.remove(id);
-    if (cached != null) {
-      _chapterCache[id] = cached;
-      return (text: cached, fetched: false);
-    }
-    final pending = _chapterRequests[id];
-    if (pending != null) return pending;
-
-    final request = _loadChapterText(chapter, readDiskCache: readDiskCache);
-    _chapterRequests[id] = request;
-    try {
-      return await request;
-    } finally {
-      if (identical(_chapterRequests[id], request)) {
-        unawaited(_chapterRequests.remove(id));
-      }
-    }
+    final cached = _chapterTexts.touch(id);
+    if (cached != null) return (text: cached, fetched: false);
+    return _chapterRequests.run(
+      id,
+      () => _loadChapterText(chapter, readDiskCache: readDiskCache),
+    );
   }
 
   bool get _usesChapterDiskCache =>
@@ -476,21 +464,21 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     // Imported books use their private files. A shared reader request already
     // owns its network slot, so neither path should wait for search pacing.
     if (!_usesChapterDiskCache ||
-        _chapterCache.containsKey(chapter.itemId) ||
-        _chapterRequests.containsKey(chapter.itemId)) {
+        _chapterTexts.contains(chapter.itemId) ||
+        _chapterRequests.contains(chapter.itemId)) {
       return _chapterText(chapter);
     }
-    final revision = _chapterCacheRevisions[chapter.itemId] ?? 0;
+    final revision = _chapterTexts.revisionOf(chapter.itemId);
     final cached = await _readChapterDiskCache(chapter);
     cancellation.throwIfCancelled();
     if (!mounted) throw StateError('Reader closed');
     if (cached != null &&
-        revision == (_chapterCacheRevisions[chapter.itemId] ?? 0)) {
+        revision == _chapterTexts.revisionOf(chapter.itemId)) {
       _rememberChapter(chapter.itemId, cached);
       return (text: cached, fetched: false);
     }
-    if (_chapterCache.containsKey(chapter.itemId) ||
-        _chapterRequests.containsKey(chapter.itemId)) {
+    if (_chapterTexts.contains(chapter.itemId) ||
+        _chapterRequests.contains(chapter.itemId)) {
       return _chapterText(chapter);
     }
     // Do not register a cancelable wait in _chapterRequests: the foreground
@@ -513,9 +501,9 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       }
       final request = _chapterRequestHandles.start(chapter.itemId);
       try {
-        content = await ApiClient.instance.withCancellation(
+        content = await _apiClient.withCancellation(
           request,
-          () => ApiClient.instance.chapterContent(chapter.itemId),
+          () => _apiClient.chapterContent(chapter.itemId),
         );
       } finally {
         _chapterRequestHandles.finish(chapter.itemId, request);
@@ -536,25 +524,18 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     if (widget.localOnly || ImportedBookStore.isLocalBookId(widget.bookId)) {
       return;
     }
-    final pending = _chapterRefreshes[chapter.itemId];
-    if (pending != null) return pending;
-    final request = _upgradeChapter(chapter);
-    _chapterRefreshes[chapter.itemId] = request;
-    try {
-      await request;
-    } finally {
-      if (identical(_chapterRefreshes[chapter.itemId], request)) {
-        unawaited(_chapterRefreshes.remove(chapter.itemId));
-      }
-    }
+    return _chapterRefreshes.run(
+      chapter.itemId,
+      () => _upgradeChapter(chapter),
+    );
   }
 
   Future<void> _upgradeChapter(Chapter chapter) async {
-    final revision = _chapterCacheRevisions[chapter.itemId] ?? 0;
+    final revision = _chapterTexts.revisionOf(chapter.itemId);
     try {
       final text = await _fetchChapter(chapter);
       if (!mounted ||
-          revision != (_chapterCacheRevisions[chapter.itemId] ?? 0)) {
+          revision != _chapterTexts.revisionOf(chapter.itemId)) {
         return;
       }
       final content = ChapterContent.fromCacheText(text);
@@ -568,18 +549,18 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
         catalogReady = false;
       }
       if (!mounted ||
-          revision != (_chapterCacheRevisions[chapter.itemId] ?? 0)) {
+          revision != _chapterTexts.revisionOf(chapter.itemId)) {
         return;
       }
       final update = _onChapterContentAvailable(chapter, text);
       // The callback publishes its raw cache revision synchronously before
       // awaiting conversion. A newer batch may supersede it during that await.
-      final publishedRevision = _chapterCacheRevisions[chapter.itemId] ?? 0;
+      final publishedRevision = _chapterTexts.revisionOf(chapter.itemId);
       await update;
       if (!catalogReady ||
           !mounted ||
-          publishedRevision != (_chapterCacheRevisions[chapter.itemId] ?? 0) ||
-          _chapterCache[chapter.itemId] != text) {
+          publishedRevision != _chapterTexts.revisionOf(chapter.itemId) ||
+          _chapterTexts[chapter.itemId] != text) {
         return;
       }
       try {
@@ -598,32 +579,22 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
   }
 
   void _rememberChapter(String id, String text) {
-    _chapterCache.remove(id);
-    _chapterCache[id] = text;
-    while (_chapterCache.length > 5) {
-      _chapterCache.remove(
-        _chapterCache.keys.firstWhere((id) => id != _chapter.itemId),
-      );
-    }
+    _chapterTexts.remember(id, text, pinnedId: _chapter.itemId);
   }
 
   // Note: 批量补图与预取共享缓存版本，迟到旧结果不能覆盖新图文；见
   // .agents/notes/implemented/bug-fix/2026-09-10-reader-illustrations.md
   Future<void> _onChapterContentAvailable(Chapter chapter, String text) async {
     // A cache hit must not invalidate an in-flight signature refresh.
-    if (!mounted || _chapterCache[chapter.itemId] == text) return;
+    if (!mounted || _chapterTexts[chapter.itemId] == text) return;
     final fetched = ChapterContent.fromCacheText(text);
-    final cached = _chapterCache[chapter.itemId];
+    final cached = _chapterTexts[chapter.itemId];
     final previous = cached == null
         ? null
         : ChapterContent.fromCacheText(cached);
     final content = fetched.preferCompleteCache(previous);
     if (!identical(content, fetched)) return;
-    _chapterCacheRevisions.update(
-      chapter.itemId,
-      (value) => value + 1,
-      ifAbsent: () => 1,
-    );
+    _chapterTexts.bumpRevision(chapter.itemId);
     _rememberChapter(chapter.itemId, text);
     // The same chapter may have been left and reopened while this one
     // deduplicated refresh was pending. Its identity still makes it current.
@@ -637,7 +608,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
         generation != _replacementGeneration ||
         loadGeneration != _loadGeneration ||
         chapter.itemId != _chapter.itemId ||
-        _chapterCache[chapter.itemId] != text) {
+        _chapterTexts[chapter.itemId] != text) {
       return;
     }
     final hasImages = _chapterContent.hasImages;
@@ -682,9 +653,9 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     Chapter chapter, {
     bool readDiskCache = true,
   }) async {
-    final revision = _chapterCacheRevisions[chapter.itemId] ?? 0;
+    final revision = _chapterTexts.revisionOf(chapter.itemId);
     bool superseded() =>
-        revision != (_chapterCacheRevisions[chapter.itemId] ?? 0);
+        revision != _chapterTexts.revisionOf(chapter.itemId);
     String? text = readDiskCache ? await _readChapterDiskCache(chapter) : null;
     if (superseded()) return _latestChapterText(chapter);
     final fetched = text == null;
@@ -722,7 +693,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
   }
 
   Future<_LoadedChapter> _latestChapterText(Chapter chapter) async {
-    final cached = _chapterCache[chapter.itemId];
+    final cached = _chapterTexts[chapter.itemId];
     return cached == null
         ? _loadChapterText(chapter)
         : (text: cached, fetched: false);

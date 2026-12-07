@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../services/app_style_tokens.dart';
+import '../../ui/core/theme/app_style_tokens.dart';
 
 import 'src/app_text.dart';
 import 'src/archive_motion.dart';

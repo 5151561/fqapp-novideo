@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/text_replacement_rule.dart';
@@ -88,7 +89,7 @@ Widget _app(
   bool localOnly = false,
   TextReplacementStore? replacementStore,
 }) => MaterialApp(
-  home: ReaderPage(
+  home: ProviderScope(child: ReaderPage(
     bookId: 'reader-test',
     title: '测试书籍',
     chapters: _chapters,
@@ -100,7 +101,7 @@ Widget _app(
         parseChapterContent(html ?? _html).toCacheText(),
     underlineStore: store,
     replacementStore: replacementStore,
-  ),
+  )),
 );
 
 /// Long-presses the paragraph carrying `idx` and opens the action sheet.

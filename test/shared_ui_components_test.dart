@@ -1,6 +1,6 @@
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fqapp/services/app_theme.dart';
+import 'package:fqapp/ui/core/theme/app_theme.dart';
 import 'package:fqapp/widgets/home/home_back_button.dart';
 import 'package:fqapp/widgets/home/home_chip.dart';
 import 'package:fqapp/widgets/home/home_design.dart';

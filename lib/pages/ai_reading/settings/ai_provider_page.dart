@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/routes.dart';
 import '../../../services/ai_reading/ai_client.dart';
 import '../../../services/ai_reading/ai_credentials.dart';
 import '../../../services/ai_reading/ai_models.dart';
@@ -26,8 +27,9 @@ class _AiProviderPageState extends State<AiProviderPage> {
   final _settings = AiSettingsStore.instance;
 
   Future<void> _edit(AiProviderProfile? profile) async {
-    await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => _ProviderEditPage(profile: profile)),
+    await context.pushPage<bool>(
+      AppRoutes.aiProviderEdit,
+      AiProviderEditPage(profile: profile),
     );
   }
 
@@ -86,16 +88,16 @@ class _AiProviderPageState extends State<AiProviderPage> {
   }
 }
 
-class _ProviderEditPage extends StatefulWidget {
-  const _ProviderEditPage({this.profile});
+class AiProviderEditPage extends StatefulWidget {
+  const AiProviderEditPage({super.key, this.profile});
 
   final AiProviderProfile? profile;
 
   @override
-  State<_ProviderEditPage> createState() => _ProviderEditPageState();
+  State<AiProviderEditPage> createState() => _AiProviderEditPageState();
 }
 
-class _ProviderEditPageState extends State<_ProviderEditPage> {
+class _AiProviderEditPageState extends State<AiProviderEditPage> {
   final _settings = AiSettingsStore.instance;
   final _credentials = AiCredentialStore.instance;
 

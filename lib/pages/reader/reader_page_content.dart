@@ -43,7 +43,10 @@ extension _ReaderPageContent on _ReaderPageState {
       builder: (context, constraints) {
         final layout = _prepareLayout(constraints);
         final scope = _marksScopeFor(preset, layout);
-        return GestureDetector(
+        return Semantics(
+          label: '正文',
+          hint: _controlsVisible ? '轻点收起菜单' : '轻点两侧翻页，轻点中间呼出菜单',
+          child: GestureDetector(
           key: const ValueKey('reader-page-surface'),
           behavior: HitTestBehavior.translucent,
           onTapUp: (details) {
@@ -58,7 +61,7 @@ extension _ReaderPageContent on _ReaderPageState {
               _marksScope!.consumeMarkTap = false;
               return;
             }
-            if (_autoTurnTimer != null) {
+            if (_autoTurn.active) {
               _stopAutoTurn();
             } else if (_controlsVisible) {
               _toggleControls();
@@ -113,6 +116,7 @@ extension _ReaderPageContent on _ReaderPageState {
               ..._selectionHandles(scope),
               ?_selectionBar(preset, windowPadding, constraints.biggest),
             ],
+          ),
           ),
         );
       },

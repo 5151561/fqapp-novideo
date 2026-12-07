@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/providers.dart';
 import '../app/router.dart';
 import '../models/media_item.dart';
 import '../models/reading_stats.dart';
@@ -19,16 +21,25 @@ import '../widgets/mine/classic_mine_top_books.dart';
 import '../widgets/mine/fanqie_account_card.dart';
 import '../widgets/tablet_layout.dart';
 import 'detail_page.dart';
-import 'settings_page.dart';
 
-class MinePage extends StatefulWidget {
+class MinePage extends ConsumerStatefulWidget {
   const MinePage({super.key});
 
   @override
-  State<MinePage> createState() => _MinePageState();
+  ConsumerState<MinePage> createState() => _MinePageState();
 }
 
-class _MinePageState extends State<MinePage> {
+class _MinePageState extends ConsumerState<MinePage> {
+  // Dependencies are resolved once, while the element is mounted: `ref` must
+  // not be touched from dispose() or after an await that outlives the page.
+  late final LibraryStore _libraryStore;
+
+  @override
+  void initState() {
+    super.initState();
+    _libraryStore = ref.read(libraryStoreProvider);
+  }
+
   ReadingStats _stats = ReadingStats.empty;
   Listenable? _historyChanges;
   Listenable? _readTimeChanges;
@@ -37,7 +48,7 @@ class _MinePageState extends State<MinePage> {
   bool _storeDirty = true;
 
   void _bindStore() {
-    final store = LibraryStore.instance;
+    final store = _libraryStore;
     if (_historyChanges != null || !store.isInitialized) return;
     _historyChanges = store.historyListenable..addListener(_scheduleReload);
     _readTimeChanges = store.readTimeListenable..addListener(_scheduleReload);
@@ -68,7 +79,7 @@ class _MinePageState extends State<MinePage> {
   void _reload() {
     if (!mounted || !_visible) return;
     _reloadTimer?.cancel();
-    final store = LibraryStore.instance;
+    final store = _libraryStore;
     if (!store.isInitialized) return;
     _storeDirty = false;
     setState(
@@ -89,15 +100,7 @@ class _MinePageState extends State<MinePage> {
   }
 
   void _openSettings(BuildContext context) {
-    final router = GoRouter.maybeOf(context);
-    if (router != null) {
-      router.push(AppRoutes.settings);
-      return;
-    }
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
-    );
+    context.push<void>(AppRoutes.settings);
   }
 
   void _openEntry(Map<String, dynamic> entry) => openBookDetail(

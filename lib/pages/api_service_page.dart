@@ -13,8 +13,12 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/providers.dart';
+import '../app/routes.dart';
 import '../services/backend_service.dart';
 import '../services/lan_share_preferences.dart';
 import '../widgets/home/home_design.dart';
@@ -22,7 +26,6 @@ import '../widgets/settings/settings_adaptive.dart';
 import '../widgets/settings/settings_archive_page.dart';
 import '../widgets/settings/settings_widgets.dart';
 import '../widgets/wenku/wenku_ui.dart';
-import 'log_viewer_page.dart';
 
 /// Local API service console.
 ///
@@ -33,14 +36,19 @@ import 'log_viewer_page.dart';
 /// Deliberately short. Three things matter here — is it running, what address
 /// do I paste elsewhere, and let me check that address actually answers. The
 /// endpoint list is a reference, so it stays collapsed until asked for.
-class ApiServicePage extends StatefulWidget {
+class ApiServicePage extends ConsumerStatefulWidget {
   const ApiServicePage({super.key});
 
   @override
-  State<ApiServicePage> createState() => _ApiServicePageState();
+  ConsumerState<ApiServicePage> createState() => _ApiServicePageState();
 }
 
-class _ApiServicePageState extends State<ApiServicePage> {
+class _ApiServicePageState extends ConsumerState<ApiServicePage> {
+  // Dependencies are resolved once, while the element is mounted: `ref` must
+  // not be touched from dispose() or after an await that outlives the page.
+  late final LanSharePreferences _lanSharePreferences;
+  late final BackendService _backendService;
+
   String _status = '';
   bool _checking = false;
   bool _switching = false;
@@ -69,13 +77,15 @@ class _ApiServicePageState extends State<ApiServicePage> {
   @override
   void initState() {
     super.initState();
+    _lanSharePreferences = ref.read(lanSharePreferencesProvider);
+    _backendService = ref.read(backendServiceProvider);
     _loadShareState();
     _refresh();
   }
 
   Future<void> _loadShareState() async {
-    await LanSharePreferences.instance.load();
-    final enabled = LanSharePreferences.instance.enabled.value;
+    await _lanSharePreferences.load();
+    final enabled = _lanSharePreferences.enabled.value;
     final addresses = enabled ? await _detectLanAddresses() : const <String>[];
     if (!mounted) return;
     setState(() {
@@ -120,7 +130,7 @@ class _ApiServicePageState extends State<ApiServicePage> {
   }
 
   String get _base {
-    final base = BackendService.instance.baseUrl;
+    final base = _backendService.baseUrl;
     return base.endsWith('/') ? base.substring(0, base.length - 1) : base;
   }
 
@@ -143,8 +153,8 @@ class _ApiServicePageState extends State<ApiServicePage> {
     int? devices;
     var ok = false;
     try {
-      final base = BackendService.instance.baseUrl;
-      final response = await BackendService.instance.transport.send(
+      final base = _backendService.baseUrl;
+      final response = await _backendService.transport.send(
         'GET',
         Uri.parse('$base/health'),
         timeout: const Duration(seconds: 3),
@@ -181,8 +191,8 @@ class _ApiServicePageState extends State<ApiServicePage> {
     String result;
     var ok = false;
     try {
-      final base = BackendService.instance.baseUrl;
-      final response = await BackendService.instance.transport.send(
+      final base = _backendService.baseUrl;
+      final response = await _backendService.transport.send(
         'GET',
         Uri.parse('$base/health'),
         timeout: const Duration(seconds: 5),
@@ -225,9 +235,9 @@ class _ApiServicePageState extends State<ApiServicePage> {
     }
     if (!mounted) return;
     setState(() => _switching = true);
-    await LanSharePreferences.instance.setEnabled(value);
+    await _lanSharePreferences.setEnabled(value);
     try {
-      await BackendService.instance.restartForListenMode();
+      await _backendService.restartForListenMode();
     } catch (_) {
       // The status row below reports it after the refresh.
     }
@@ -463,10 +473,7 @@ class _ApiServicePageState extends State<ApiServicePage> {
               classicDividers: false,
               children: [
                 InkWell(
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(builder: (_) => const LogViewerPage()),
-                  ),
+                  onTap: () => context.push<void>(AppRoutes.logs),
                   borderRadius: BorderRadius.circular(8),
                   child: Padding(
                     padding: const EdgeInsets.all(16),

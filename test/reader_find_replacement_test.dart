@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/text_replacement_rule.dart';
@@ -92,7 +93,7 @@ void main() {
               child: child!,
             ),
           ),
-          home: ReaderPage(
+          home: ProviderScope(child: ReaderPage(
             bookId: bookId,
             title: '查找替换回归',
             chapters: [Chapter(itemId: 'a', title: title, volumeName: '')],
@@ -105,7 +106,7 @@ void main() {
             replacementStore: replacements,
             replacementEngine: engine,
             bookmarkStore: marks,
-          ),
+          )),
         ),
       );
       await tester.pumpAndSettle();

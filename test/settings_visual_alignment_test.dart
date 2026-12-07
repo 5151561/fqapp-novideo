@@ -3,12 +3,13 @@ import 'package:fqapp/pages/about_page.dart';
 import 'package:fqapp/pages/api_service_page.dart';
 import 'package:fqapp/pages/library_backup_page.dart';
 import 'package:fqapp/pages/settings_page.dart';
-import 'package:fqapp/services/app_theme.dart';
+import 'package:fqapp/ui/core/theme/app_theme.dart';
 import 'package:fqapp/widgets/settings/settings_archive_page.dart';
 import 'package:fqapp/widgets/settings/settings_widgets.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/routed_app.dart';
 
 /// 设置与「我的」的 Wenku8 档案化收敛：首页是 ArchiveMasthead + 分类
 /// FeatureEntry，分类页是 ArchiveFeaturePage + ContentPanel，控制件走
@@ -25,7 +26,7 @@ void main() {
 
   Future<void> pumpSettings(WidgetTester tester) async {
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         theme: AppTheme.createTheme(Brightness.light),
         home: const SettingsPage(),
       ),
@@ -139,7 +140,7 @@ void main() {
 
   testWidgets('本地接口状态点走主题前景色，局域网开关走玻璃开关', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         theme: AppTheme.createTheme(Brightness.light),
         home: const ApiServicePage(),
       ),
@@ -170,7 +171,7 @@ void main() {
 
   testWidgets('设置主页被 push 时提供返回键', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         theme: AppTheme.createTheme(Brightness.light),
         home: Builder(
           builder: (context) => Scaffold(
@@ -199,7 +200,7 @@ void main() {
 
   testWidgets('局域网共享在确认前不乐观打开', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         theme: AppTheme.createTheme(Brightness.light),
         home: const ApiServicePage(),
       ),
@@ -249,7 +250,7 @@ void main() {
 
   testWidgets('备份与导入页改用档案分区与面板', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         theme: AppTheme.createTheme(Brightness.light),
         home: const LibraryBackupPage(),
       ),

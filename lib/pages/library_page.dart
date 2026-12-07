@@ -4,9 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/providers.dart';
+import '../app/routes.dart';
 import '../data/repositories/repositories.dart';
 import '../models/media_item.dart';
 import '../models/shelf_categories.dart';
@@ -43,7 +45,6 @@ import 'cached_book_reader.dart';
 import 'detail_page.dart';
 import 'library_cached_view.dart';
 import 'reader_page.dart';
-import 'search_page.dart';
 
 part 'library_classic_chrome.dart';
 part 'library_classic_views.dart';

@@ -6,9 +6,9 @@ import 'package:fqapp/pages/author_page.dart';
 import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/pages/shuqi_detail_page.dart';
-import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
+import 'package:fqapp/ui/core/theme/app_theme.dart';
 import 'package:fqapp/widgets/detail/detail_archive.dart';
 import 'package:fqapp/widgets/home/home_back_button.dart';
 import 'package:fqapp/widgets/home/home_media_card.dart';
@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
+import 'support/routed_app.dart';
 
 /// Classic 书旗 detail and author home (PR #292 task D).
 ///
@@ -307,7 +308,6 @@ void main() {
     testWidgets('a work opens the shared book detail route', (tester) async {
       final observer = _RouteObserver();
       await _pumpAuthor(tester, observer: observer);
-      final context = tester.element(find.byType(AuthorPage));
 
       await tester.tap(
         find.byKey(const ValueKey('author_work_7676082357077543960')),
@@ -315,8 +315,8 @@ void main() {
       await tester.idle();
       await tester.pump();
       final route = observer.lastRoute;
-      expect(route, isA<MaterialPageRoute<void>>());
-      final pushed = (route! as MaterialPageRoute).builder(context);
+      expect(route, isA<PageRoute<dynamic>>());
+      final pushed = topRoutedPage(tester);
       expect(pushed, isA<DetailPage>());
       expect(
         (pushed as DetailPage).item.id,
@@ -345,7 +345,7 @@ Widget _host({
   required Widget home,
   Brightness brightness = Brightness.light,
   List<NavigatorObserver> observers = const [],
-}) => MaterialApp(
+}) => RoutedTestApp(
   navigatorObservers: observers,
   theme: AppTheme.createTheme(brightness),
   home: home,

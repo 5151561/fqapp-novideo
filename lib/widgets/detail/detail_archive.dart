@@ -28,7 +28,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/book_detail.dart';
 import '../../models/media_item.dart';
-import '../../services/app_style_tokens.dart';
+import '../../ui/core/theme/app_style_tokens.dart';
 import '../copyable_text.dart';
 import '../home/home_media_card.dart';
 import '../wenku/wenku_ui.dart';

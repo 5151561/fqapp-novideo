@@ -1,4 +1,5 @@
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/chapter_ideas.dart';
@@ -54,19 +55,21 @@ Future<void> _openPanel(WidgetTester tester, ReaderThemePreset preset) async {
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
     MaterialApp(
-      home: ReaderPage(
-        bookId: 'book',
-        title: '测试书',
-        chapters: _chapters,
-        startIndex: 0,
-        readerStore: MemoryReaderStore(),
-        // Injected so the reader neither touches Hive nor fetches ideas itself.
-        chapterCache: MemoryChapterCache(),
-        chapterLoader: (_) async => parseChapterContent(_html).toCacheText(),
-        ideasLoader: (_) async => _ideas(),
-        commentResolver: (_, _, _) async => const BookCommentPage(
-          comments: [BookComment(id: 'a1', text: '第一段的段评')],
-          totalCount: 12,
+      home: ProviderScope(
+        child: ReaderPage(
+          bookId: 'book',
+          title: '测试书',
+          chapters: _chapters,
+          startIndex: 0,
+          readerStore: MemoryReaderStore(),
+          // Injected so the reader neither touches Hive nor fetches ideas itself.
+          chapterCache: MemoryChapterCache(),
+          chapterLoader: (_) async => parseChapterContent(_html).toCacheText(),
+          ideasLoader: (_) async => _ideas(),
+          commentResolver: (_, _, _) async => const BookCommentPage(
+            comments: [BookComment(id: 'a1', text: '第一段的段评')],
+            totalCount: 12,
+          ),
         ),
       ),
     ),

@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/detail_page.dart';
@@ -28,33 +29,35 @@ void main() {
         final cache = MemoryChapterCache();
         await tester.pumpWidget(
           MaterialApp(
-            home: DetailPage(
-              item: MediaItem(
-                id: 'book',
-                title: '缓存范围测试',
-                cover: '',
-                author: '',
-                badge: '',
-                ep: '',
-                kind: 'book',
+            home: ProviderScope(
+              child: DetailPage(
+                item: MediaItem(
+                  id: 'book',
+                  title: '缓存范围测试',
+                  cover: '',
+                  author: '',
+                  badge: '',
+                  ep: '',
+                  kind: 'book',
+                ),
+                detailLoader: (_, {String tab = '小说'}) async => {},
+                directoryLoader: (_, {String tab = '小说'}) async => [chapters],
+                readerStore: MemoryReaderStore(
+                  entry: scenario.resume == null
+                      ? null
+                      : {
+                          'id': 'book',
+                          'kind': 'book',
+                          'chapterId': 'chapter-${scenario.resume}',
+                          'episode': scenario.resume,
+                        },
+                ),
+                chapterCache: cache,
+                chapterLoader: (chapter) async => ChapterContent.fromPlainText(
+                  '正文${chapter.itemId}',
+                  illustrationsChecked: true,
+                ).toCacheText(),
               ),
-              detailLoader: (_, {String tab = '小说'}) async => {},
-              directoryLoader: (_, {String tab = '小说'}) async => [chapters],
-              readerStore: MemoryReaderStore(
-                entry: scenario.resume == null
-                    ? null
-                    : {
-                        'id': 'book',
-                        'kind': 'book',
-                        'chapterId': 'chapter-${scenario.resume}',
-                        'episode': scenario.resume,
-                      },
-              ),
-              chapterCache: cache,
-              chapterLoader: (chapter) async => ChapterContent.fromPlainText(
-                '正文${chapter.itemId}',
-                illustrationsChecked: true,
-              ).toCacheText(),
             ),
           ),
         );

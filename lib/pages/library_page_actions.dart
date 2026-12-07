@@ -101,10 +101,7 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
   }
 
   void _openSearch() {
-    Navigator.push(
-      context,
-      SearchRoute.open<void>(context, builder: (_) => const SearchPage()),
-    );
+    context.push<void>(AppRoutes.search);
   }
 
   Future<void> _open(MediaItem item, {bool importedResume = false}) async {
@@ -144,16 +141,11 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     if (item.source == ShelfIdentity.fanqie && await _openCached(item)) return;
     if (!mounted) return;
     if (importedResume) {
-      await Navigator.push(
-        context,
-        MaterialPageRoute<void>(
-          builder: (_) => DetailPage(
+      await context.pushPage<void>(AppRoutes.detail, DetailPage(
             item: item,
             readerStore: widget.readerStore,
             autoOpenReader: true,
-          ),
-        ),
-      );
+          ));
       return;
     }
     await openBookDetail(context, item, entry: BookOpenEntry.shelf);
@@ -181,10 +173,7 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
           ? episode.toInt().clamp(0, book.chapters.length - 1).toInt()
           : 0;
     }
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => ReaderPage(
+    await context.pushPage<void>(AppRoutes.reader, ReaderPage(
           bookId: book.id,
           title: book.title,
           chapters: book.chapters,
@@ -193,9 +182,7 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
           readerStore: readerStore,
           chapterLoader: (chapter) =>
               _viewModel.loadImportedChapterText(book.id, chapter.itemId),
-        ),
-      ),
-    );
+        ));
   }
 
   Future<bool> _openCached(MediaItem item) async {

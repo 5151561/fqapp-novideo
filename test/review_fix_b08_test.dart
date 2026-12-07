@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/chapter_ideas.dart';
@@ -22,24 +23,26 @@ Widget _app({
   ChapterIdeasLoader? ideasLoader,
   ParagraphCommentResolver? commentResolver,
 }) => MaterialApp(
-  home: ReaderPage(
-    bookId: 'reader-test',
-    title: title,
-    chapters: [
-      for (var i = 0; i < chapterCount; i++)
-        Chapter(
-          itemId: 'c${i + 1}',
-          title: i == 0 ? chapterTitle : '第 ${i + 1} 章',
-          volumeName: '正文',
-        ),
-    ],
-    startIndex: 0,
-    readerStore: MemoryReaderStore(),
-    chapterCache: MemoryChapterCache(),
-    chapterLoader: loader ?? (chapter) async => text,
-    ideasLoader: ideasLoader,
-    commentResolver: commentResolver,
-    imageProviderFactory: (image) => MemoryImage(base64Decode(_pixelPng)),
+  home: ProviderScope(
+    child: ReaderPage(
+      bookId: 'reader-test',
+      title: title,
+      chapters: [
+        for (var i = 0; i < chapterCount; i++)
+          Chapter(
+            itemId: 'c${i + 1}',
+            title: i == 0 ? chapterTitle : '第 ${i + 1} 章',
+            volumeName: '正文',
+          ),
+      ],
+      startIndex: 0,
+      readerStore: MemoryReaderStore(),
+      chapterCache: MemoryChapterCache(),
+      chapterLoader: loader ?? (chapter) async => text,
+      ideasLoader: ideasLoader,
+      commentResolver: commentResolver,
+      imageProviderFactory: (image) => MemoryImage(base64Decode(_pixelPng)),
+    ),
   ),
 );
 

@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/cached_books_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
-import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
+import 'package:fqapp/ui/core/theme/app_theme.dart';
 import 'package:fqapp/widgets/cache/cache_page_widgets.dart';
 import 'package:fqapp/widgets/home/home_design.dart';
 import 'package:fqapp/widgets/settings/settings_widgets.dart';
@@ -16,12 +16,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/app_ui_host.dart';
 import 'support/fakes.dart';
+import 'support/routed_app.dart';
 
 void main() {
   testWidgets('缓存页标题与设置入口使用同一名称', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         home: CachedBooksPage(
           cacheStore: _ManagedMemoryCache(),
           readerStore: MemoryReaderStore(),
@@ -52,7 +53,7 @@ void main() {
       text: '缓存正文',
     );
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         theme: AppTheme.createTheme(Brightness.light),
         home: CachedBooksPage(
           cacheStore: cache,
@@ -86,7 +87,7 @@ void main() {
       text: '缓存正文',
     );
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         home: CachedBooksPage(
           cacheStore: cache,
           readerStore: MemoryReaderStore(),
@@ -119,7 +120,7 @@ void main() {
       text: '缓存正文',
     );
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         home: CachedBooksPage(cacheStore: cache, readerStore: history),
       ),
     );
@@ -174,7 +175,7 @@ void main() {
           ? _UnreadableHistoryStore()
           : MemoryReaderStore(entry: scenario.saved);
       await tester.pumpWidget(
-        MaterialApp(
+        RoutedTestApp(
           home: CachedBooksPage(cacheStore: cache, readerStore: history),
         ),
       );
@@ -214,7 +215,7 @@ void main() {
         },
       );
       await tester.pumpWidget(
-        MaterialApp(
+        RoutedTestApp(
           home: CachedBooksPage(cacheStore: cache, readerStore: history),
         ),
       );

@@ -1,5 +1,7 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/routes.dart';
 import '../../../models/media_item.dart';
 import '../../../services/ai_reading/ai_controller.dart';
 import '../../../services/ai_reading/ai_feedback.dart';
@@ -14,7 +16,6 @@ import '../feedback/ai_feedback_manage_page.dart';
 import 'ai_local_rebind_page.dart';
 import 'ai_prompt_candidate_page.dart';
 import 'ai_prompt_editor_page.dart';
-import 'ai_settings_page.dart';
 import 'ai_settings_widgets.dart';
 import 'ai_trial_page.dart';
 import 'ai_usage_page.dart';
@@ -290,13 +291,12 @@ class _AiBookSettingsPageState extends State<AiBookSettingsPage> {
     if (!mounted) return;
     switch (choice) {
       case 'edit':
-        final text = await Navigator.of(context).push<String>(
-          MaterialPageRoute(
-            builder: (_) => AiPromptEditorPage(
-              title: '编辑本书提示词',
-              hint: '写入本书覆写，不影响其他书',
-              initial: resolved.text,
-            ),
+        final text = await context.pushPage<String>(
+          AppRoutes.aiPromptEditor,
+          AiPromptEditorPage(
+            title: '编辑本书提示词',
+            hint: '写入本书覆写，不影响其他书',
+            initial: resolved.text,
           ),
         );
         if (text == null || !mounted) return;
@@ -517,9 +517,7 @@ class _AiBookSettingsPageState extends State<AiBookSettingsPage> {
             IconButton(
               tooltip: '全局 AI 阅读优化',
               icon: const Icon(Icons.tune_outlined),
-              onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(builder: (_) => const AiSettingsPage()),
-              ),
+              onPressed: () => context.push<void>(AppRoutes.aiSettings),
             ),
           ],
           body: ListView(
@@ -633,13 +631,12 @@ class _AiBookSettingsPageState extends State<AiBookSettingsPage> {
                     value:
                         '${aiFormatTokens(_settings.global.bookTokenLimit)} tokens / '
                         '${_settings.global.bookRequestLimit} 次',
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        builder: (_) => AiUsagePage(
-                          bookId: widget.bookId,
-                          title: widget.title,
-                          includeBook: true,
-                        ),
+                    onTap: () => context.pushPage<void>(
+                      AppRoutes.aiUsage,
+                      AiUsagePage(
+                        bookId: widget.bookId,
+                        title: widget.title,
+                        includeBook: true,
                       ),
                     ),
                   ),
@@ -657,12 +654,11 @@ class _AiBookSettingsPageState extends State<AiBookSettingsPage> {
                         ? '统计中'
                         : '$_activeCases 条，$_activeProtections 条保护',
                     onTap: () async {
-                      await Navigator.of(context).push<void>(
-                        MaterialPageRoute(
-                          builder: (_) => AiFeedbackManagePage(
-                            bookId: widget.bookId,
-                            bookTitle: widget.title,
-                          ),
+                      await context.pushPage<void>(
+                        AppRoutes.aiFeedbackManage,
+                        AiFeedbackManagePage(
+                          bookId: widget.bookId,
+                          bookTitle: widget.title,
                         ),
                       );
                       if (!mounted) return;
@@ -673,12 +669,11 @@ class _AiBookSettingsPageState extends State<AiBookSettingsPage> {
                     icon: Icons.science_outlined,
                     title: '提示词候选',
                     value: '查看',
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        builder: (_) => AiPromptCandidatePage(
-                          bookId: widget.bookId,
-                          title: widget.title,
-                        ),
+                    onTap: () => context.pushPage<void>(
+                      AppRoutes.aiPromptCandidate,
+                      AiPromptCandidatePage(
+                        bookId: widget.bookId,
+                        title: widget.title,
                       ),
                     ),
                   ),
@@ -686,13 +681,9 @@ class _AiBookSettingsPageState extends State<AiBookSettingsPage> {
                     icon: Icons.fact_check_outlined,
                     title: '试验结果',
                     value: '查看',
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        builder: (_) => AiTrialPage(
-                          bookId: widget.bookId,
-                          title: widget.title,
-                        ),
-                      ),
+                    onTap: () => context.pushPage<void>(
+                      AppRoutes.aiTrial,
+                      AiTrialPage(bookId: widget.bookId, title: widget.title),
                     ),
                   ),
                 ],
@@ -707,12 +698,11 @@ class _AiBookSettingsPageState extends State<AiBookSettingsPage> {
                       icon: Icons.link_outlined,
                       title: '本地书待绑定',
                       value: _statsLoading ? '检查中' : '$_pendingBindings 条',
-                      onTap: () => Navigator.of(context).push<void>(
-                        MaterialPageRoute(
-                          builder: (_) => AiLocalRebindPage(
-                            bookId: widget.bookId,
-                            title: widget.title,
-                          ),
+                      onTap: () => context.pushPage<void>(
+                        AppRoutes.aiLocalRebind,
+                        AiLocalRebindPage(
+                          bookId: widget.bookId,
+                          title: widget.title,
                         ),
                       ),
                     ),

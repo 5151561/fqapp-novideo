@@ -15,6 +15,7 @@ import '../services/haptic_preferences.dart';
 import '../services/home_continue_preferences.dart';
 import '../services/home_feed_cache.dart';
 import '../services/imported_book_store.dart';
+import '../services/lan_share_preferences.dart';
 import '../services/library_store.dart';
 import '../services/rank_cache.dart';
 import '../services/reader_bookmark_store.dart';
@@ -102,6 +103,10 @@ final tabletPreferencesProvider = Provider<TabletPreferences>(
 
 final hapticPreferencesProvider = Provider<HapticPreferences>(
   (ref) => HapticPreferences.instance,
+);
+
+final lanSharePreferencesProvider = Provider<LanSharePreferences>(
+  (ref) => LanSharePreferences.instance,
 );
 
 final searchHistoryStoreProvider = Provider<SearchHistoryRepository>(

@@ -7,7 +7,6 @@ import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/library_cached_view.dart';
 import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
-import 'package:fqapp/services/app_style_tokens.dart';
 import 'package:fqapp/services/cached_library.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/library_store.dart';
@@ -17,6 +16,7 @@ import 'package:fqapp/services/secure_key_provider.dart';
 import 'package:fqapp/services/shelf_group_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
+import 'package:fqapp/ui/core/theme/app_style_tokens.dart';
 import 'package:fqapp/widgets/home/home_chip.dart';
 import 'package:fqapp/widgets/shelf/shelf_kind_filter.dart';
 import 'package:fqapp/widgets/tab_swipe_area.dart';
@@ -24,6 +24,7 @@ import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
+import 'support/routed_app.dart';
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
@@ -120,7 +121,7 @@ void main() {
   Widget app({
     VoidCallback? browse,
     NavigatorObserver? observer,
-  }) => MaterialApp(
+  }) => RoutedTestApp(
     navigatorObservers: [?observer],
     theme: ThemeData(extensions: const [AppStyleTokens()]),
     home: ProviderScope(child: LibraryPage(

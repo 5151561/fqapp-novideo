@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../services/app_style_tokens.dart';
-import '../../services/app_theme.dart';
+import '../../ui/core/theme/app_style_tokens.dart';
+import '../../ui/core/theme/app_theme.dart';
 import 'src/performance_preferences.dart';
 import 'wenku_archive.dart';
 

@@ -92,20 +92,76 @@ Android WebView 由用户本人完成官方手机号登录和人机验证。Cook
 ```
 novel-sound/
 ├── lib/                             # Flutter UI、模型和本地状态
-│   ├── main.dart                    # AppBootstrap + RootShell
+│   ├── main.dart                    # 入口：runZonedGuarded + ProviderScope
+│   ├── app/                         # 装配层：启动、依赖 provider、路由表
+│   ├── data/                        # 数据层：Repository 与按领域拆分的 API Service
+│   ├── ui/                          # 新结构的界面层（见下方「目录分层与迁移边界」）
+│   │   ├── core/                    # 跨功能的界面基础：主题、墨水屏组件、帧耗时诊断
+│   │   └── features/                # 按功能分包：view_models/ 与该功能的界面逻辑
 │   ├── models/                      # 数据模型与响应解析
-│   ├── pages/                       # 阅读、搜索、首页等页面
-│   ├── services/                    # 请求、缓存、历史和平台服务
-│   ├── widgets/                     # 按界面分组的组件与通用组件
+│   ├── pages/                       # 旧结构的页面（逐步迁往 ui/features/）
+│   ├── services/                    # Store、偏好、同步、平台通道等非界面服务
+│   ├── widgets/                     # 旧结构的组件（逐步迁往 ui/）
 │   └── src/rust/                    # FRB 生成绑定
 ├── prebuilt/core/                   # 唯一的核心成品（Android arm64-v8a）
 ├── android/                         # Android 工程、原生插件与 JVM 测试
 ├── assets/                          # 配置示例、过滤器、图片和动画
 ├── test/                            # Flutter 测试及 Node 主机回归
+├── integration_test/                # 核心链路冒烟（设备与宿主两用，见「分层跑测试」）
 ├── scripts/                         # 构建、验证和资源生成；见 scripts/README.md
 ├── .github/workflows/               # Android APK、格式检查与发布 CI
 └── pubspec.yaml                     # Flutter 版本、依赖与资源声明
 ```
+
+### 目录分层与迁移边界
+
+`lib/` 下同时存在两套结构：旧的 `pages/ + widgets/ + services/`，以及按 Flutter 官方
+MVVM + Repository 指南组织的 `app/ + data/ + ui/`。两套并存是过渡状态，边界如下。
+
+**目标依赖方向**（只能从左往右）：`ui` / `pages` / `widgets` → `data` → `services` → `models`。
+`app/` 负责把它们装配起来，可以引用任何一层，自己不被 `data`、`services`、`models` 引用。
+
+现存的反向引用（新代码不要再加，改到这些文件时顺手理掉）：
+
+- `services/classic_shelf_layout.dart`、`services/shelf_view_store.dart`、`models/shelf_view_state.dart`
+  引用了 `widgets/` 里的版式常量（`shelf_design.dart`、`book_collection_layout.dart`）；
+- `services/api_client.dart` 作为门面引用了 `data/services/api/`；
+- `models/` 下的 `webdav_sync_document.dart`、`reading_stats.dart`、`library_backup.dart` 引用了
+  `services/` 的 Store。
+
+| 目录 | 放什么 | 不放什么 |
+| --- | --- | --- |
+| `app/` | `bootstrap.dart`（启动）、`providers.dart`（依赖 provider）、`routes.dart`（路由名）、`router.dart`（路由表） | 业务逻辑、组件 |
+| `data/repositories/` | 面向界面的数据接口与实现，组合多个 Store / API | Widget、`BuildContext` |
+| `data/services/api/` | 按领域拆分的无状态 API 调用 | 缓存策略、界面状态 |
+| `services/` | Hive Store、偏好、同步、平台通道、纯算法 | 任何 `Widget`、主题、带 `BuildContext` 的动作 |
+| `ui/core/` | 主题与样式 token、墨水屏通用组件、帧耗时诊断、外链打开 | 某一个功能独有的东西 |
+| `ui/features/<功能>/` | 该功能的 ViewModel / 控制器（不 import Widget，可脱离界面单测）与界面动作 | 跨功能共享的基础设施 |
+
+**新代码的规则**
+
+- 新的页面状态写成 `ui/features/<功能>/view_models/` 下的 ViewModel 或控制器，页面只负责渲染；
+  不往 `part` 文件或巨型 State mixin 里加字段。
+- 页面用 `ConsumerStatefulWidget`，依赖在 `initState` 里通过 `ref.read(xxxProvider)` 一次取齐存进
+  字段（`dispose` 和跨 `await` 之后不能再碰 `ref`）；不新增 `Xxx.instance` 直接调用，
+  测试用 `ProviderScope(overrides: [...])` 替换依赖。
+- 整页跳转一律走 `app/routes.dart` 里的路由：无参页面 `context.push(AppRoutes.x)`，需要运行时对象的
+  页面 `context.pushPage(AppRoutes.x, XxxPage(...))`。弹窗、底部面板仍用 `showDialog` /
+  `showModalBottomSheet` 与 `Navigator.pop`，它们不进路由表。
+- 带 `BuildContext` 或返回 Widget 的辅助代码不进 `services/`。
+
+**旧代码何时迁移**
+
+不做一次性搬家：改到哪个功能，就把那个功能迁过去。一个功能迁移完成的标志是页面在
+`ui/features/<功能>/` 下、状态在 ViewModel 里、不再有该功能的 `part` 文件。目前的进度：
+
+| 功能 | ViewModel / 控制器 | 页面与组件 |
+| --- | --- | --- |
+| 壳层（底部导航） | `ui/features/shell/` | 已在 `ui/features/shell/` |
+| 书架 | `ui/features/shelf/view_models/` | 仍在 `pages/library_*.dart`（4 个 part）与 `widgets/shelf/` |
+| 搜索 | `ui/features/search/view_models/` | 仍在 `pages/search_page.dart` 与 `widgets/search/` |
+| 小说阅读器 | `ui/features/novel_reader/view_models/`（外观条、墨水屏刷新、提示条、自动翻页、阅读计时、章节文本缓存、定位高亮） | 仍在 `pages/reader_page.dart`（14 个 part）与 `widgets/reader/`；章节加载、进度、选区、AI 伴读的状态还在 `reader_page_fields.dart` |
+| 详情、首页、设置、AI 设置等 | 尚无 | 仍在 `pages/` 与 `widgets/` |
 
 > **仓内核心成品**：核心库只有 Android arm64-v8a 一份，直接随仓分发，见 [prebuilt/core](prebuilt/core/)。Android Gradle 在构建时把它复制到 `jniLibs/arm64-v8a/`；APK 内不再有其它原生媒体库。
 
@@ -571,6 +627,29 @@ MuMu 实例 `0` / Android 12 / `127.0.0.1:16385`，720x1280、字体比例 1.0�
 - 脚本固定带 `--no-pub`：首次 `flutter pub get` 之后，每次运行前的依赖解析是纯启动开销。`--concurrency=N` 可提并行（默认沿用 Flutter 的 4）。
 - **收尾仍要全量**：跨模块的涟漪只有全量能兜住——例如 `dramaProvider` 复用 `HomeNotifier`，改 `home_provider.dart` 可能影响 `drama_page_test.dart` 的断言；CI 反正会全量跑，本地先跑一次（数分钟）换一个比 CI 快得多的失败反馈。
 - 套件平均单项约 0.2 秒，没有病态慢测试；耗时大头是播放器/短剧/音频侧的广度（约六成文件）。靠删测试精简省不了多少时间，还会丢掉按回归记录的防坑文档——要精简就精简跑法，不是删用例。
+
+#### 核心链路冒烟（integration_test）
+
+`integration_test/app_smoke_test.dart` 走一遍「冷启动 → 书城 → 详情 → 加入书架 → 阅读器翻页 → 返回 → 书架」。跑的是生产的 `FqApp`（真实路由、启动门、页面、仓库、解析），只换两样：`apiClientProvider` 换成接了 `integration_test/support/fake_backend.dart` 的 `ApiClient`（HTTP 层假数据：一本书、三章），Rust 核心不启动。
+
+| 跑在哪 | 命令 | 说明 |
+|---|---|---|
+| 宿主机 | `flutter test test/e2e/app_smoke_host_test.dart` | 同一份流程；宿主没有 path_provider，入口把 Hive 指到临时目录。随全量测试一起跑 |
+| 设备 | `FQAPP_DEBUG_APPLICATION_ID_SUFFIX=.debug flutter test integration_test/app_smoke_test.dart -d <device>` | 需要 API 24+ 的 arm64 Android 设备；装的是独立包名 `com.fqapp.fqapp.debug` 的调试包，用生产的本地数据初始化 |
+
+宿主机跑通只说明这条链路的 Dart 侧接得上，不代表设备验收：墨水屏刷新、音量键、Rust 核心、真实后端都不在这条用例里。
+
+**设备上必须带 `.debug` 后缀。** `flutter test` 跑完会把测试包从设备上卸掉；不带后缀时测试包的包名就是 `com.fqapp.fqapp`，设备上装着的正式版会连同书架、历史一起被卸掉（调试签名也盖不上正式签名的包）。带后缀后测试包是另一个应用，有自己的数据目录，正式版不受影响。用例开头和结束还会把假书（`FakeBackend.bookId`）从书架、阅读历史和章节缓存里清掉，以防测试包被保留下来重复跑。
+
+2026-12-07 在 Hisense HITV205N（Android 11 / API 30，arm64）上按上面的命令跑通，约 18 秒；跑完后设备上的正式版版本号与更新时间未变，测试包已被卸载。这只验证了这条链路在真机上接得通，墨水屏刷新效果、音量键翻页、Rust 核心与真实后端仍不在这条用例里。
+
+链路上的页面必须从 provider 取依赖，假后端才换得进去——哪个页面直接用 `ApiClient.instance`，它的请求就会漏到真实后端。两道检查抓这种遗漏：用例断言书城、热搜词、详情、目录、书评、正文的请求路径都落在假后端上；宿主入口另外给单例接了记录器，链路走完后记录必须为空（设备上单例走 Rust 核心，这一道查不了）。给这条链路加页面时先把它的依赖接到 `lib/app/providers.dart`。
+
+#### 无障碍基线
+
+`test/support/a11y.dart` 的 `expectAccessible` 一次检查三条准则：可点击节点有读屏标签、触控热区不小于 48×48dp、文字对比度达标。`test/a11y/guidelines_test.dart` 覆盖壳层、首页、书架、我的、设置、关于（手机 390×844 与平板 1024×768 各一遍）；阅读器、详情、搜索的用例放在各自的测试文件里。
+
+详情页和搜索结果页各有一条 `skip` 的「触控热区不小于 48dp」用例，文件里列着欠账（章节行、ID 复制、筛选 chip、搜索框图标）：这些要把版式长高才能达标。改完对应版式后把 `skip` 去掉。
 
 ---
 

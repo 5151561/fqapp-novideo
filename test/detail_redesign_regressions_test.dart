@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/detail_page.dart';
@@ -87,11 +88,13 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
-        home: DetailPage(
-          item: _book,
-          readerStore: MemoryReaderStore(),
-          detailLoader: (id, {String tab = '小说'}) async => {},
-          directoryLoader: (id, {String tab = '小说'}) => pending.future,
+        home: ProviderScope(
+          child: DetailPage(
+            item: _book,
+            readerStore: MemoryReaderStore(),
+            detailLoader: (id, {String tab = '小说'}) async => {},
+            directoryLoader: (id, {String tab = '小说'}) => pending.future,
+          ),
         ),
       ),
     );
@@ -397,24 +400,26 @@ Future<void> _pumpBook(
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
     MaterialApp(
-      home: DetailPage(
-        item: item ?? _book,
-        readerStore: store ?? MemoryReaderStore(),
-        detailLoader: (id, {String tab = '小说'}) async =>
-            detailPayload ??
-            {
-              'data': {'abstract': _description},
-            },
-        directoryLoader: (id, {String tab = '小说'}) async => [
-          List.generate(
-            146,
-            (index) => Chapter(
-              itemId: 'chapter-${index + 1}',
-              title: '第${index + 1}章 故事的另一种可能',
-              volumeName: index < 73 ? '第一卷 · 初见' : '终卷 · 星河',
+      home: ProviderScope(
+        child: DetailPage(
+          item: item ?? _book,
+          readerStore: store ?? MemoryReaderStore(),
+          detailLoader: (id, {String tab = '小说'}) async =>
+              detailPayload ??
+              {
+                'data': {'abstract': _description},
+              },
+          directoryLoader: (id, {String tab = '小说'}) async => [
+            List.generate(
+              146,
+              (index) => Chapter(
+                itemId: 'chapter-${index + 1}',
+                title: '第${index + 1}章 故事的另一种可能',
+                volumeName: index < 73 ? '第一卷 · 初见' : '终卷 · 星河',
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );

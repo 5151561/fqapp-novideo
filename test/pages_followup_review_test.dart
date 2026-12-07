@@ -85,7 +85,7 @@ void main() {
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
     await tester.pumpWidget(
       MaterialApp(
-        home: ReaderPage(
+        home: ProviderScope(child: ReaderPage(
           bookId: 'directory',
           title: '目录测试',
           chapters: [
@@ -96,7 +96,7 @@ void main() {
           readerStore: MemoryReaderStore(),
           chapterCache: MemoryChapterCache(),
           chapterLoader: (_) async => '用于核查软键盘遮挡的正文。',
-        ),
+        )),
       ),
     );
     await _flush(tester);

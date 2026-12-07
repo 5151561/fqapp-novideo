@@ -1,19 +1,21 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/providers.dart';
+import '../app/routes.dart';
 import '../models/home_cell.dart';
 import '../models/media_item.dart';
 import '../models/search_discovery.dart';
 import '../services/app_log.dart';
 import '../services/book_open_preferences.dart';
 import '../services/chapter_cache_store.dart';
-import '../services/frame_stats.dart';
 import '../services/home_continue_preferences.dart';
 import '../services/home_page_affinity.dart';
 import '../services/library_store.dart';
+import '../ui/core/diagnostics/frame_stats.dart';
 import '../ui/features/shell/shell_visibility.dart';
 import '../widgets/home/classic_home_feed_states.dart';
 import '../widgets/home/classic_home_skeleton.dart';
@@ -28,11 +30,8 @@ import '../widgets/home/home_tab_bar.dart';
 import '../widgets/home/ugc_story_feed.dart';
 import '../widgets/tab_swipe_area.dart';
 import 'cached_book_reader.dart';
-import 'category_page.dart';
 import 'detail_page.dart';
 import 'home_provider.dart';
-import 'rank_page.dart';
-import 'search_page.dart';
 
 /// 书城首页：以书为主的书架。
 ///
@@ -83,6 +82,11 @@ class HomePage extends ConsumerStatefulWidget {
 }
 
 class _HomePageState extends ConsumerState<HomePage> {
+  // Dependencies are resolved once, while the element is mounted: `ref` must
+  // not be touched from dispose() or after an await that outlives the page.
+  late final LibraryStore _libraryStore;
+  late final HomeContinuePreferences _homeContinuePreferences;
+
   final Map<int, ScrollController> _tabScrolls = {};
   final Map<int, HomeState> _tabStates = {};
   ScrollPosition? _externalPosition;
@@ -206,16 +210,18 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   void initState() {
     super.initState();
-    final store = LibraryStore.instance;
+    _libraryStore = ref.read(libraryStoreProvider);
+    _homeContinuePreferences = ref.read(homeContinuePreferencesProvider);
+    final store = _libraryStore;
     if (store.isInitialized) {
       _historyListenable = store.historyListenable
         ..addListener(_onLocalDataChanged);
     }
     // 关闭「继续阅读」是个持久化开关，加载完成后要重画这一行。
-    HomeContinuePreferences.instance.dismissedId.addListener(
+    _homeContinuePreferences.dismissedId.addListener(
       _onLocalDataChanged,
     );
-    unawaited(HomeContinuePreferences.instance.load());
+    unawaited(_homeContinuePreferences.load());
     // listenManual 而不是 watch：切 tab 只动定时器，不重建整页。订阅随 State
     // 一起释放。
     ref.listenManual<int?>(
@@ -290,7 +296,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   void dispose() {
     _loadMoreTimer?.cancel();
     _historyListenable?.removeListener(_onLocalDataChanged);
-    HomeContinuePreferences.instance.dismissedId.removeListener(
+    _homeContinuePreferences.dismissedId.removeListener(
       _onLocalDataChanged,
     );
     if (_externalPosition != null) {
@@ -623,14 +629,14 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (state.tabIndex != 0) return null;
     final now = latestReadingNow();
     if (now == null) return null;
-    return HomeContinuePreferences.instance.isDismissed(now.item) ? null : now;
+    return _homeContinuePreferences.isDismissed(now.item) ? null : now;
   }
 
   Widget _continueRow(ReadingNow now) => SliverToBoxAdapter(
     child: HomeContinueRow(
       now: now,
       onOpen: () => _resumeItem(now.item),
-      onDismiss: () => HomeContinuePreferences.instance.dismiss(now.item),
+      onDismiss: () => _homeContinuePreferences.dismiss(now.item),
     ),
   );
 
@@ -847,20 +853,14 @@ class _HomePageState extends ConsumerState<HomePage> {
       SliverToBoxAdapter(child: SizedBox(height: homeBottomClearance(context)));
 
   void _openSearch() {
-    Navigator.push(
-      context,
-      SearchRoute.open<void>(context, builder: (_) => const SearchPage()),
-    );
+    context.push<void>(AppRoutes.search);
   }
 
   /// 官方搜索行右上角的「分类」入口（`alx.xml` `i_y`）。官方点它走
   /// `turnToCategoryTab` → `//category` 路由（`BookCategoryActivity` →
   /// `KmpCategoryFragment`）；这里打开同结构的分类页。
   void _openCategory() {
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(builder: (_) => const CategoryPage()),
-    );
+    context.push<void>(AppRoutes.category);
   }
 
   /// The rank board. Its catalogue (and the rank id the entries endpoint needs)
@@ -869,10 +869,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// Note: 榜单目录与 rank_id 的来源 — 见
   /// .agents/notes/implemented/feature/2026-09-11-discovery-pages.md
   void _openRanks() {
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(builder: (_) => const RankPage()),
-    );
+    context.push<void>(AppRoutes.rank);
   }
 
   /// Reloads the homepage rank preview for one board.

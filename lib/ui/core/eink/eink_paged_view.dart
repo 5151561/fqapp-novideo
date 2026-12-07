@@ -13,7 +13,7 @@ typedef EinkPagedItemBuilder<T> =
 /// Crisp high-contrast pure B&W bottom control bar for discrete E-Ink paging.
 ///
 /// Renders a `#FFFFFF` surface with a `1.0dp` solid black top border, large
-/// 44dp+ tap targets for `上一页` / `下一页`, a `第 X / Y 页` indicator, and an
+/// 48dp+ tap targets for `上一页` / `下一页`, a `第 X / Y 页` indicator, and an
 /// optional [trailing] action (e.g. manual `全刷` or `刷新`).
 ///
 /// Enabled buttons use solid black fill with white ink; disabled buttons use a
@@ -164,7 +164,7 @@ class _EinkPagerButton extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onPressed,
         child: Container(
-          constraints: const BoxConstraints(minWidth: 76, minHeight: 44),
+          constraints: const BoxConstraints(minWidth: 76, minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             color: background,

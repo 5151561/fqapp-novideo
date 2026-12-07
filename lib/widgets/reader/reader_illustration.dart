@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/routes.dart';
 import '../../services/chapter_text_formatter.dart';
 import '../../services/poster_cache.dart';
 import 'eink_image_provider.dart';
@@ -128,45 +129,13 @@ class _ReaderIllustrationState extends State<ReaderIllustration> {
     _restartLoadTimer();
   }
 
-  void _open() {
-    final navigator = Navigator.of(context);
-    final image = widget.image;
-    final factory = widget.providerFactory;
-    // 墨水屏：查看器也用白底黑字，黑底在墨水屏上是大块反色残影。
-    const chrome = Colors.white;
-    const onChrome = Colors.black;
-    navigator.push<void>(
-      MaterialPageRoute(
-        builder: (_) => Scaffold(
-          backgroundColor: chrome,
-          appBar: AppBar(
-            backgroundColor: chrome,
-            foregroundColor: onChrome,
-            title: const Text('插图', style: TextStyle(color: onChrome)),
-            leading: IconButton(
-              tooltip: '关闭插图',
-              onPressed: () => navigator.pop(),
-              icon: const Icon(LucideIcons.x, color: onChrome),
-            ),
-          ),
-          body: SafeArea(
-            child: InteractiveViewer(
-              key: const ValueKey('reader-illustration-viewer'),
-              minScale: 1,
-              maxScale: 5,
-              child: SizedBox.expand(
-                child: ReaderIllustration(
-                  image: image,
-                  providerFactory: factory,
-                  allowFullscreen: false,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  void _open() => context.pushPage<void>(
+    AppRoutes.imageViewer,
+    _IllustrationViewer(
+      image: widget.image,
+      providerFactory: widget.providerFactory,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -233,6 +202,43 @@ class _ReaderIllustrationState extends State<ReaderIllustration> {
                   label: Text(_retrying ? '正在重试' : '重试插图'),
                 ),
             ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// 全屏查看一张插图。墨水屏：白底黑字，黑底在墨水屏上是大块反色残影。
+class _IllustrationViewer extends StatelessWidget {
+  const _IllustrationViewer({required this.image, this.providerFactory});
+
+  final ChapterImage image;
+  final ReaderImageProviderFactory? providerFactory;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colors.white,
+    appBar: AppBar(
+      backgroundColor: Colors.white,
+      foregroundColor: Colors.black,
+      title: const Text('插图', style: TextStyle(color: Colors.black)),
+      leading: IconButton(
+        tooltip: '关闭插图',
+        onPressed: () => Navigator.pop(context),
+        icon: const Icon(LucideIcons.x, color: Colors.black),
+      ),
+    ),
+    body: SafeArea(
+      child: InteractiveViewer(
+        key: const ValueKey('reader-illustration-viewer'),
+        minScale: 1,
+        maxScale: 5,
+        child: SizedBox.expand(
+          child: ReaderIllustration(
+            image: image,
+            providerFactory: providerFactory,
+            allowFullscreen: false,
           ),
         ),
       ),

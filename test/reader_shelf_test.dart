@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
+import 'support/routed_app.dart';
 
 /// 阅读器内「加入书架」（issue #103）：小说阅读器与漫画阅读器都不再依赖详情页。
 void main() {
@@ -47,7 +48,7 @@ void main() {
 
   testWidgets('小说阅读器里可以直接加入/移出书架', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         home: ReaderPage(
           bookId: 'reader-shelf',
           title: '阅读器测试书',
@@ -88,7 +89,7 @@ void main() {
 
   testWidgets('漫画阅读器里可以直接加入书架', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         home: ComicReaderPage(
           bookId: 'comic-shelf',
           title: '漫画测试书',

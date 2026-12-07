@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fqapp/services/app_style_tokens.dart';
-import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/reader_preferences.dart';
+import 'package:fqapp/ui/core/theme/app_style_tokens.dart';
+import 'package:fqapp/ui/core/theme/app_theme.dart';
 import 'package:fqapp/widgets/reader/reader_theme.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
 import 'package:material_ui/material_ui.dart';

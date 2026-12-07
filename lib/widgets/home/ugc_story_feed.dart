@@ -5,15 +5,16 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/routes.dart';
 import '../../models/media_item.dart';
 import '../../models/ugc_story.dart';
 import '../../pages/detail_page.dart';
 import '../../pages/ugc_story_provider.dart';
 import '../../services/api_client.dart';
-import '../../services/app_links.dart';
 import '../../services/backend_transport.dart';
 import '../../services/poster_cache.dart';
 import '../../services/user_facing_error.dart';
+import '../../ui/core/app_links.dart';
 import 'classic_home_feed_states.dart';
 import 'classic_home_stream_footer.dart';
 import 'home_archive.dart';
@@ -350,11 +351,7 @@ class _UgcStoryFeedState extends ConsumerState<UgcStoryFeed> {
       ep: '',
       kind: 'book',
     );
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => DetailPage(item: relatedBook, autoOpenReader: false),
-      ),
-    );
+    await context.pushPage<void>(AppRoutes.detail, DetailPage(item: relatedBook, autoOpenReader: false));
   }
 
   @override

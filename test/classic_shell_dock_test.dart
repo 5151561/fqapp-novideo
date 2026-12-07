@@ -6,7 +6,7 @@ import 'package:flutter/semantics.dart'
     show SemanticsAction, SemanticsActionEvent;
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fqapp/services/app_style_tokens.dart';
+import 'package:fqapp/ui/core/theme/app_style_tokens.dart';
 import 'package:fqapp/widgets/classic_shell_dock.dart';
 import 'package:material_ui/material_ui.dart';
 

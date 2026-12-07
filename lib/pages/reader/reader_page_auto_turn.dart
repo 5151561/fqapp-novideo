@@ -3,23 +3,21 @@ part of '../reader_page.dart';
 /// 自动翻页：按偏好里的秒数定时翻到下一页，可跨章，读到最后一页自动停止。
 extension _ReaderPageAutoTurn on _ReaderPageState {
   void _toggleAutoTurn({bool keepControls = false}) {
-    if (_autoTurnTimer != null) {
+    if (_autoTurn.active) {
       _stopAutoTurn();
       return;
     }
-    _autoTurnKeepsControls = keepControls;
     if (!keepControls) _setControlsVisible(false);
-    _autoTurnTimer = Timer.periodic(
-      Duration(seconds: _preferences.autoTurnSeconds),
-      (_) => _autoTurnStep(),
+    _autoTurn.start(
+      interval: Duration(seconds: _preferences.autoTurnSeconds),
+      onTick: _autoTurnStep,
+      keepControls: keepControls,
     );
     if (mounted) _setState(() {});
   }
 
   void _stopAutoTurn() {
-    _autoTurnTimer?.cancel();
-    _autoTurnTimer = null;
-    _autoTurnKeepsControls = false;
+    _autoTurn.stop();
     if (mounted) _setState(() {});
   }
 

@@ -1,6 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
-import '../services/frame_stats.dart';
+import '../ui/core/diagnostics/frame_stats.dart';
 import 'classic_shell_dock.dart';
 
 /// 主壳层底部导航：首页 / 书架 / 我的。

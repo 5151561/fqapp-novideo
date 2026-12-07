@@ -2,7 +2,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/media_item.dart';
-import '../../services/app_style_tokens.dart';
+import '../../ui/core/theme/app_style_tokens.dart';
 import 'home_design.dart';
 
 // Archive defaults remain available to callers without theme tokens.

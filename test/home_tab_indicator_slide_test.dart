@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fqapp/services/app_style_tokens.dart';
+import 'package:fqapp/ui/core/theme/app_style_tokens.dart';
 import 'package:fqapp/widgets/home/classic_home_tab_bar.dart';
 import 'package:fqapp/widgets/tab_swipe_area.dart';
 import 'package:material_ui/material_ui.dart';

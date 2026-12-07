@@ -1,5 +1,7 @@
-import 'package:fqapp/services/app_theme.dart';
+import 'package:fqapp/ui/core/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'routed_app.dart';
 
 /// Mounts [home] with the unified app theme used by `main.dart`.
 class AppUiHost extends StatelessWidget {
@@ -15,7 +17,7 @@ class AppUiHost extends StatelessWidget {
   final Duration themeAnimationDuration;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => RoutedTestApp(
     navigatorKey: navigatorKey,
     theme: AppTheme.createTheme(Brightness.light),
     themeAnimationDuration: themeAnimationDuration,

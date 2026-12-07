@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/detail_page.dart';
@@ -71,13 +72,15 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
         MaterialApp(
-          home: DetailPage(
-            item: item,
-            readerStore: MemoryReaderStore(),
-            detailLoader: (id, {String tab = '小说'}) async => const {},
-            directoryLoader: (id, {String tab = '小说'}) async => [
-              [Chapter(itemId: 'c1', title: '第1章', volumeName: '正文')],
-            ],
+          home: ProviderScope(
+            child: DetailPage(
+              item: item,
+              readerStore: MemoryReaderStore(),
+              detailLoader: (id, {String tab = '小说'}) async => const {},
+              directoryLoader: (id, {String tab = '小说'}) async => [
+                [Chapter(itemId: 'c1', title: '第1章', volumeName: '正文')],
+              ],
+            ),
           ),
         ),
       );

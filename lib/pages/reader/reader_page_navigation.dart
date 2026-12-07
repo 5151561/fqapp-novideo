@@ -4,7 +4,7 @@ part of '../reader_page.dart';
 /// Preview never loads another chapter or saves each intermediate slider stop.
 extension _ReaderPageNavigation on _ReaderPageState {
   ReaderTextSelection? get _paintedSelection =>
-      _selection ?? _locationHighlight;
+      _selection ?? _locationMark.range;
 
   void _applyChapterFraction(double value) {
     final layout = _chapterLayout;
@@ -259,7 +259,6 @@ extension _ReaderPageNavigation on _ReaderPageState {
       _jumpScroll(layout.scrollForTextOffset(start));
     }
     // Reuse the non-layout-affecting selection paint, not its handles/menu.
-    _locationHighlightTimer?.cancel();
     _setState(() {
       // followPage may synchronously report the destination page and replace
       // _textOffset with its start. Keep the exact hit as the restore anchor:
@@ -268,12 +267,9 @@ extension _ReaderPageNavigation on _ReaderPageState {
       _keepChapterEndAnchor = false;
       if (_paged) _pageIndex = layout.pageForOffset(start);
       final stop = (end ?? start + 1).clamp(start, layout.textLength);
-      _locationHighlight = stop > start
-          ? ReaderTextSelection(start: start, end: stop)
-          : null;
-    });
-    _locationHighlightTimer = Timer(const Duration(seconds: 3), () {
-      if (mounted) _clearLocationHighlight();
+      _locationMark.show(
+        stop > start ? ReaderTextSelection(start: start, end: stop) : null,
+      );
     });
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted || !identical(_chapterLayout, layout)) return;
@@ -293,9 +289,6 @@ extension _ReaderPageNavigation on _ReaderPageState {
   );
 
   void _clearLocationHighlight() {
-    _locationHighlightTimer?.cancel();
-    if (_locationHighlight != null) {
-      _setState(() => _locationHighlight = null);
-    }
+    if (_locationMark.clear()) _setState(() {});
   }
 }

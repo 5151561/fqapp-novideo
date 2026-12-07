@@ -113,12 +113,9 @@ extension _ReaderBookPanel on _ReaderPageState {
     if (!mounted || !_canOpenReaderAuthor || author.id.trim().isEmpty) return;
     _setControlsVisible(false);
     _readerPanelOpen = false;
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            AuthorPage(authorId: author.id, fallbackName: author.name),
-      ),
+    await context.pushPage<void>(
+      AppRoutes.author,
+      AuthorPage(authorId: author.id, fallbackName: author.name),
     );
   }
 
@@ -126,18 +123,19 @@ extension _ReaderBookPanel on _ReaderPageState {
     if (!mounted || !_canOpenReaderDetails) return;
     _setControlsVisible(false);
     _readerPanelOpen = false;
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => isShuqiItem(_shelfEntry)
-            ? ShuqiDetailPage(
-                bookId: _shelfEntry.id,
-                initialTitle: widget.title,
-                initialCover: widget.cover,
-              )
-            : DetailPage(item: _shelfEntry, autoOpenReader: false),
-      ),
-    );
+    await (isShuqiItem(_shelfEntry)
+        ? context.pushPage<void>(
+            AppRoutes.shuqiDetail,
+            ShuqiDetailPage(
+              bookId: _shelfEntry.id,
+              initialTitle: widget.title,
+              initialCover: widget.cover,
+            ),
+          )
+        : context.pushPage<void>(
+            AppRoutes.detail,
+            DetailPage(item: _shelfEntry, autoOpenReader: false),
+          ));
   }
 
   Future<void> _showClassicBookPanel() async {

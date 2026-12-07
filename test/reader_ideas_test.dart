@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
+import 'support/routed_app.dart';
 
 /// Upstream chapter markup: paragraph ids live in `<p idx="N">` and the idea
 /// list is keyed by exactly those ids.
@@ -104,7 +105,7 @@ void main() {
       String authorId = '',
     }) async {
       await tester.pumpWidget(
-        MaterialApp(
+        RoutedTestApp(
           home: Scaffold(
             body: ReaderIdeasSheet(
               ideas: _ideas(),
@@ -448,7 +449,7 @@ void main() {
     testWidgets('opens on the tapped paragraph', (tester) async {
       final requested = <int>[];
       await tester.pumpWidget(
-        MaterialApp(
+        RoutedTestApp(
           home: Scaffold(
             body: ReaderIdeasSheet(
               ideas: _ideas(),
@@ -638,7 +639,7 @@ void main() {
 
     testWidgets('says so when the chapter has no ideas', (tester) async {
       await tester.pumpWidget(
-        MaterialApp(
+        RoutedTestApp(
           home: Scaffold(
             body: ReaderIdeasSheet(
               ideas: ChapterIdeas.empty,
@@ -663,7 +664,7 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(400, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
-        MaterialApp(
+        RoutedTestApp(
           home: ReaderPage(
             bookId: 'book',
             title: '测试书',

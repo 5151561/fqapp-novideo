@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 详情页里可长按选中、由系统菜单复制的文本（#477）。
@@ -83,12 +84,23 @@ class _CopyableTextState extends State<CopyableText> {
         );
     // 空文本没有可选内容，也不该为它拦下长按。
     if (widget.child == null && widget.text.trim().isEmpty) return plain;
-    final content = GestureDetector(
-      // 文本本身不参与命中测试，opaque 才能让长按落在整块文字范围内。
-      behavior: HitTestBehavior.opaque,
-      onTap: widget.onTap,
-      onLongPress: _selectAll,
-      child: plain,
+    final onTap = widget.onTap;
+    // 读屏这一侧：长按选中是文字选择手势，不是一个「按钮」。原样把 longPress
+    // 报给无障碍树，一行 18dp 高的正文会被当成一个过小的可点目标；改成自定义
+    // 动作后读屏的动作菜单里仍有「选中全文」，点按动作（有的话）照常上报。
+    final content = Semantics(
+      onTap: onTap,
+      customSemanticsActions: {
+        const CustomSemanticsAction(label: '选中全文'): _selectAll,
+      },
+      child: GestureDetector(
+        // 文本本身不参与命中测试，opaque 才能让长按落在整块文字范围内。
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: onTap,
+        onLongPress: _selectAll,
+        child: plain,
+      ),
     );
     return SelectionArea(key: _areaKey, focusNode: _focus, child: content);
   }

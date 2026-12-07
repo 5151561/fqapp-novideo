@@ -209,34 +209,11 @@ extension _ReaderPagePreferences on _ReaderPageState {
     }
   }
 
-  void _showMessage(String message) {
-    _readerToastTimer?.cancel();
-    _setState(() {
-      _readerToastImmediateDismiss = false;
-      _readerToastMessage = message;
-    });
-    _readerToastTimer = Timer(const Duration(seconds: 2), () {
-      if (!mounted) return;
-      _setState(() {
-        _readerToastMessage = null;
-      });
-    });
-  }
+  void _showMessage(String message) => _notice.show(message);
 
   // Clear only this reader's short notice; actionable AI snackbars are owned
   // by their original flow and remain available.
-  void _dismissReaderNotice() {
-    _readerToastTimer?.cancel();
-    _readerToastTimer = null;
-    final hadToast = !_readerToastImmediateDismiss;
-    _readerToastImmediateDismiss = true;
-    _readerToastMessage = null;
-    if (hadToast && mounted) {
-      // didChangeDependencies is also a caller. Its own rebuild already
-      // schedules this element; setState here only marks the changed overlay.
-      _setState(() {});
-    }
-  }
+  void _dismissReaderNotice() => _notice.dismiss();
 
   void _changeBrightness(double value, {bool followSystem = false}) {
     _preferencesDirty = true;
@@ -259,7 +236,7 @@ extension _ReaderPagePreferences on _ReaderPageState {
   }
 
   void _toggleControls() {
-    if (!_autoTurnKeepsControls) _stopAutoTurn();
+    if (!_autoTurn.keepsControls) _stopAutoTurn();
     if (!_controlsVisible) {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
     }
@@ -338,11 +315,9 @@ extension _ReaderPagePreferences on _ReaderPageState {
   Future<void> _showTextReplacement() async {
     _readerPanelOpen = false;
     _syncSystemBars();
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => TextReplacementPage(store: _replacementStore),
-      ),
+    await context.pushPage<void>(
+      AppRoutes.textReplacement,
+      TextReplacementPage(store: _replacementStore),
     );
   }
 
@@ -366,7 +341,7 @@ extension _ReaderPagePreferences on _ReaderPageState {
         onBrightness: _changeBrightness,
         onBrightnessEnd: () => unawaited(_savePreferences()),
         onFollowSystem: _followSystemBrightness,
-        autoTurnActive: _autoTurnTimer != null,
+        autoTurnActive: _autoTurn.active,
         onAutoTurn: _toggleAutoTurn,
         einkOverride: true,
         onTextReplacement: _showTextReplacement,

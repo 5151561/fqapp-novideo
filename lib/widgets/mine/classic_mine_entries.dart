@@ -1,11 +1,10 @@
 // Legacy presentation from issue #288, fqapp-backup@f329399.
 // Reads the current application stores; no legacy data or networking is copied.
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../pages/about_page.dart';
-import '../../pages/cached_books_page.dart';
-import '../../pages/library_backup_page.dart';
+import '../../app/routes.dart';
 import '../home/home_design.dart';
 import '../home/home_shelf.dart';
 
@@ -44,7 +43,7 @@ class ClassicMinePrimaryTools extends StatelessWidget {
               child: _PrimaryTool(
                 icon: LucideIcons.archive_restore,
                 label: '备份与导入',
-                onTap: () => _push(context, const LibraryBackupPage()),
+                onTap: () => context.push<void>(AppRoutes.libraryBackup),
               ),
             ),
           ],
@@ -126,13 +125,13 @@ class ClassicMineEntries extends StatelessWidget {
             ClassicMineEntryRow(
               icon: LucideIcons.archive_restore,
               label: '备份与导入',
-              onTap: () => _push(context, const LibraryBackupPage()),
+              onTap: () => context.push<void>(AppRoutes.libraryBackup),
             ),
           ],
           ClassicMineEntryRow(
             icon: LucideIcons.info,
             label: '关于',
-            onTap: () => _push(context, const AboutPage()),
+            onTap: () => context.push<void>(AppRoutes.about),
           ),
         ],
       ),
@@ -140,11 +139,8 @@ class ClassicMineEntries extends StatelessWidget {
   }
 }
 
-void _push(BuildContext context, Widget page) =>
-    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
-
 Future<void> _showCacheChoices(BuildContext context) async {
-  _push(context, const CachedBooksPage());
+  await context.push<void>(AppRoutes.cachedBooks);
 }
 
 class ClassicMineEntryRow extends StatelessWidget {

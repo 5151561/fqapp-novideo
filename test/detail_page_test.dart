@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
+import 'support/routed_app.dart';
 
 void main() {
   testWidgets('a long directory error can be scrolled to retry', (
@@ -19,7 +20,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     var attempts = 0;
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         home: DetailPage(
           item: _book,
           // 目录失败时会去查本地整本缓存；注入空缓存，让这条路径不碰真实存储。
@@ -53,7 +54,7 @@ void main() {
     final store = _PendingHistory();
     final observer = _RouteObserver();
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         navigatorObservers: [observer],
         home: DetailPage(
           item: _book,
@@ -79,7 +80,7 @@ void main() {
   ) async {
     var attempts = 0;
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         home: DetailPage(
           item: _book,
           // 目录失败时会去查本地整本缓存；注入空缓存，让这条路径不碰真实存储。
@@ -124,7 +125,7 @@ void main() {
       text: '离线正文',
     );
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         home: DetailPage(
           item: _book,
           chapterCache: cache,
@@ -150,7 +151,7 @@ void main() {
 
   testWidgets('目录失败且本地没有缓存时，只留重试', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         home: DetailPage(
           item: _book,
           chapterCache: MemoryChapterCache(),
@@ -188,7 +189,7 @@ void main() {
     });
     final observer = _RouteObserver();
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         navigatorObservers: [observer],
         home: DetailPage(
           item: _book,
@@ -214,9 +215,8 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump();
     }
-    final context = tester.element(find.byType(DetailPage));
     expect(
-      (observer.lastRoute! as MaterialPageRoute).builder(context),
+      topRoutedPage(tester),
       isA<ReaderPage>(),
     );
     await tester.pumpWidget(const SizedBox.shrink());
@@ -224,7 +224,7 @@ void main() {
 
   testWidgets('metadata failure keeps the directory usable', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         home: DetailPage(
           item: _book,
           detailLoader: (id, {String tab = '小说'}) async =>
@@ -243,7 +243,7 @@ void main() {
   testWidgets('continue follows the saved chapter ID', (tester) async {
     final observer = _RouteObserver();
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         navigatorObservers: [observer],
         home: DetailPage(
           item: _book,
@@ -256,9 +256,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final context = tester.element(find.byType(DetailPage));
     await tester.tap(find.byKey(const Key('detail_read_button')));
-    final page = (observer.lastRoute! as MaterialPageRoute).builder(context);
+    final page = topRoutedPage(tester);
     expect(page, isA<ReaderPage>());
     expect((page as ReaderPage).startIndex, 1);
     // Inspect the navigation result before mounting the network-backed reader.
@@ -272,7 +271,7 @@ void main() {
         final store = _PendingHistory();
         final observer = _RouteObserver();
         await tester.pumpWidget(
-          MaterialApp(
+          RoutedTestApp(
             navigatorObservers: [observer],
             home: DetailPage(
               item: _item(media.kind),
@@ -300,7 +299,7 @@ void main() {
     final cache = MemoryChapterCache(chapterCapacity: 1);
     final fetched = <String>[];
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         home: DetailPage(
           item: _book,
           detailLoader: (id, {String tab = '小说'}) async => {},
@@ -339,7 +338,7 @@ void main() {
     final pending = Completer<String>();
     final fetched = <String>[];
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         home: DetailPage(
           item: _book,
           detailLoader: (id, {String tab = '小说'}) async => {},
@@ -381,7 +380,7 @@ void main() {
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
     final observer = _RouteObserver();
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         navigatorObservers: [observer],
         home: DetailPage(
           item: _book,
@@ -408,9 +407,8 @@ void main() {
     }
     expect(find.byType(ReaderPage), findsOneWidget);
     expect(find.byType(DetailPage), findsNothing);
-    final context = tester.element(find.byType(ReaderPage));
     final page =
-        (observer.lastRoute! as MaterialPageRoute).builder(context)
+        topRoutedPage(tester)
             as ReaderPage;
     expect(page.bookId, 'book');
     expect(page.startIndex, 0);

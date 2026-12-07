@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/chapter_ideas.dart';
@@ -365,7 +366,7 @@ void main() {
             data: MediaQuery.of(context).copyWith(textScaler: scaler),
             child: child!,
           ),
-          home: ReaderPage(
+          home: ProviderScope(child: ReaderPage(
             bookId: 'book',
             title: '测试书',
             chapters: _chapters,
@@ -376,7 +377,7 @@ void main() {
                 parseChapterContent(_html).toCacheText(),
             ideasLoader: (_) async => ideas ?? ChapterIdeas.empty,
             commentResolver: (_, _, _) async => const BookCommentPage(),
-          ),
+          )),
         ),
       );
       await tester.pumpAndSettle();
@@ -468,7 +469,7 @@ void main() {
         var requests = 0;
         final history = MemoryReaderStore();
         Widget app() => MaterialApp(
-          home: ReaderPage(
+          home: ProviderScope(child: ReaderPage(
             bookId: 'book',
             title: '测试书',
             chapters: _chapters,
@@ -481,7 +482,7 @@ void main() {
             },
             ideasLoader: (_) async => _ideas(),
             commentResolver: (_, _, _) async => const BookCommentPage(),
-          ),
+          )),
         );
         await tester.pumpWidget(app());
         await tester.pumpAndSettle();
@@ -532,7 +533,7 @@ void main() {
           var requests = 0;
           await tester.pumpWidget(
             MaterialApp(
-              home: ReaderPage(
+              home: ProviderScope(child: ReaderPage(
                 bookId: 'book',
                 title: '测试书',
                 chapters: _chapters,
@@ -546,7 +547,7 @@ void main() {
                 ideasLoader: (_) async =>
                     hasIdeas ? _ideas() : ChapterIdeas.empty,
                 commentResolver: (_, _, _) async => const BookCommentPage(),
-              ),
+              )),
             ),
           );
           await tester.pumpAndSettle();
@@ -589,7 +590,7 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
         MaterialApp(
-          home: ReaderPage(
+          home: ProviderScope(child: ReaderPage(
             bookId: 'book',
             title: '测试书',
             chapters: _chapters,
@@ -605,7 +606,7 @@ void main() {
                 comments: [BookComment(id: 'x', text: '这段太真实了')],
               );
             },
-          ),
+          )),
         ),
       );
       await tester.pumpAndSettle();

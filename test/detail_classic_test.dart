@@ -6,10 +6,10 @@ import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/ai_reading/settings/ai_book_settings_page.dart';
 import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
-import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/catalogue_order_preferences.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/shelf_store.dart';
+import 'package:fqapp/ui/core/theme/app_theme.dart';
 import 'package:fqapp/widgets/detail/classic_detail_read_bar.dart';
 import 'package:fqapp/widgets/detail/detail_archive.dart';
 import 'package:fqapp/widgets/detail/detail_chapter_row.dart';
@@ -24,7 +24,9 @@ import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/a11y.dart';
 import 'support/fakes.dart';
+import 'support/routed_app.dart';
 
 /// Classic 详情 (PR #292 task D) against the one live `DetailPage`.
 ///
@@ -51,6 +53,52 @@ void main() {
   });
 
   group('classic detail layout', () {
+    Future<void> pumpForAccessibility(WidgetTester tester) async {
+      await _pumpClassic(
+        tester,
+        withProgress: true,
+        detailData: const {
+          'abstract': '一段关于宗门成长的故事。',
+          'creation_status': '1',
+          'category': '玄幻',
+          'tags': '废土,群像',
+        },
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('详情页的可点击节点都有读屏标签，文字对比度达标', (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        await pumpForAccessibility(tester);
+        await expectAccessible(tester, tapTargets: false);
+        // 顶栏两个按钮画出来不变，热区已经是 48dp。
+        expect(
+          tester.getSize(find.byKey(const Key('detail_classic_back'))).height,
+          greaterThanOrEqualTo(48),
+        );
+        expect(
+          tester.getSize(find.byKey(const Key('detail_shelf_button'))).height,
+          greaterThanOrEqualTo(48),
+        );
+      } finally {
+        semantics.dispose();
+      }
+    });
+
+    // 欠账（版式要长高才能达标，改动肉眼可见，待定）：
+    // - 目录预览的章节行 38~39dp 高；
+    // - ID 行的「复制」22×17dp，以及可选中的 ID 文本（长按）17dp 高。
+    testWidgets('详情页的触控热区不小于 48dp', skip: true, (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        await pumpForAccessibility(tester);
+        await expectAccessible(tester);
+      } finally {
+        semantics.dispose();
+      }
+    });
+
     testWidgets('novel shows hero, 简介, 目录预览 and the fixed read bar', (
       tester,
     ) async {
@@ -138,8 +186,7 @@ void main() {
       expect(find.text('继续阅读 · 第23章'), findsOneWidget);
       await tester.tap(find.byKey(const Key('detail_read_button')));
       await tester.pump();
-      final context = tester.element(find.byType(DetailPage));
-      final page = (observer.lastRoute! as MaterialPageRoute).builder(context);
+      final page = topRoutedPage(tester);
       expect(page, isA<ReaderPage>());
       // 番茄 catalogue index 22 is the 23rd chapter.
       expect((page as ReaderPage).startIndex, 22);
@@ -173,10 +220,8 @@ void main() {
       await tester.idle();
       await tester.pump();
       final page = observer.lastRoute;
-      expect(page, isA<MaterialPageRoute<void>>());
-      final routed = (page! as MaterialPageRoute).builder(
-        tester.element(find.byType(DetailPage)),
-      );
+      expect(page, isA<PageRoute<dynamic>>());
+      final routed = topRoutedPage(tester);
       expect(routed, isA<ReaderPage>());
       expect((routed as ReaderPage).startIndex, 0);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -196,7 +241,7 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        MaterialApp(
+        RoutedTestApp(
           home: Scaffold(
             bottomNavigationBar: ClassicDetailReadBar(
               label: '继续阅读 · 第23章',
@@ -548,13 +593,12 @@ void main() {
     ) async {
       final observer = _RouteObserver();
       await _pumpClassic(tester, observer: observer);
-      final context = tester.element(find.byType(DetailPage));
 
       await tester.tap(find.byKey(const Key('detail_action_ai')));
       await tester.idle();
       final route = observer.lastRoute;
-      expect(route, isA<MaterialPageRoute<void>>());
-      final page = (route! as MaterialPageRoute).builder(context);
+      expect(route, isA<PageRoute<dynamic>>());
+      final page = topRoutedPage(tester);
       expect(page, isA<AiBookSettingsPage>());
       final settings = page as AiBookSettingsPage;
       expect(settings.bookId, 'book');
@@ -568,7 +612,7 @@ Widget _host({
   required Widget home,
   Brightness brightness = Brightness.light,
   List<NavigatorObserver> observers = const [],
-}) => MaterialApp(
+}) => RoutedTestApp(
   navigatorObservers: observers,
   theme: AppTheme.createTheme(brightness),
   home: home,

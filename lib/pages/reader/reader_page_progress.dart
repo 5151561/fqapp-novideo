@@ -120,10 +120,7 @@ extension _ReaderPageProgress on _ReaderPageState {
         _jumpScroll(restored.scroll);
       }
       _setState(() => _progressReady = true);
-      if (_appActive && !_sessionActive) {
-        _sessionActive = true;
-        _readStart = DateTime.now();
-      }
+      if (_appActive) _session.startIfStopped();
       unawaited(_persistProgress(createHistory: initialRestore));
     });
     return layout;
@@ -154,13 +151,12 @@ extension _ReaderPageProgress on _ReaderPageState {
   /// Settles the reading-time delta since the last event, legado-style:
   /// the time between this event and the previous one counts as reading.
   void _settleReadTime() {
-    if (!_sessionActive ||
+    if (!_session.running ||
         _content.isEmpty ||
         shuqiBookIdFromReaderId(widget.bookId) != null) {
       return;
     }
-    final now = DateTime.now();
-    final delta = now.difference(_readStart).inMilliseconds / 1000;
+    final delta = _session.lap()!.inMilliseconds / 1000;
     if (delta >= 1) {
       unawaited(
         _readerStore
@@ -168,7 +164,6 @@ extension _ReaderPageProgress on _ReaderPageState {
             .catchError((_) {}),
       );
     }
-    _readStart = now;
   }
 
   void _captureScrollProgress({bool updateTextOffset = false}) {

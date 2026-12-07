@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/chapter_ideas.dart';
@@ -381,7 +382,7 @@ ChapterIdeas _ideasWithBubble() => ChapterIdeas.fromPayload(const {
   },
 });
 
-ReaderPage _readerWithIdeas() => ReaderPage(
+Widget _readerWithIdeas() => ProviderScope(child: ReaderPage(
   bookId: 'system-bars-ideas',
   title: '段评测试',
   chapters: [Chapter(itemId: 'c1', title: '第一章', volumeName: '正文')],
@@ -393,9 +394,9 @@ ReaderPage _readerWithIdeas() => ReaderPage(
   commentResolver: (_, paragraph, _) async => const BookCommentPage(
     comments: [BookComment(id: 'x', text: '这段太真实了')],
   ),
-);
+));
 
-ReaderPage _reader({bool empty = false}) => ReaderPage(
+Widget _reader({bool empty = false}) => ProviderScope(child: ReaderPage(
   bookId: 'system-bars-test',
   title: '安全区测试',
   chapters: empty ? [] : [Chapter(itemId: 'c1', title: '第一章', volumeName: '')],
@@ -404,4 +405,4 @@ ReaderPage _reader({bool empty = false}) => ReaderPage(
   chapterCache: MemoryChapterCache(),
   chapterLoader: (_) async =>
       List.generate(45, (index) => '第 $index 段阅读正文。').join('\n\n'),
-);
+));

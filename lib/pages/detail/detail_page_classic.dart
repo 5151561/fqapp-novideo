@@ -48,7 +48,8 @@ extension _DetailPageClassic on _DetailPageState {
     toolbarHeight: 52,
     leadingWidth: 56,
     leading: Padding(
-      padding: const EdgeInsets.only(left: 10),
+      // 左 8 + 48dp 热区 = leadingWidth 56；留 10 会把热区挤成 46dp。
+      padding: const EdgeInsets.only(left: 8),
       child: Center(
         child: IconButton(
           key: const Key('detail_classic_back'),
@@ -81,27 +82,23 @@ extension _DetailPageClassic on _DetailPageState {
         IconButton(
           key: const Key('detail_action_ai'),
           tooltip: '本书 AI 阅读优化',
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) => AiBookSettingsPage(
+          onPressed: () => context.pushPage<void>(AppRoutes.aiBookSettings, AiBookSettingsPage(
                 bookId: _contentId,
                 title: widget.item.title,
                 chapters: _allChapters,
-              ),
-            ),
-          ),
+              )),
           icon: const Icon(LucideIcons.sparkles, size: 20),
         ),
       Padding(
         padding: const EdgeInsets.only(right: 10),
         child: Center(
           child: ValueListenableBuilder<int>(
-            valueListenable: ShelfStore.instance.listenable,
+            valueListenable: _shelfStore.listenable,
             builder: (context, _, _) => DetailShelfPill(
               inShelf: _inShelf,
               enabled: !_loading && _supported,
               onTap: _toggleShelf,
+              minTapHeight: 48,
             ),
           ),
         ),

@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
+import 'support/routed_app.dart';
 
 final _chapters = [
   Chapter(itemId: '1', title: '第一章', volumeName: ''),
@@ -142,7 +143,7 @@ Future<void> _open(
 ) async {
   addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
   await tester.pumpWidget(
-    MaterialApp(
+    RoutedTestApp(
       home: Builder(
         builder: (context) => TextButton(
           onPressed: () => openRecentBook(

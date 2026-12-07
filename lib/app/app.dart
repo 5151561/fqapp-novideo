@@ -2,10 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../services/app_theme.dart';
 import '../services/backend_service.dart';
 import '../services/tablet_preferences.dart';
 import '../ui/core/eink/eink_flash_overlay.dart';
+import '../ui/core/theme/app_theme.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/tablet_layout.dart';
 import 'bootstrap.dart';

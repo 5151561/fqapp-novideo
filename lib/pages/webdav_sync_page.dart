@@ -1,7 +1,8 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/routes.dart';
 import '../widgets/settings/settings_widgets.dart';
-import 'multi_device_sync_page.dart';
 
 class WebDavSyncPage extends StatelessWidget {
   const WebDavSyncPage({super.key});
@@ -28,11 +29,7 @@ class WebDavSyncPage extends StatelessWidget {
               const SizedBox(height: 20),
               FilledButton(
                 key: const ValueKey('open-multi-device-sync'),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const MultiDeviceSyncPage(),
-                  ),
-                ),
+                onPressed: () => context.push<void>(AppRoutes.multiDeviceSync),
                 child: const Text('打开多端同步设置'),
               ),
               const SizedBox(height: 16),

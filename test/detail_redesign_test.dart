@@ -9,6 +9,7 @@ import 'package:fqapp/widgets/home/home_design.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
+import 'support/routed_app.dart';
 
 void main() {
   testWidgets('long descriptions expand and collapse without losing text', (
@@ -51,7 +52,6 @@ void main() {
   ) async {
     final observer = _RouteObserver();
     await _pumpBook(tester, observer: observer);
-    final context = tester.element(find.byType(DetailPage));
     await _openDirectory(tester);
     await tester.tap(find.byKey(const Key('detail_directory_sort')));
     await tester.pumpAndSettle();
@@ -71,7 +71,7 @@ void main() {
       find.byKey(const Key('detail_directory_chapter_chapter-146')),
     );
     await tester.idle();
-    final page = (observer.lastRoute! as MaterialPageRoute).builder(context);
+    final page = topRoutedPage(tester);
     expect(page, isA<ReaderPage>());
     expect((page as ReaderPage).startIndex, 145);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -110,7 +110,6 @@ void main() {
     final store = _PendingHistory();
     final observer = _RouteObserver();
     await _pumpBook(tester, store: store, observer: observer);
-    final context = tester.element(find.byType(DetailPage));
     await tester.tap(find.byKey(const Key('detail_read_button')));
     await _openDirectory(tester);
     store.pending.complete({'kind': 'book', 'chapterId': 'chapter-146'});
@@ -120,8 +119,8 @@ void main() {
       find.byKey(const Key('detail_directory_chapter_chapter-2')),
     );
     await tester.idle();
-    expect(observer.pushes, 3);
-    final page = (observer.lastRoute! as MaterialPageRoute).builder(context);
+    // go_router 的压栈要到下一帧才交给 Navigator；这里只看被请求的页面。
+    final page = topRoutedPage(tester);
     expect((page as ReaderPage).startIndex, 1);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -237,7 +236,7 @@ Future<void> _pumpBook(
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
-    MaterialApp(
+    RoutedTestApp(
       navigatorObservers: [?observer],
       theme: ThemeData(
         brightness: dark ? Brightness.dark : Brightness.light,

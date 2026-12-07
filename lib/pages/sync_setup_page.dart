@@ -2,6 +2,7 @@ import 'package:flutter/services.dart' show Clipboard;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../app/routes.dart';
 import '../services/platform_channel.dart';
 import '../services/sync/multi_device_sync_service.dart';
 import '../services/sync/sync_folder_name.dart';
@@ -187,15 +188,11 @@ class _SyncSetupPageState extends State<SyncSetupPage> {
         .split('/')
         .where((part) => part.isNotEmpty)
         .lastOrNull;
-    final selected = await Navigator.of(context).push<SyncFolder>(
-      MaterialPageRoute(
-        builder: (_) => SyncFolderPicker(
+    final selected = await context.pushPage<SyncFolder>(AppRoutes.syncFolderPicker, SyncFolderPicker(
           session: session!,
           previousFolderId: saved['folderId'],
           previousFolderName: previousFolderName,
-        ),
-      ),
-    );
+        ));
     if (!mounted || selected == null) return;
     setState(() {
       selection = session!.select(selected);

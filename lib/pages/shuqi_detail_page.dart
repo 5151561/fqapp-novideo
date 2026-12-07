@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../app/routes.dart';
 import '../models/shuqi_book.dart';
 import '../services/api_client.dart';
 import '../services/library_store.dart';
@@ -157,10 +158,7 @@ class _ShuqiDetailPageState extends State<ShuqiDetailPage> {
     final toc = _toc;
     if (book == null || toc == null || toc.chapters.isEmpty) return;
     final start = index < 0 ? 0 : (index >= toc.chapters.length ? 0 : index);
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => ReaderPage(
+    await context.pushPage<void>(AppRoutes.reader, ReaderPage(
           bookId: shuqiReaderId(widget.bookId),
           title: book.name,
           cover: book.coverUrl,
@@ -172,9 +170,7 @@ class _ShuqiDetailPageState extends State<ShuqiDetailPage> {
           chapterLoader:
               widget.chapterLoader ??
               (chapter) => loadShuqiChapter(widget.bookId, chapter),
-        ),
-      ),
-    );
+        ));
     if (mounted) await _loadHistory();
   }
 

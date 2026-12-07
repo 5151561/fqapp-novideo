@@ -1,6 +1,7 @@
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/routes.dart';
 import '../models/category_front.dart';
 import '../services/api_client.dart';
 import '../services/user_facing_error.dart';
@@ -233,16 +234,11 @@ class _CategoryPageState extends State<CategoryPage> {
       5 => SearchCategory.manga,
       _ => SearchCategory.book,
     };
-    Navigator.of(context).push(
-      SearchRoute.open<void>(
-        context,
-        builder: (_) => SearchPage(
+    context.pushPage<void>(AppRoutes.search, SearchPage(
           initialQuery: query,
           initialTag: tag,
           initialCategory: category,
-        ),
-      ),
-    );
+        ));
   }
 
   @override

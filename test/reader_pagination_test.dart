@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
@@ -595,7 +596,7 @@ Widget _app({
       child: child!,
     ),
   ),
-  home: ReaderPage(
+  home: ProviderScope(child: ReaderPage(
     bookId: 'paged-book',
     title: '山川来信',
     chapters: _chapters,
@@ -604,7 +605,7 @@ Widget _app({
     chapterCache: cache ?? MemoryChapterCache(),
     chapterLoader: loader ?? (chapter) async => _text(chapter),
     readerDevice: _Device(),
-  ),
+  )),
 );
 
 ReaderPagedView _pager(WidgetTester tester) =>

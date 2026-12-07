@@ -1,6 +1,7 @@
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/routes.dart';
 import '../services/sync/multi_device_sync_service.dart';
 import '../services/sync/sync_settings_store.dart';
 import '../services/sync/sync_setup_session.dart';
@@ -132,16 +133,12 @@ class _MultiDeviceSyncPageState extends State<MultiDeviceSyncPage> {
   }
 
   Future<bool> setup() async {
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => SyncSetupPage(
+    final saved = await context.pushPage<bool>(AppRoutes.syncSetup, SyncSetupPage(
           provider: provider,
           store: store,
           openSession: widget.openSession ?? openSyncSetup,
           login: widget.login ?? loginCloudSync,
-        ),
-      ),
-    );
+        ));
     if (saved == true && mounted) {
       setState(() {
         provider = needsReview ? 'webdav' : store.config['provider']!;

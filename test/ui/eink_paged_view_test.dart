@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/services/ai_reading/ai_controller.dart';
-import 'package:fqapp/services/app_style_tokens.dart';
 import 'package:fqapp/services/book_open_preferences.dart';
 import 'package:fqapp/services/cached_library.dart';
 import 'package:fqapp/services/classic_shelf_layout.dart';
@@ -15,6 +14,7 @@ import 'package:fqapp/services/shelf_group_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
 import 'package:fqapp/ui/core/eink/eink_ui.dart';
+import 'package:fqapp/ui/core/theme/app_style_tokens.dart';
 import 'package:fqapp/widgets/reader/reader_directory_sheet.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,7 +34,7 @@ void main() {
 
   group('EinkPagerBar', () {
     testWidgets(
-      'renders pure B&W bar with 1.0dp black top border, 44dp+ targets, hollow disabled buttons, and trailing action',
+      'renders pure B&W bar with 1.0dp black top border, 48dp+ targets, hollow disabled buttons, and trailing action',
       (tester) async {
         var nextTaps = 0;
         var extraTaps = 0;
@@ -83,9 +83,9 @@ void main() {
         expect(find.text('下一页'), findsOneWidget);
         expect(find.text('全刷'), findsOneWidget);
 
-        // 44dp+ tap targets for both buttons.
-        expect(tester.getSize(prevFinder).height, greaterThanOrEqualTo(44));
-        expect(tester.getSize(nextFinder).height, greaterThanOrEqualTo(44));
+        // 48dp+ tap targets for both buttons.
+        expect(tester.getSize(prevFinder).height, greaterThanOrEqualTo(48));
+        expect(tester.getSize(nextFinder).height, greaterThanOrEqualTo(48));
 
         // Page 1: previous is disabled hollow white w/ 1.0dp black border;
         // next is enabled solid black w/ 1.0dp black border.

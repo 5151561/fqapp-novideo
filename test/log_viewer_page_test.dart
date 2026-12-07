@@ -4,12 +4,14 @@ import 'package:fqapp/pages/api_service_page.dart';
 import 'package:fqapp/pages/log_viewer_page.dart';
 import 'package:fqapp/pages/settings_page.dart';
 import 'package:fqapp/services/app_log.dart';
-import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/book_txt_export.dart';
+import 'package:fqapp/ui/core/theme/app_theme.dart';
 import 'package:fqapp/widgets/home/home_chip.dart';
 import 'package:fqapp/widgets/logs/log_entry_card.dart';
 import 'package:fqapp/widgets/settings/settings_widgets.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'support/routed_app.dart';
 
 /// 日志页定向回归：筛选、导出范围、历史跟随和窄屏布局。
 ///
@@ -25,7 +27,7 @@ void main() {
     AppLog.w('api', '接口超时');
     AppLog.e('zone', '未捕获异常');
 
-    await tester.pumpWidget(const MaterialApp(home: LogViewerPage()));
+    await tester.pumpWidget(const RoutedTestApp(home: LogViewerPage()));
     await tester.pump();
 
     // 日志行是 RichText，需要 findRichText 才能命中。
@@ -45,7 +47,7 @@ void main() {
   });
 
   testWidgets('无日志时给出空态文案', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: LogViewerPage()));
+    await tester.pumpWidget(const RoutedTestApp(home: LogViewerPage()));
     await tester.pump();
     expect(find.text('暂无日志'), findsOneWidget);
   });
@@ -53,7 +55,7 @@ void main() {
   testWidgets('清空按钮经确认后清空内存日志', (tester) async {
     AppLog.i('boot', '待清空');
 
-    await tester.pumpWidget(const MaterialApp(home: LogViewerPage()));
+    await tester.pumpWidget(const RoutedTestApp(home: LogViewerPage()));
     await tester.pump();
 
     await tester.tap(find.byTooltip('日志操作'));
@@ -68,7 +70,7 @@ void main() {
   });
 
   testWidgets('设置页「服务」分类下有日志入口，点击进入日志页', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
+    await tester.pumpWidget(const RoutedTestApp(home: SettingsPage()));
     await tester.pumpAndSettle();
 
     // 「主题」分类插在「阅读」之前，把「服务」挤出了首屏：先滚到可见再点。
@@ -102,7 +104,7 @@ void main() {
         '[W] 2026-10-02T10:00:01 core: fqapi_core::upstream: 上游超时\n';
     addTearDown(() => RustLogSource.reader = null);
 
-    await tester.pumpWidget(const MaterialApp(home: LogViewerPage()));
+    await tester.pumpWidget(const RoutedTestApp(home: LogViewerPage()));
     await tester.pump();
     // 应用来源为空时先给应用日志的空态。
     expect(find.text('暂无日志'), findsOneWidget);
@@ -131,7 +133,7 @@ void main() {
     RustLogSource.reader = () async => null;
     addTearDown(() => RustLogSource.reader = null);
 
-    await tester.pumpWidget(const MaterialApp(home: LogViewerPage()));
+    await tester.pumpWidget(const RoutedTestApp(home: LogViewerPage()));
     await tester.pump();
     await tester.tap(find.widgetWithText(HomeChip, '核心'));
     await tester.pump();
@@ -148,7 +150,7 @@ void main() {
     AppLog.i('boot', '服务已启动');
     AppLog.w('api', '接口超时');
 
-    await tester.pumpWidget(const MaterialApp(home: LogViewerPage()));
+    await tester.pumpWidget(const RoutedTestApp(home: LogViewerPage()));
     await tester.pump();
 
     await tester.enterText(find.byType(TextField), '超时');
@@ -174,7 +176,7 @@ void main() {
         '[I] ${DateTime.now().toIso8601String()} core: fqapi_core::api: 刚刚\n';
     addTearDown(() => RustLogSource.reader = null);
 
-    await tester.pumpWidget(const MaterialApp(home: LogViewerPage()));
+    await tester.pumpWidget(const RoutedTestApp(home: LogViewerPage()));
     await tester.pump();
     await tester.tap(find.widgetWithText(HomeChip, '核心'));
     await tester.pump();
@@ -219,7 +221,7 @@ void main() {
       AppLog.i('network', 'request-$i');
     }
     AppLog.w('player-load', '播放超时');
-    await tester.pumpWidget(MaterialApp(home: LogViewerPage(exportSink: sink)));
+    await tester.pumpWidget(RoutedTestApp(home: LogViewerPage(exportSink: sink)));
     await tester.enterText(find.byType(TextField), '播放超时');
     await tester.pump();
     await tester.tap(find.byTooltip('日志操作'));
@@ -262,7 +264,7 @@ void main() {
         null,
       ),
     );
-    await tester.pumpWidget(const MaterialApp(home: LogViewerPage()));
+    await tester.pumpWidget(const RoutedTestApp(home: LogViewerPage()));
     expect(find.byType(SelectableText), findsNothing);
     await tester.tap(find.byType(LogEntryCard));
     await tester.pump();
@@ -278,7 +280,7 @@ void main() {
     RustLogSource.reader = () async =>
         '[W] 2026-10-12T10:00:00Z core: 核心刚刚写入\n';
     addTearDown(() => RustLogSource.reader = null);
-    await tester.pumpWidget(MaterialApp(home: LogViewerPage(exportSink: sink)));
+    await tester.pumpWidget(RoutedTestApp(home: LogViewerPage(exportSink: sink)));
 
     await tester.enterText(find.byType(TextField), 'no-match');
     await tester.pump();
@@ -303,7 +305,7 @@ void main() {
     RustLogSource.reader = () async =>
         '[I] 2026-10-12T10:00:00Z core: core-only\n';
     addTearDown(() => RustLogSource.reader = null);
-    await tester.pumpWidget(MaterialApp(home: LogViewerPage(exportSink: sink)));
+    await tester.pumpWidget(RoutedTestApp(home: LogViewerPage(exportSink: sink)));
     await tester.tap(find.byTooltip('日志操作'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('导出应用 + 核心'));
@@ -318,7 +320,7 @@ void main() {
     AppLog.e('app', 'application-error');
     RustLogSource.reader = () async => throw StateError('read failed');
     addTearDown(() => RustLogSource.reader = null);
-    await tester.pumpWidget(MaterialApp(home: LogViewerPage(exportSink: sink)));
+    await tester.pumpWidget(RoutedTestApp(home: LogViewerPage(exportSink: sink)));
     await tester.tap(find.byTooltip('日志操作'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('导出应用 + 核心'));
@@ -332,7 +334,7 @@ void main() {
     for (var i = 0; i < AppLog.defaultCapacity; i++) {
       AppLog.i('network', 'entry-$i');
     }
-    await tester.pumpWidget(const MaterialApp(home: LogViewerPage()));
+    await tester.pumpWidget(const RoutedTestApp(home: LogViewerPage()));
     await tester.pump();
     final list = find.byKey(const ValueKey('log-list'));
     await tester.drag(list, const Offset(0, 320));
@@ -358,7 +360,7 @@ void main() {
     var text = '[I] 2026-10-12T10:00:00Z core: first\n';
     RustLogSource.reader = () async => text;
     addTearDown(() => RustLogSource.reader = null);
-    await tester.pumpWidget(const MaterialApp(home: LogViewerPage()));
+    await tester.pumpWidget(const RoutedTestApp(home: LogViewerPage()));
     await tester.tap(find.widgetWithText(HomeChip, '核心'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(LogEntryCard));
@@ -383,7 +385,7 @@ void main() {
   testWidgets('导出失败给出真实结果，并允许重试', (tester) async {
     final sink = _RecordingSink()..fail = true;
     AppLog.e('api', 'timeout');
-    await tester.pumpWidget(MaterialApp(home: LogViewerPage(exportSink: sink)));
+    await tester.pumpWidget(RoutedTestApp(home: LogViewerPage(exportSink: sink)));
     await tester.tap(find.byTooltip('日志操作'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('导出筛选结果'));
@@ -406,7 +408,7 @@ void main() {
     AppLog.w('a-very-long-diagnostic-tag', '长日志\n第一行\n第二行');
     for (final brightness in Brightness.values) {
       await tester.pumpWidget(
-        MaterialApp(
+        RoutedTestApp(
           theme: AppTheme.createTheme(brightness),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(

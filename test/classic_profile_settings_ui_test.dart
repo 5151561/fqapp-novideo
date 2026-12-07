@@ -4,9 +4,9 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/pages/mine_page.dart';
 import 'package:fqapp/pages/settings_page.dart';
-import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/book_open_preferences.dart';
 import 'package:fqapp/services/library_store.dart';
+import 'package:fqapp/ui/core/theme/app_theme.dart';
 import 'package:fqapp/widgets/mine/classic_mine_entries.dart';
 import 'package:fqapp/widgets/mine/classic_mine_heatmap.dart';
 import 'package:fqapp/widgets/mine/classic_mine_summary.dart';
@@ -16,6 +16,8 @@ import 'package:fqapp/widgets/wenku/wenku_ui.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/routed_app.dart';
 
 void main() {
   setUp(() {
@@ -194,9 +196,8 @@ void main() {
   });
 }
 
-Widget _app(Widget home) => MaterialApp(
+Widget _app(Widget home) => RoutedTestApp(
   theme: AppTheme.createTheme(Brightness.light),
-  themeAnimationDuration: Duration.zero,
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(context).copyWith(disableAnimations: true),
     child: child!,

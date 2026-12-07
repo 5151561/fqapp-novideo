@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/ai_reading/feedback/ai_missed_sheet.dart';
@@ -275,7 +276,7 @@ Widget _app(Widget child) => MaterialApp(
   home: child,
 );
 
-ReaderPage _reader(
+Widget _reader(
   String bookId, {
   List<String>? texts,
   TextReplacementStore? replacements,
@@ -284,7 +285,7 @@ ReaderPage _reader(
   ReaderBookmarkStore? bookmarks,
 }) {
   final contents = texts ?? [_textA, _textB];
-  return ReaderPage(
+  return ProviderScope(child: ReaderPage(
     bookId: bookId,
     title: 'AI 与阅读导航合并回归',
     chapters: _chapters.take(contents.length).toList(),
@@ -297,7 +298,7 @@ ReaderPage _reader(
     replacementStore: replacements ?? TextReplacementStore(),
     replacementEngine: engine,
     bookmarkStore: bookmarks ?? _Bookmarks(),
-  );
+  ));
 }
 
 ReaderPagedView _pager(WidgetTester tester) =>

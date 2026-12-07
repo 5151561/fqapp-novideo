@@ -26,6 +26,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
+import 'support/routed_app.dart';
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
@@ -744,7 +745,7 @@ void main() {
                       ),
                     ),
                   ],
-                  child: MaterialApp(
+                  child: RoutedTestApp(
                     home: HomePage(cacheStore: cache, readerStore: readerStore),
                   ),
                 ),
@@ -1084,7 +1085,7 @@ Widget _app({
   ChapterCache? cache,
   ReaderStore? readerStore,
   Future<ConnectivityView> Function()? connectivity,
-}) => MaterialApp(
+}) => RoutedTestApp(
   home: ProviderScope(child: LibraryPage(
     onBrowse: onBrowse,
     cacheStore: cache,

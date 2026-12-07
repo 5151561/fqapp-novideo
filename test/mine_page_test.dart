@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/pages/cached_books_page.dart';
 import 'package:fqapp/pages/detail_page.dart';
@@ -51,7 +52,7 @@ void main() {
             ).copyWith(textScaler: TextScaler.linear(scale)),
             child: child!,
           ),
-          home: const MinePage(),
+          home: const ProviderScope(child: MinePage()),
         ),
       );
       await tester.pumpAndSettle();
@@ -84,7 +85,7 @@ void main() {
     tester,
   ) async {
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(const MaterialApp(home: MinePage()));
+    await tester.pumpWidget(const MaterialApp(home: ProviderScope(child: MinePage())));
     await tester.pumpAndSettle();
     expect(find.text('书友'), findsNothing);
     expect(find.text('沉浸阅读，记录每一个好故事'), findsNothing);
@@ -100,7 +101,7 @@ void main() {
     final observer = _RouteObserver();
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
     await tester.pumpWidget(
-      MaterialApp(navigatorObservers: [observer], home: const MinePage()),
+      MaterialApp(navigatorObservers: [observer], home: const ProviderScope(child: MinePage())),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('设置'));
@@ -115,7 +116,7 @@ void main() {
     final observer = _RouteObserver();
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
     await tester.pumpWidget(
-      MaterialApp(navigatorObservers: [observer], home: const MinePage()),
+      MaterialApp(navigatorObservers: [observer], home: const ProviderScope(child: MinePage())),
     );
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('离线缓存'), 200);
@@ -134,7 +135,7 @@ void main() {
     tester,
   ) async {
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(const MaterialApp(home: MinePage()));
+    await tester.pumpWidget(const MaterialApp(home: ProviderScope(child: MinePage())));
     await tester.pumpAndSettle();
     final context = tester.element(find.byType(MinePage));
     final list = tester.widget<ListView>(find.byType(ListView).first);
@@ -148,7 +149,7 @@ void main() {
   testWidgets('tapping a heatmap day shows its minutes', (tester) async {
     await readFor(tester, 'today-book', 'book');
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(const MaterialApp(home: MinePage()));
+    await tester.pumpWidget(const MaterialApp(home: ProviderScope(child: MinePage())));
     await tester.pumpAndSettle();
     await openMineStatistics(tester);
     await _scrollToCalendar(tester);
@@ -165,7 +166,7 @@ void main() {
     tester,
   ) async {
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(const MaterialApp(home: MinePage()));
+    await tester.pumpWidget(const MaterialApp(home: ProviderScope(child: MinePage())));
     await tester.pumpAndSettle();
     await openMineStatistics(tester);
     await _scrollToCalendar(tester);
@@ -210,7 +211,7 @@ void main() {
     final observer = _RouteObserver();
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
     await tester.pumpWidget(
-      MaterialApp(navigatorObservers: [observer], home: const MinePage()),
+      MaterialApp(navigatorObservers: [observer], home: const ProviderScope(child: MinePage())),
     );
     await tester.pumpAndSettle();
     await openMineStatistics(tester);
@@ -265,7 +266,7 @@ Future<DetailPage> _openRankedTitle(WidgetTester tester, String title) async {
   final observer = _RouteObserver();
   addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
   await tester.pumpWidget(
-    MaterialApp(navigatorObservers: [observer], home: const MinePage()),
+    MaterialApp(navigatorObservers: [observer], home: const ProviderScope(child: MinePage())),
   );
   await tester.pumpAndSettle();
   await openMineStatistics(tester);

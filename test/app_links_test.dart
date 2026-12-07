@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fqapp/services/app_links.dart';
+import 'package:fqapp/ui/core/app_links.dart';
 
 /// Upstream ships every jump target as a `dragon1967://` intent, and the real
 /// targets are buried one or two `?url=` hops down. `url_launcher` cannot open

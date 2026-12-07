@@ -24,7 +24,8 @@ extension _ShuqiDetailClassic on _ShuqiDetailPageState {
         toolbarHeight: 52,
         leadingWidth: 56,
         leading: Padding(
-          padding: const EdgeInsets.only(left: 10),
+          // 左 8 + 48dp 热区 = leadingWidth 56；留 10 会把热区挤成 46dp。
+          padding: const EdgeInsets.only(left: 8),
           child: Center(
             child: IconButton(
               key: const Key('shuqi-detail-back'),

@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/routes.dart';
 import '../../../services/ai_reading/ai_budget.dart';
 import '../../../services/ai_reading/ai_client.dart';
 import '../../../services/ai_reading/ai_controller.dart';
@@ -15,14 +17,9 @@ import '../../../services/ai_reading/ai_settings.dart';
 import '../../../widgets/ai_reading/ai_ui.dart';
 import '../../../widgets/home/home_design.dart';
 import '../../../widgets/settings/settings_widgets.dart';
-import '../../library_backup_page.dart';
-import 'ai_cache_manage_page.dart';
 import 'ai_prompt_editor_page.dart';
-import 'ai_provider_page.dart';
-import 'ai_rate_page.dart';
 import 'ai_settings_widgets.dart';
 import 'ai_usage_page.dart';
-import 'developer_tools_page.dart';
 
 /// Global AI reading settings: consent, provider, display, prompt, prefetch
 /// and budget. Book-level overrides live in [AiBookSettingsPage].
@@ -254,9 +251,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   }
 
   Future<void> _openProviders() async {
-    await Navigator.of(
-      context,
-    ).push<bool>(MaterialPageRoute(builder: (_) => const AiProviderPage()));
+    await context.push<bool>(AppRoutes.aiProvider);
     if (!mounted) return;
     final global = _settings.global;
     var profile = _settings.provider(global.providerId);
@@ -350,16 +345,12 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   Future<void> _editPrompt() async {
     final global = _settings.global;
     final current = global.behaviorPrompt ?? kAiDefaultBehaviorPrompt;
-    final text = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        builder: (_) => AiPromptEditorPage(
+    final text = await context.pushPage<String>(AppRoutes.aiPromptEditor, AiPromptEditorPage(
           title: '编辑全局提示词',
           hint: '留空表示使用内置提示词',
           initial: current,
           allowEmpty: true,
-        ),
-      ),
-    );
+        ));
     if (text == null || !mounted) return;
     final trimmed = text.trim();
     final next = trimmed.isEmpty || trimmed == kAiDefaultBehaviorPrompt.trim()
@@ -753,15 +744,11 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
               '${aiFormatTokens(daily?.tokenSum ?? 0)} tokens / '
               '${daily?.totalRequestCount ?? 0} 次',
           onTap: () async {
-            await Navigator.of(context).push<void>(
-              MaterialPageRoute(
-                builder: (_) => const AiUsagePage(
+            await context.pushPage<void>(AppRoutes.aiUsage, const AiUsagePage(
                   bookId: _globalBookId,
                   title: '用量与费用',
                   includeBook: false,
-                ),
-              ),
-            );
+                ));
             if (!mounted) return;
             await _reloadBudget();
           },
@@ -789,9 +776,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
               ? '未配置'
               : '${_settings.rates.length} 条',
           onTap: () async {
-            await Navigator.of(
-              context,
-            ).push<void>(MaterialPageRoute(builder: (_) => const AiRatePage()));
+            await context.push<void>(AppRoutes.aiRate);
             if (mounted) setState(() {});
           },
         ),
@@ -881,10 +866,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
           icon: Icons.science_outlined,
           title: 'AI 测试台',
           subtitle: '样例测试、JSON 校验与请求预览',
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute<void>(builder: (_) => const DeveloperToolsPage()),
-          ),
+          onTap: () => context.push<void>(AppRoutes.aiDeveloperTools),
         ),
         if (consented)
           SettingsRow(
@@ -903,17 +885,13 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
         SettingsRow(
           icon: Icons.inventory_2_outlined,
           title: 'AI 数据备份',
-          onTap: () => Navigator.of(context).push<void>(
-            MaterialPageRoute(builder: (_) => const LibraryBackupPage()),
-          ),
+          onTap: () => context.push<void>(AppRoutes.libraryBackup),
         ),
         SettingsRow(
           icon: Icons.delete_sweep_outlined,
           title: '管理 AI 缓存',
           subtitle: '按书或按章清理正式校对结果',
-          onTap: () => Navigator.of(context).push<void>(
-            MaterialPageRoute(builder: (_) => const AiCacheManagePage()),
-          ),
+          onTap: () => context.push<void>(AppRoutes.aiCacheManage),
         ),
       ],
     );

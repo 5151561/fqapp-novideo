@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
@@ -309,11 +310,11 @@ final _chapters = [
   Chapter(itemId: 'chapter-2', title: '第二章 远山', volumeName: '正文'),
 ];
 
-ReaderPage _reader({
+Widget _reader({
   MemoryReaderStore? store,
   _Device? device,
   bool localOnly = false,
-}) => ReaderPage(
+}) => ProviderScope(child: ReaderPage(
   bookId: 'interface-test',
   title: '山川来信',
   chapters: _chapters,
@@ -326,7 +327,7 @@ ReaderPage _reader({
     60,
     (index) => _paragraphs[index % _paragraphs.length],
   ).join('\n\n'),
-);
+));
 
 const _paragraphs = [
   '清晨的风从窗边吹来，带着山间草木的清香。林舟推开木窗，看见远处的云正慢慢越过山脊。',

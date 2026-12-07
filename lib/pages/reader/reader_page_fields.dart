@@ -3,6 +3,9 @@ part of '../reader_page.dart';
 /// State storage for [ReaderPage]: chapter text, paging layout, selection,
 /// listening and device state.
 mixin _ReaderPageFields on State<ReaderPage> {
+  // Resolved once in initState: `ref` must not be touched from dispose() or
+  // after an await that outlives the page.
+  late final ApiClient _apiClient;
   final _joinedKey = GlobalKey<ReaderJoinedScrollState>();
   late int _index;
   final ScrollController _scrollController = ScrollController();
@@ -75,29 +78,30 @@ mixin _ReaderPageFields on State<ReaderPage> {
   bool _progressPreviewActive = false;
   double? _pendingChapterPreview;
   int? _previewLoadGeneration;
-  ReaderTextSelection? _locationHighlight;
-  Timer? _locationHighlightTimer;
+  late final ReaderLocationHighlight<ReaderTextSelection> _locationMark =
+      ReaderLocationHighlight(
+        onExpired: () {
+          if (mounted) setState(() {});
+        },
+      );
 
-  /// 自动翻页: a repeating timer flips forward every [ReaderPreferences.autoTurnSeconds]
-  /// seconds; any tap or drag stops it. See
+  /// 自动翻页: flips forward every [ReaderPreferences.autoTurnSeconds] seconds;
+  /// any tap or drag stops it. See
   /// .agents/notes/implemented/feature/2026-09-11-reader-paragraph-bubble.md
-  Timer? _autoTurnTimer;
-  bool _autoTurnKeepsControls = false;
+  final ReaderAutoTurnController _autoTurn = ReaderAutoTurnController();
 
   int _loadGeneration = 0;
   // Legado-style reading time: deltas are settled at scroll stops, chapter
   // switches and dispose, so no background timer is needed.
-  DateTime _readStart = DateTime.now();
-  bool _sessionActive = false;
+  final ReaderSessionClock _session = ReaderSessionClock();
   bool _appActive = true;
   bool _routeCurrent = false;
   bool _changingChapter = false;
   Completer<void>? _chapterNavigationCompletion;
 
-  final LinkedHashMap<String, String> _chapterCache = LinkedHashMap();
-  final Map<String, Future<_LoadedChapter>> _chapterRequests = {};
-  final Map<String, int> _chapterCacheRevisions = {};
-  final Map<String, Future<void>> _chapterRefreshes = {};
+  final ReaderChapterTextCache _chapterTexts = ReaderChapterTextCache();
+  final InFlightRequests<_LoadedChapter> _chapterRequests = InFlightRequests();
+  final InFlightRequests<void> _chapterRefreshes = InFlightRequests();
   Future<void>? _catalogFuture;
   late final ReaderHistory _history = ReaderHistory(_readerStore);
   late final ReaderDevice _device = widget.readerDevice ?? ReaderDevice();
@@ -116,9 +120,7 @@ mixin _ReaderPageFields on State<ReaderPage> {
   final _viewportKey = GlobalKey();
   final _bottomControlsKey = GlobalKey();
   final _classicControlsKey = GlobalKey();
-  String? _readerToastMessage;
-  bool _readerToastImmediateDismiss = false;
-  Timer? _readerToastTimer;
+  final ReaderNoticeController _notice = ReaderNoticeController();
   final _pagedKey = GlobalKey<ReaderPagedViewState>();
   ReaderChapterLayout? _chapterLayout;
   int _layoutDisplayRevision = -1;

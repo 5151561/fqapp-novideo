@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/routes.dart';
 import '../../pages/fanqie_sync_page.dart';
 import '../../services/fanqie_sync_service.dart';
 import '../../ui/core/eink/eink_loading.dart';
@@ -41,10 +43,7 @@ class _FanqieAccountCardState extends State<FanqieAccountCard> {
     }
   }
 
-  void _open() => Navigator.push(
-    context,
-    MaterialPageRoute<void>(builder: (_) => const FanqieSyncPage()),
-  );
+  void _open() => context.push<void>(AppRoutes.fanqieSync);
 
   static String _time(DateTime time) {
     String two(int v) => v.toString().padLeft(2, '0');
@@ -112,10 +111,13 @@ class _FanqieAccountCardState extends State<FanqieAccountCard> {
               ? FilledButton(
                   key: const ValueKey('mine-fanqie-login'),
                   onPressed: checking ? null : () => fanqieLogin(context),
+                  // 画出来仍是 40dp 高的紧凑按钮，触控热区 48dp——和已登录时的
+                  // 同步图标按钮同高，两种状态下卡片一样高。
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.black,
                     foregroundColor: Colors.white,
-                    visualDensity: VisualDensity.compact,
+                    minimumSize: const Size(64, 40),
+                    tapTargetSize: MaterialTapTargetSize.padded,
                   ),
                   child: Text(label),
                 )
@@ -188,6 +190,7 @@ class _FanqieAccountCardState extends State<FanqieAccountCard> {
           child: HomePressable(
             key: const ValueKey('mine-fanqie-account'),
             onTap: _open,
+            semanticLabel: '番茄账号',
             borderRadius: BorderRadius.circular(14),
             child: Container(
               padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),

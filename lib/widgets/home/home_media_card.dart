@@ -3,8 +3,8 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/media_item.dart';
-import '../../services/app_style_tokens.dart';
 import '../../services/poster_cache.dart';
+import '../../ui/core/theme/app_style_tokens.dart';
 import '../cover_tag_chip.dart';
 import '../media_card.dart' show mediaLengthLabel;
 import 'classic_home_cover_artwork.dart';

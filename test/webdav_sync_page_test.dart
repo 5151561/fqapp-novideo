@@ -5,6 +5,7 @@ import 'package:fqapp/pages/webdav_sync_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/routed_app.dart';
 import 'support/secure_key_storage_mock.dart';
 
 void main() {
@@ -18,7 +19,7 @@ void main() {
   testWidgets('backup page opens safe WebDAV migration guidance', (
     tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: LibraryBackupPage()));
+    await tester.pumpWidget(const RoutedTestApp(home: LibraryBackupPage()));
     final entry = find.text('WebDAV 同步');
     await tester.drag(
       find.byKey(const ValueKey('backup-scroll')),
@@ -36,7 +37,7 @@ void main() {
   testWidgets(
     'legacy WebDAV entry routes to preview-confirmed multi-device setup',
     (tester) async {
-      await tester.pumpWidget(const MaterialApp(home: WebDavSyncPage()));
+      await tester.pumpWidget(const RoutedTestApp(home: WebDavSyncPage()));
       expect(secureKeys, isEmpty);
       await tester.tap(find.byKey(const ValueKey('open-multi-device-sync')));
       await tester.pumpAndSettle();

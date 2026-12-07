@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fqapp/services/app_theme.dart';
+import 'package:fqapp/ui/core/theme/app_theme.dart';
 import 'package:fqapp/widgets/settings/settings_archive_rows.dart';
 import 'package:fqapp/widgets/wenku/glass_controls.dart';
 import 'package:fqapp/widgets/wenku/wenku_segments.dart';

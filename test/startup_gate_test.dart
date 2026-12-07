@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/pump_until.dart';
+import 'support/routed_app.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -52,9 +53,7 @@ void main() {
     final pending = Completer<void>();
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(
-          home: RootShell(backendStarter: () => pending.future),
-        ),
+        child: AppShellTestApp(backendStarter: () => pending.future),
       ),
     );
     await tester.pump();
@@ -69,12 +68,10 @@ void main() {
   testWidgets('本地服务启动失败仍保留错误页与重试、服务面板入口', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(
-          home: RootShell(
-            backendStarter: () async {
-              throw StateError('核心起不来');
-            },
-          ),
+        child: AppShellTestApp(
+          backendStarter: () async {
+            throw StateError('核心起不来');
+          },
         ),
       ),
     );
@@ -113,12 +110,10 @@ void main() {
   testWidgets('失败页把后端错误原因写出来', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(
-          home: RootShell(
-            backendStarter: () async {
-              throw StateError('核心起不来：端口被占');
-            },
-          ),
+        child: AppShellTestApp(
+          backendStarter: () async {
+            throw StateError('核心起不来：端口被占');
+          },
         ),
       ),
     );
@@ -131,12 +126,10 @@ void main() {
   testWidgets('失败页的「服务面板」入口能打开服务面板', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(
-          home: RootShell(
-            backendStarter: () async {
-              throw StateError('核心起不来');
-            },
-          ),
+        child: AppShellTestApp(
+          backendStarter: () async {
+            throw StateError('核心起不来');
+          },
         ),
       ),
     );
@@ -154,12 +147,10 @@ void main() {
   testWidgets('失败页的「离线阅读」入口能打开离线书库', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(
-          home: RootShell(
-            backendStarter: () async {
-              throw StateError('核心起不来');
-            },
-          ),
+        child: AppShellTestApp(
+          backendStarter: () async {
+            throw StateError('核心起不来');
+          },
         ),
       ),
     );
@@ -182,13 +173,11 @@ void main() {
     var attempts = 0;
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(
-          home: RootShell(
-            backendStarter: () async {
-              attempts++;
-              if (attempts == 1) throw StateError('核心起不来');
-            },
-          ),
+        child: AppShellTestApp(
+          backendStarter: () async {
+            attempts++;
+            if (attempts == 1) throw StateError('核心起不来');
+          },
         ),
       ),
     );

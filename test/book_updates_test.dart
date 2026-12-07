@@ -45,7 +45,7 @@ void main() {
         home: StatefulBuilder(
           builder: (context, setState) {
             update = setState;
-            return ReaderPage(
+            return ProviderScope(child: ReaderPage(
               bookId: _book.id,
               title: _book.title,
               chapters: chapters,
@@ -54,7 +54,7 @@ void main() {
               chapterCache: cache,
               chapterLoader: (chapter) async =>
                   List.filled(100, '${chapter.title}的测试正文。').join('\n\n'),
-            );
+            ));
           },
         ),
       ),

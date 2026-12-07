@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../app/routes.dart';
 import '../models/media_item.dart';
 import '../models/shuqi_book.dart';
 import '../services/book_updates.dart';
@@ -76,11 +77,10 @@ Future<bool> openRecentBook(
   final startIndex = index;
   final title = item.title.isNotEmpty ? item.title : cachedBook.title;
   final cover = item.cover.isNotEmpty ? item.cover : cachedBook.cover;
-  await Navigator.push<void>(
-    context,
-    MaterialPageRoute(
-      builder: (_) => isManga
-          ? ComicReaderPage(
+  await (isManga
+      ? context.pushPage<void>(
+          AppRoutes.comicReader,
+          ComicReaderPage(
               bookId: item.id,
               title: title,
               cover: cover,
@@ -90,8 +90,11 @@ Future<bool> openRecentBook(
               readerStore: baseStore,
               cache: cache,
               shelfItem: item,
-            )
-          : _RecentBookReader(
+            ),
+        )
+      : context.pushPage<void>(
+          AppRoutes.recentReader,
+          RecentBookReader(
               book: CachedBook(
                 id: readerId,
                 title: title,
@@ -111,13 +114,12 @@ Future<bool> openRecentBook(
                             : loadBookDirectory
                       : null),
             ),
-    ),
-  );
+        ));
   return true;
 }
 
 /// 先显示缓存正文，目录更新不阻塞开书，也不重建阅读器的 State。
-class _RecentBookReader extends StatefulWidget {
+class RecentBookReader extends StatefulWidget {
   final CachedBook book;
   final int startIndex;
   final ChapterCache? cache;
@@ -125,7 +127,8 @@ class _RecentBookReader extends StatefulWidget {
   final MediaItem item;
   final BookDirectoryLoader? directoryLoader;
 
-  const _RecentBookReader({
+  const RecentBookReader({
+    super.key,
     required this.book,
     required this.startIndex,
     required this.cache,
@@ -135,10 +138,10 @@ class _RecentBookReader extends StatefulWidget {
   });
 
   @override
-  State<_RecentBookReader> createState() => _RecentBookReaderState();
+  State<RecentBookReader> createState() => _RecentBookReaderState();
 }
 
-class _RecentBookReaderState extends State<_RecentBookReader>
+class _RecentBookReaderState extends State<RecentBookReader>
     with WidgetsBindingObserver {
   late List<Chapter> _chapters = widget.book.chapters;
   bool _refreshing = false;
@@ -246,10 +249,7 @@ Future<bool> openCachedBook(
       ? book.chapters.indexWhere((chapter) => cached.contains(chapter.itemId))
       : cachedStartIndex(book, cached, saved);
   if (index < 0) return false;
-  await Navigator.push(
-    context,
-    MaterialPageRoute<void>(
-      builder: (_) => ReaderPage(
+  await context.pushPage<void>(AppRoutes.reader, ReaderPage(
         bookId: book.id,
         title: book.title,
         cover: book.cover,
@@ -266,9 +266,7 @@ Future<bool> openCachedBook(
         chapterLoader: shuqiId == null
             ? null
             : (_) => Future<String>.error(StateError('此书旗章节未缓存，请联网后从书旗详情打开')),
-      ),
-    ),
-  );
+      ));
   return true;
 }
 

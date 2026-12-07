@@ -11,7 +11,6 @@ import 'package:fqapp/models/shelf_view_state.dart';
 import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
-import 'package:fqapp/services/app_style_tokens.dart';
 import 'package:fqapp/services/book_open_preferences.dart';
 import 'package:fqapp/services/cached_library.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
@@ -20,6 +19,7 @@ import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_group_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
+import 'package:fqapp/ui/core/theme/app_style_tokens.dart';
 import 'package:fqapp/widgets/bookshelf_card.dart';
 import 'package:fqapp/widgets/home/home_chip.dart';
 import 'package:fqapp/widgets/shelf/shelf_design.dart';
@@ -32,6 +32,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import 'support/fakes.dart';
+import 'support/routed_app.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -1169,8 +1170,7 @@ Widget _app(
         cacheStore: MemoryChapterCache(),
         cachedLibrary: _EmptyCachedLibrary(),
       )),
-  builder: (context, tokens, child) => MaterialApp(
-    themeAnimationDuration: Duration.zero,
+  builder: (context, tokens, child) => RoutedTestApp(
     theme: ThemeData(extensions: [tokens]),
     navigatorObservers: [?observer],
     home: MediaQuery(

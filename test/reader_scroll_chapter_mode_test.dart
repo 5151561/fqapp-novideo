@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/chapter_ideas.dart';
@@ -445,19 +446,21 @@ Widget _readerApp(
   ParagraphCommentResolver? commentResolver,
 }) => MaterialApp(
   theme: ThemeData(splashFactory: NoSplash.splashFactory),
-  home: ReaderPage(
-    bookId: 'joined-test',
-    title: '拼接测试',
-    startIndex: start,
-    chapters: List.generate(
-      8,
-      (i) => Chapter(itemId: 'c$i', title: '章 $i', volumeName: '正文'),
+  home: ProviderScope(
+    child: ReaderPage(
+      bookId: 'joined-test',
+      title: '拼接测试',
+      startIndex: start,
+      chapters: List.generate(
+        8,
+        (i) => Chapter(itemId: 'c$i', title: '章 $i', volumeName: '正文'),
+      ),
+      readerStore: store,
+      underlineStore: ReaderUnderlineStore(),
+      chapterCache: MemoryChapterCache(),
+      chapterLoader: loader ?? (chapter) async => _text(chapter),
+      ideasLoader: ideasLoader,
+      commentResolver: commentResolver,
     ),
-    readerStore: store,
-    underlineStore: ReaderUnderlineStore(),
-    chapterCache: MemoryChapterCache(),
-    chapterLoader: loader ?? (chapter) async => _text(chapter),
-    ideasLoader: ideasLoader,
-    commentResolver: commentResolver,
   ),
 );

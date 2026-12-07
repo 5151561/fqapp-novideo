@@ -9,7 +9,6 @@ import 'services/app_log.dart';
 
 export 'app/app.dart' show FqApp;
 export 'app/bootstrap.dart' show AppBootstrap;
-export 'ui/features/shell/app_shell_scaffold.dart' show RootShell;
 
 Future<void> main() async {
   // 绑定初始化与 runApp 必须处在同一个 Zone：此前 `ensureInitialized` 在

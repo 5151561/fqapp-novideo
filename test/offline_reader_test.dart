@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
+import 'support/routed_app.dart';
 
 /// 离线直读：官方从书架/下载列表点书直接进阅读器，这条路径必须不碰网络。
 void main() {
@@ -54,7 +55,7 @@ void main() {
         );
         bool? opened;
         await tester.pumpWidget(
-          MaterialApp(
+          RoutedTestApp(
             home: Builder(
               builder: (context) => TextButton(
                 onPressed: () async {
@@ -230,7 +231,7 @@ void main() {
 
     bool? opened;
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () async {
@@ -260,7 +261,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     bool? opened;
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () async {
@@ -306,7 +307,7 @@ void main() {
       required void Function(bool) onResult,
     }) async {
       await tester.pumpWidget(
-        MaterialApp(
+        RoutedTestApp(
           home: Builder(
             builder: (context) => TextButton(
               onPressed: () async {
@@ -428,7 +429,7 @@ void main() {
         Chapter(itemId: '2', title: '第2话', volumeName: ''),
       ];
       await tester.pumpWidget(
-        MaterialApp(
+        RoutedTestApp(
           home: ComicReaderPage(
             bookId: 'comic',
             title: '漫画',

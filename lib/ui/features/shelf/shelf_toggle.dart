@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../models/media_item.dart';
-import 'fanqie_sync_service.dart';
-import 'shelf_store.dart';
+import '../../../models/media_item.dart';
+import '../../../services/fanqie_sync_service.dart';
+import '../../../services/shelf_store.dart';
 
 /// 「加入书架」的共用动作（issue #103）。
 ///

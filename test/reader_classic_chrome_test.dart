@@ -11,12 +11,12 @@ import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/ai_reading/ai_settings.dart';
 import 'package:fqapp/services/api_client.dart';
-import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/reader_bookmark_store.dart';
 import 'package:fqapp/services/reader_device.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/system_share.dart';
+import 'package:fqapp/ui/core/theme/app_theme.dart';
 import 'package:fqapp/widgets/reader/reader_chrome.dart';
 import 'package:fqapp/widgets/reader/reader_classic_chrome.dart';
 import 'package:fqapp/widgets/reader/reader_classic_more_sheet.dart';
@@ -29,6 +29,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/a11y.dart';
 import 'support/app_ui_host.dart';
 import 'support/fakes.dart';
 
@@ -91,6 +92,18 @@ void main() {
       await hiveDirectory.delete(recursive: true);
     } catch (_) {
       // Temp dir cleanup is best effort.
+    }
+  });
+
+  testWidgets('阅读器正文与展开的菜单满足无障碍准则', (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await _mountReader(tester);
+      await expectAccessible(tester);
+      await _openControls(tester);
+      await expectAccessible(tester);
+    } finally {
+      semantics.dispose();
     }
   });
 

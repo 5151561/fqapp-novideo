@@ -422,14 +422,13 @@ extension _ComicReaderSession on _ComicReaderPageState {
     }
   }
 
-  Future<void> _showImage(int index) => Navigator.of(context).push<void>(
-    MaterialPageRoute(
-      builder: (_) => ComicImageViewer(
-        image: _images[index],
-        pageNumber: index + 1,
-        providerFactory: widget.imageProviderFactory,
-        aspectRatio: _ratios[index],
-      ),
+  Future<void> _showImage(int index) => context.pushPage<void>(
+    AppRoutes.imageViewer,
+    ComicImageViewer(
+      image: _images[index],
+      pageNumber: index + 1,
+      providerFactory: widget.imageProviderFactory,
+      aspectRatio: _ratios[index],
     ),
   );
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/routes.dart';
 import '../../../services/ai_reading/ai_chapter_snapshot.dart';
 import '../../../services/ai_reading/ai_controller.dart';
 import '../../../services/ai_reading/ai_coordinator.dart';
@@ -73,14 +74,13 @@ class _DeveloperToolsPageState extends State<DeveloperToolsPage> {
 
   Future<void> _editBehavior() async {
     final global = _globalBehavior;
-    final text = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        builder: (_) => AiPromptEditorPage(
-          title: '测试行为提示词',
-          initial: _customBehavior ?? global,
-          actionLabel: '使用',
-          restoreText: global,
-        ),
+    final text = await context.pushPage<String>(
+      AppRoutes.aiPromptEditor,
+      AiPromptEditorPage(
+        title: '测试行为提示词',
+        initial: _customBehavior ?? global,
+        actionLabel: '使用',
+        restoreText: global,
       ),
     );
     if (!mounted || text == null) return;
@@ -96,10 +96,9 @@ class _DeveloperToolsPageState extends State<DeveloperToolsPage> {
       _json.response.text = _result!.raw!;
       _json.result = null;
     }
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => AiSandboxJsonPage(state: _json, sample: _input.text),
-      ),
+    context.pushPage<void>(
+      AppRoutes.aiSandboxJson,
+      AiSandboxJsonPage(state: _json, sample: _input.text),
     );
   }
 
@@ -116,10 +115,9 @@ class _DeveloperToolsPageState extends State<DeveloperToolsPage> {
   void _viewRequest({AiSandboxRequest? resultRequest}) {
     try {
       final request = resultRequest ?? (_running ? _request! : _capture());
-      Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) => AiSandboxRequestPage(request: request),
-        ),
+      context.pushPage<void>(
+        AppRoutes.aiSandboxRequest,
+        AiSandboxRequestPage(request: request),
       );
     } on AiSnapshotException catch (error) {
       aiShowSnack(context, error.message);

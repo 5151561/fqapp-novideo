@@ -2,7 +2,7 @@ import 'dart:ui' show FrameTiming;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fqapp/services/frame_stats.dart';
+import 'package:fqapp/ui/core/diagnostics/frame_stats.dart';
 
 /// 一帧：`startUs` 是 vsync 起点，`uiMs` / `rasterMs` 是本帧两个线程的耗时。
 FrameTiming _frame(int startUs, {double uiMs = 4, double rasterMs = 3}) {

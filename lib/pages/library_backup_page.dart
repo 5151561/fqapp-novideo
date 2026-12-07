@@ -13,8 +13,10 @@ import 'dart:async';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/routes.dart';
 import '../models/library_backup.dart';
 import '../services/library_backup_service.dart';
 import '../services/shelf_group_store.dart';
@@ -26,9 +28,6 @@ import '../widgets/settings/settings_adaptive.dart';
 import '../widgets/settings/settings_archive_page.dart';
 import '../widgets/wenku/wenku_ui.dart';
 import 'ai_reading/settings/ai_settings_widgets.dart';
-import 'fanqie_history_import_page.dart';
-import 'multi_device_sync_page.dart';
-import 'webdav_sync_page.dart';
 
 class LibraryBackupPage extends StatefulWidget {
   const LibraryBackupPage({super.key});
@@ -312,12 +311,7 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
                 title: 'WebDAV 同步',
                 subtitle: '旧版安全升级，先预览再启用多端同步',
                 enabled: enabled,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const WebDavSyncPage(),
-                  ),
-                ),
+                onTap: () => context.push<void>(AppRoutes.webdavSync),
               )
             : SettingsEntryCard(
                 key: const ValueKey('backup-multi-device'),
@@ -325,12 +319,7 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
                 title: '多端同步',
                 subtitle: '打开多端同步设置',
                 enabled: enabled,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const MultiDeviceSyncPage(),
-                  ),
-                ),
+                onTap: () => context.push<void>(AppRoutes.multiDeviceSync),
               ),
       ),
       const SizedBox(height: 24),
@@ -345,12 +334,7 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
         title: '导入番茄书架',
         subtitle: '最近采集和旧版历史文件；书架与进度请在「我的」登录番茄自动同步',
         enabled: enabled,
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (_) => const FanqieHistoryImportPage(),
-          ),
-        ),
+        onTap: () => context.push<void>(AppRoutes.fanqieHistoryImport),
       ),
       if (preview != null) ...[
         const SizedBox(height: 28),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/book_detail.dart';
@@ -161,31 +162,33 @@ Future<void> _mountReader(
   await _mount(
     tester,
     MaterialApp(
-      home: ReaderPage(
-        bookId: 'review-reader',
-        title: '交叉审查回归',
-        chapters: [
-          Chapter(itemId: 'c1', title: '第一章', volumeName: '正文'),
-          if (chapterCount > 1)
-            Chapter(itemId: 'c2', title: '第二章', volumeName: '正文'),
-        ],
-        startIndex: 0,
-        readerStore: MemoryReaderStore(),
-        chapterCache: MemoryChapterCache(),
-        chapterLoader: (chapter) async =>
-            longFirstChapter && chapter.itemId == 'c1'
-            ? List.generate(
-                60,
-                (i) => '第 $i 段。自动阅读应先移动正文，再切换到下一章节。',
-              ).join('\n\n')
-            : '这是一章只有一页的短正文。',
-        ideasLoader: (_) async => const ChapterIdeas(
-          paragraphs: [ParagraphIdeas(paraIndex: 10000, count: 3)],
+      home: ProviderScope(
+        child: ReaderPage(
+          bookId: 'review-reader',
+          title: '交叉审查回归',
+          chapters: [
+            Chapter(itemId: 'c1', title: '第一章', volumeName: '正文'),
+            if (chapterCount > 1)
+              Chapter(itemId: 'c2', title: '第二章', volumeName: '正文'),
+          ],
+          startIndex: 0,
+          readerStore: MemoryReaderStore(),
+          chapterCache: MemoryChapterCache(),
+          chapterLoader: (chapter) async =>
+              longFirstChapter && chapter.itemId == 'c1'
+              ? List.generate(
+                  60,
+                  (i) => '第 $i 段。自动阅读应先移动正文，再切换到下一章节。',
+                ).join('\n\n')
+              : '这是一章只有一页的短正文。',
+          ideasLoader: (_) async => const ChapterIdeas(
+            paragraphs: [ParagraphIdeas(paraIndex: 10000, count: 3)],
+          ),
+          commentResolver: (id, paragraph, cursor) async {
+            comments?.add('$id:${paragraph.paraIndex}');
+            return const BookCommentPage();
+          },
         ),
-        commentResolver: (id, paragraph, cursor) async {
-          comments?.add('$id:${paragraph.paraIndex}');
-          return const BookCommentPage();
-        },
       ),
     ),
   );

@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/main.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/routed_app.dart';
+
 void main() {
   testWidgets('long startup failures stay scrollable and retryable', (
     tester,
@@ -20,13 +22,11 @@ void main() {
       // HomePage 是 ConsumerWidget，因此测试要像 main() 一样带上
       // ProviderScope。
       ProviderScope(
-        child: MaterialApp(
-          home: RootShell(
-            backendStarter: () async {
-              attempts++;
-              throw StateError(List.filled(80, '本地服务启动失败的详细信息').join('\n'));
-            },
-          ),
+        child: AppShellTestApp(
+          backendStarter: () async {
+            attempts++;
+            throw StateError(List.filled(80, '本地服务启动失败的详细信息').join('\n'));
+          },
         ),
       ),
     );

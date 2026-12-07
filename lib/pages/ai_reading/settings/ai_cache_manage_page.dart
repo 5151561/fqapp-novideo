@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/routes.dart';
 import '../../../services/ai_reading/ai_controller.dart';
 import '../../../services/ai_reading/ai_models.dart';
 import '../../../services/chapter_cache_store.dart';
@@ -159,11 +160,9 @@ class _AiCacheManagePageState extends State<AiCacheManagePage> {
       _toggleSelection(book.bookId);
       return;
     }
-    final changed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) =>
-            AiCacheBookPage(bookId: book.bookId, bookTitle: book.title),
-      ),
+    final changed = await context.pushPage<bool>(
+      AppRoutes.aiCacheBook,
+      AiCacheBookPage(bookId: book.bookId, bookTitle: book.title),
     );
     if (changed == true && mounted) unawaited(_load());
   }

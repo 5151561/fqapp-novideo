@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/book_detail.dart';
@@ -92,17 +93,19 @@ void main() {
           colorSchemeSeed: HomePalette.accent,
           useMaterial3: true,
         ),
-        home: DetailPage(
-          item: _book,
-          readerStore: MemoryReaderStore(),
-          detailLoader: (id, {String tab = '小说'}) async => {
-            'data': {
-              'book_name': _title,
-              'abstract': _description,
-              'author_info': {'user_name': _author, 'user_id': 'author-1'},
+        home: ProviderScope(
+          child: DetailPage(
+            item: _book,
+            readerStore: MemoryReaderStore(),
+            detailLoader: (id, {String tab = '小说'}) async => {
+              'data': {
+                'book_name': _title,
+                'abstract': _description,
+                'author_info': {'user_name': _author, 'user_id': 'author-1'},
+              },
             },
-          },
-          directoryLoader: (id, {String tab = '小说'}) async => const [],
+            directoryLoader: (id, {String tab = '小说'}) async => const [],
+          ),
         ),
       ),
     );

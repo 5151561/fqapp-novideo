@@ -70,9 +70,17 @@ class ClassicSearchScopeBar extends StatelessWidget {
       ),
       children: [
         for (var index = 0; index < categories.length; index++)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Center(child: _chip(palette, index)),
+          // chip 画出来只有 31dp 高，范围条有 48dp：整格（含左右 4dp 间距）
+          // 都算这一项的触控热区，读屏上与 chip 合并成一个节点。
+          MergeSemantics(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onSelectCategory(index),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Center(child: _chip(palette, index)),
+              ),
+            ),
           ),
       ],
     );

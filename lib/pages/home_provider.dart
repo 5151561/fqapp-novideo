@@ -9,10 +9,10 @@ import '../models/homepage_page.dart';
 import '../models/media_item.dart';
 import '../services/app_log.dart';
 import '../services/backend_transport.dart';
-import '../services/frame_stats.dart';
 import '../services/home_feed_cache.dart';
 import '../services/home_page_affinity.dart';
 import '../services/user_facing_error.dart';
+import '../ui/core/diagnostics/frame_stats.dart';
 
 typedef HomepageLoader =
     Future<HomepagePage> Function({int tabType, int offset, String? sessionId});

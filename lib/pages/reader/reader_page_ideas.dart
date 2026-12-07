@@ -217,7 +217,7 @@ extension _ReaderPageIdeas on _ReaderPageState {
 
   /// Default idea fetch and comment resolution; see [ReaderPage.ideasLoader].
   Future<ChapterIdeas> _defaultIdeas(String itemId) =>
-      ApiClient.instance.chapterIdeas(itemId);
+      _apiClient.chapterIdeas(itemId);
 
   /// Loads one paragraph's comments.
   ///
@@ -231,7 +231,7 @@ extension _ReaderPageIdeas on _ReaderPageState {
     String? cursor,
   ) async {
     final version = chapter.version.isNotEmpty ? chapter.version : ideaVersion;
-    return ApiClient.instance.paragraphComments(
+    return _apiClient.paragraphComments(
       widget.bookId,
       chapter.itemId,
       itemVersion: version,
@@ -256,7 +256,7 @@ extension _ReaderPageIdeas on _ReaderPageState {
       return null;
     }
     if (widget.bookId.isEmpty) return null;
-    return (comment) => ApiClient.instance.paragraphCommentReplies(
+    return (comment) => _apiClient.paragraphCommentReplies(
       widget.bookId,
       chapter.itemId,
       comment,

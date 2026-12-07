@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/media_item.dart';
 import '../../models/shuqi_book.dart';
-import '../../services/app_style_tokens.dart';
+import '../../ui/core/theme/app_style_tokens.dart';
 import '../home/home_media_card.dart';
 import '../media_card.dart';
 import '../wenku/wenku_archive.dart';

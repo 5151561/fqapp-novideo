@@ -8,6 +8,7 @@ import 'package:fqapp/services/secure_key_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
+import 'support/routed_app.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -33,7 +34,7 @@ void main() {
   ) async {
     var tocCalls = 0;
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         home: ShuqiDetailPage(
           bookId: '34078',
           bookLoader: (_) async => {
@@ -101,7 +102,7 @@ void main() {
       },
     );
     await tester.pumpWidget(
-      MaterialApp(
+      RoutedTestApp(
         home: ShuqiDetailPage(
           bookId: '34078',
           readerStore: history,

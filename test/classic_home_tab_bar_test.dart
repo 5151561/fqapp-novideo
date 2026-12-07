@@ -3,7 +3,7 @@
 // 测试字体为 Ahem（每字宽 = 字号），七分类均为两字，几何可精确断言：
 // 选中样式 17 → 单标签宽 34 + 2×6 padding = 46。
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fqapp/services/app_style_tokens.dart';
+import 'package:fqapp/ui/core/theme/app_style_tokens.dart';
 import 'package:fqapp/widgets/home/classic_home_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/text_replacement_rule.dart';
@@ -30,7 +31,7 @@ void main() {
       );
       await tester.pumpWidget(
         MaterialApp(
-          home: ReaderPage(
+          home: ProviderScope(child: ReaderPage(
             bookId: 'local:replacement',
             title: 'Book',
             chapters: [Chapter(itemId: 'c', title: 'Chapter', volumeName: '')],
@@ -39,7 +40,7 @@ void main() {
             chapterLoader: (_) async => '他来到了漂亮国。',
             readerStore: MemoryReaderStore(),
             replacementStore: store,
-          ),
+          )),
         ),
       );
       for (
@@ -79,7 +80,7 @@ void main() {
       );
       await tester.pumpWidget(
         MaterialApp(
-          home: ReaderPage(
+          home: ProviderScope(child: ReaderPage(
             bookId: 'b',
             title: 'Book',
             chapters: [chapter],
@@ -88,7 +89,7 @@ void main() {
             chapterLoader: (_) async => 'old original',
             readerStore: MemoryReaderStore(),
             replacementStore: store,
-          ),
+          )),
         ),
       );
       Future<void> waitFor(String text) async {
@@ -166,7 +167,7 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
-        home: ReaderPage(
+        home: ProviderScope(child: ReaderPage(
           bookId: 'local:empty',
           title: 'Book',
           chapters: [Chapter(itemId: 'c', title: 'C', volumeName: '')],
@@ -175,7 +176,7 @@ void main() {
           chapterLoader: (_) async => 'body',
           readerStore: MemoryReaderStore(),
           replacementStore: store,
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();
@@ -207,7 +208,7 @@ void main() {
     await cache.write(bookId: 'b', chapterId: 'c', title: 'C', text: original);
     await tester.pumpWidget(
       MaterialApp(
-        home: ReaderPage(
+        home: ProviderScope(child: ReaderPage(
           bookId: 'b',
           title: 'Book',
           chapters: [chapter],
@@ -217,7 +218,7 @@ void main() {
           readerStore: MemoryReaderStore(),
           replacementStore: store,
           replacementEngine: engine,
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();

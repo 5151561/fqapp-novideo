@@ -1,6 +1,8 @@
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/routes.dart';
 import '../../models/text_replacement_rule.dart';
 import '../../services/ai_reading/ai_controller.dart';
 import '../../services/ai_reading/ai_coordinator.dart';
@@ -369,12 +371,15 @@ class _AiReaderSheetState extends State<_AiReaderSheet> {
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
                   onPressed: () {
-                    Navigator.of(context).pushReplacement(
-                      MaterialPageRoute<void>(
-                        builder: (_) => AiBookSettingsPage(
-                          bookId: widget.bookId,
-                          title: widget.bookTitle,
-                        ),
+                    // 面板是命令式弹层，不在路由表里：先收起它，再把设置页压到
+                    // 阅读器之上（replace 会顶掉下面的阅读器）。
+                    final router = GoRouter.of(context);
+                    Navigator.pop(context);
+                    router.push<void>(
+                      AppRoutes.aiBookSettings,
+                      extra: AiBookSettingsPage(
+                        bookId: widget.bookId,
+                        title: widget.bookTitle,
                       ),
                     );
                   },

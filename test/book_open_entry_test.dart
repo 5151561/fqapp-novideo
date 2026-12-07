@@ -4,6 +4,7 @@ import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/services/book_open_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/routed_app.dart';
 
 /// `openBookDetail` 的入口分流（issue #103）：书架入口读书架那条偏好，发现入口
 /// 读发现那条。DetailPage 自身「进不进阅读器」的行为由 detail_page_test 覆盖，
@@ -35,7 +36,7 @@ void main() {
 
 Future<bool> _autoOpenReaderOf(WidgetTester tester, BookOpenEntry entry) async {
   await tester.pumpWidget(
-    MaterialApp(
+    RoutedTestApp(
       home: Builder(
         builder: (context) => Scaffold(
           body: Center(

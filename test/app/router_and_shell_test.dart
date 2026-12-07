@@ -14,12 +14,12 @@ import 'package:fqapp/pages/home_provider.dart';
 import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/pages/mine_page.dart';
 import 'package:fqapp/pages/settings_page.dart';
-import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_group_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
 import 'package:fqapp/services/tablet_preferences.dart';
+import 'package:fqapp/ui/core/theme/app_theme.dart';
 import 'package:fqapp/ui/features/shell/app_shell_scaffold.dart';
 import 'package:fqapp/ui/features/shell/shell_visibility.dart';
 import 'package:fqapp/widgets/shell_dock.dart';
@@ -223,6 +223,40 @@ void main() {
     await tester.pump();
     expect(find.byType(SettingsPage), findsNothing);
     expect(find.byType(MinePage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  // 分页里打开的整页（分类、详情、阅读器……）走根导航栈：它盖住整个壳层，
+  // 底部 dock 不会还露在页面上。
+  testWidgets('从首页分页打开的页面盖住底部 dock，返回后 dock 回来', (tester) async {
+    final homeScroll = ScrollController();
+    final router = createAppRouter(
+      homeScrollController: homeScroll,
+      backendStarter: () async {},
+      cueLoader: () async => SearchCue.empty,
+    );
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      router.dispose();
+      homeScroll.dispose();
+    });
+
+    await tester.pumpWidget(buildRoutedApp(router));
+    await tester.pumpAndSettle();
+    expect(find.byType(ShellDock).hitTestable(), findsOneWidget);
+
+    // 从分页自己的 context 发起，和首页里点「设置/分类」是同一条路径。
+    unawaited(
+      tester.element(find.byType(HomePage)).push<void>(AppRoutes.about),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutPage), findsOneWidget);
+    expect(find.byType(ShellDock).hitTestable(), findsNothing);
+
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutPage), findsNothing);
+    expect(find.byType(ShellDock).hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -81,18 +81,40 @@ class DetailShelfPill extends StatelessWidget {
   final VoidCallback onTap;
   final String keyName;
 
+  /// 触控热区的最小高度。胶囊画出来只有 28dp 高；顶栏里上下有余量，传 48
+  /// 让可点范围撑满，胶囊本身不变。null 时热区就是胶囊本身。
+  final double? minTapHeight;
+
   const DetailShelfPill({
     super.key,
     required this.inShelf,
     required this.enabled,
     required this.onTap,
     this.keyName = 'detail_shelf_button',
+    this.minTapHeight,
   });
 
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
     final color = enabled ? palette.ink : palette.muted;
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: palette.line, width: 1),
+      ),
+      child: Text(
+        inShelf ? '✓ 书架' : '＋ 书架',
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          height: 1.5,
+          fontWeight: FontWeight.w400,
+        ),
+      ),
+    );
+    final minHeight = minTapHeight;
     return IgnorePointer(
       ignoring: !enabled,
       child: HomePressable(
@@ -100,22 +122,12 @@ class DetailShelfPill extends StatelessWidget {
         semanticLabel: inShelf ? '已在书架' : '加入书架',
         onTap: onTap,
         borderRadius: BorderRadius.circular(999),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: palette.line, width: 1),
-          ),
-          child: Text(
-            inShelf ? '✓ 书架' : '＋ 书架',
-            style: TextStyle(
-              color: color,
-              fontSize: 12,
-              height: 1.5,
-              fontWeight: FontWeight.w400,
-            ),
-          ),
-        ),
+        child: minHeight == null
+            ? pill
+            : ConstrainedBox(
+                constraints: BoxConstraints(minHeight: minHeight),
+                child: Center(widthFactor: 1, child: pill),
+              ),
       ),
     );
   }

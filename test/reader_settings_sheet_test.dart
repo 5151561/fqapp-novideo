@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
@@ -491,7 +492,7 @@ Future<void> _mountReader(WidgetTester tester) async {
   _sizeView(tester, const Size(390, 844));
   await tester.pumpWidget(
     MaterialApp(
-      home: ReaderPage(
+      home: ProviderScope(child: ReaderPage(
         bookId: 'settings-sheet-test',
         title: '设置面板测试',
         chapters: [
@@ -504,7 +505,7 @@ Future<void> _mountReader(WidgetTester tester) async {
         chapterCache: MemoryChapterCache(),
         chapterLoader: (_) async =>
             List.generate(40, (index) => '第 $index 段用于测试设置面板。').join('\n\n'),
-      ),
+      )),
     ),
   );
   await tester.pumpAndSettle();

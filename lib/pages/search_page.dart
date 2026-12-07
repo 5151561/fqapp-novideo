@@ -38,47 +38,6 @@ export '../ui/features/search/view_models/search_view_model.dart'
         SearchSuggestLoader,
         SearchViewModel;
 
-/// Search route wrapper preserving instant E-Ink transitions.
-class SearchRoute<T> extends PageRouteBuilder<T> {
-  SearchRoute({
-    required WidgetBuilder builder,
-    super.settings,
-    this.classic = false,
-    Duration? classicTransitionDuration,
-    Duration? classicReverseTransitionDuration,
-  }) : super(
-         transitionDuration: Duration.zero,
-         reverseTransitionDuration: Duration.zero,
-         pageBuilder: (context, _, _) => builder(context),
-       );
-
-  static SearchRoute<T> open<T>(
-    BuildContext context, {
-    required WidgetBuilder builder,
-    RouteSettings? settings,
-  }) {
-    return SearchRoute<T>(
-      builder: builder,
-      settings: settings,
-      classic: true,
-    );
-  }
-
-  /// Resolved at push time; an open route never switches geometry mid-flight.
-  final bool classic;
-
-  @override
-  Widget buildTransitions(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) => child;
-
-  @override
-  DelegatedTransitionBuilder? get delegatedTransition => null;
-}
-
 class SearchPage extends ConsumerStatefulWidget {
   final String? initialQuery;
 
