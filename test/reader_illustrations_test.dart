@@ -16,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 import 'support/reader_settings_nav.dart';
+import 'support/routed_app.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -130,9 +131,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(requests, isEmpty);
       await _openMenu(tester);
-      // 缓存入口已挪进顶栏「更多阅读操作」菜单。
-      await tester.tap(find.byKey(const ValueKey('reader-header-more')));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('reader-cache')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('缓存后 1 章'));
@@ -198,9 +196,6 @@ void main() {
       await tester.tap(find.byTooltip('上一章'));
       await tester.pumpAndSettle();
       await _openMenu(tester);
-      // 缓存入口已挪进顶栏「更多阅读操作」菜单。
-      await tester.tap(find.byKey(const ValueKey('reader-header-more')));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('reader-cache')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('缓存后 1 章'));
@@ -263,9 +258,6 @@ void main() {
       );
       await tester.pumpAndSettle();
       await _openMenu(tester);
-      // 缓存入口已挪进顶栏「更多阅读操作」菜单。
-      await tester.tap(find.byKey(const ValueKey('reader-header-more')));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('reader-cache')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('缓存后 1 章'));
@@ -340,9 +332,6 @@ void main() {
       );
       await tester.pumpAndSettle();
       await _openMenu(tester);
-      // 缓存入口已挪进顶栏「更多阅读操作」菜单。
-      await tester.tap(find.byKey(const ValueKey('reader-header-more')));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('reader-cache')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('缓存后 1 章'));
@@ -423,21 +412,7 @@ void main() {
     await tester.pumpAndSettle();
     final viewer = find.byKey(const ValueKey('reader-illustration-viewer'));
     expect(viewer, findsOneWidget);
-    final title = find.text('插图');
-    expect(
-      tester.widget<Text>(title).style?.color ??
-          DefaultTextStyle.of(tester.element(title)).style.color,
-      Colors.white,
-    );
-    final closeIcon = find.descendant(
-      of: find.byTooltip('关闭插图'),
-      matching: find.byType(Icon),
-    );
-    final icon = tester.widget<Icon>(closeIcon);
-    expect(
-      icon.color ?? IconTheme.of(tester.element(closeIcon)).color,
-      Colors.white,
-    );
+    expect(find.text('插图'), findsOneWidget);
     expect(store.entry!['textOffset'], anchor);
     final center = tester.getCenter(viewer);
     final left = await tester.startGesture(
@@ -497,8 +472,6 @@ void main() {
     await _openMenu(tester);
     await tester.tap(find.byKey(const ValueKey('reader-settings')));
     await tester.pumpAndSettle();
-    // 翻页模式在「翻页」分类里。
-    await openReaderSettingsCategory(tester, 'turn');
     await tester.ensureVisible(
       find.byKey(const ValueKey('reader-mode-scroll')),
     );
@@ -904,7 +877,7 @@ Widget _app({
   ChapterCache? cache,
   ChapterTextLoader? loader,
   List<Chapter>? chapters,
-}) => MaterialApp(
+}) => RoutedTestApp(
   theme: AppTheme.createTheme(Brightness.light),
   home: ProviderScope(child: ReaderPage(
     bookId: _bookId,

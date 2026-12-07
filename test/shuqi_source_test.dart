@@ -138,7 +138,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(searchSegment('书旗'));
+    await tester.tap(searchShuqiSource);
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), '凡人');
@@ -169,13 +169,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(searchSegment('书旗'));
+    await tester.tap(searchShuqiSource);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'xiuxian');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
-    expect(find.text('没有找到相关故事'), findsOneWidget);
+    expect(find.text('无结果'), findsOneWidget);
     expect(find.text('搜索失败，请稍后重试'), findsNothing);
   });
 
@@ -217,7 +217,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(searchSegment('书旗'));
+    await tester.tap(searchShuqiSource);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '凡人');
     await tester.testTextInput.receiveAction(TextInputAction.search);

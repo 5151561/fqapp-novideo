@@ -6,8 +6,8 @@ import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/home_page.dart';
 import 'package:fqapp/pages/home_provider.dart';
 import 'package:fqapp/services/api_client.dart';
+import 'package:fqapp/widgets/home/classic_home_feed_states.dart';
 import 'package:fqapp/widgets/home/classic_home_skeleton.dart';
-import 'package:fqapp/widgets/home/home_feed_states.dart';
 import 'package:fqapp/widgets/home/home_hero.dart';
 import 'package:fqapp/widgets/tab_swipe_area.dart';
 import 'package:material_ui/material_ui.dart';
@@ -248,14 +248,14 @@ void main() {
     await swipeTab(tester, -260);
 
     expect(find.byType(ClassicHomeSkeleton), findsNothing, reason: '切分类不该铺整页骨架');
-    expect(find.byType(HomeFeedLoading), findsOneWidget);
+    expect(find.byType(ClassicHomeFeedLoading), findsOneWidget);
     expect(find.text('正在刷新内容'), findsOneWidget);
 
     gate.complete();
     for (var frame = 0; frame < 30; frame++) {
       await tester.pump(const Duration(milliseconds: 16));
     }
-    expect(find.byType(HomeFeedLoading), findsNothing);
+    expect(find.byType(ClassicHomeFeedLoading), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

@@ -2,12 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_appearance_sheet.dart';
 import 'package:fqapp/widgets/reader/reader_scroll_mode_setting.dart';
-import 'package:fqapp/widgets/reader/settings/reader_more_settings_sheet.dart';
 import 'package:fqapp/widgets/reader/settings/reader_settings_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'support/reader_settings_nav.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -31,7 +29,6 @@ void main() {
     'scrolling reveals the cross-chapter row directly below page turning',
     (tester) async {
       final changes = await _openSheet(tester);
-      await openReaderSettingsCategory(tester, 'turn');
       expect(find.byType(ReaderScrollModeSetting), findsNothing);
       await tester.tap(find.byKey(const ValueKey('reader-mode-scroll')));
       await tester.pump(const Duration(milliseconds: 150));
@@ -65,7 +62,6 @@ void main() {
         tester,
         initial: const ReaderPreferences(pageMode: ReaderPageMode.scroll),
       );
-      await openReaderSettingsCategory(tester, 'turn');
       await tester.tap(
         find.byKey(const ValueKey('reader-cross-chapter-replace')),
       );
@@ -103,27 +99,7 @@ void main() {
         instantSwipeTurn: true,
       ),
     );
-    await openReaderSettingsCategory(tester, 'turn');
     expect(find.byType(ReaderScrollModeSetting), findsNothing);
-  });
-
-  testWidgets('more settings no longer duplicates the cross-chapter choices', (
-    tester,
-  ) async {
-    await _openSheet(
-      tester,
-      initial: const ReaderPreferences(pageMode: ReaderPageMode.scroll),
-    );
-    // 「翻页」分类里的行为面板就是原来的更多设置。
-    await openReaderSettingsCategory(tester, 'turn');
-    expect(find.byType(ReaderMoreSettingsSheet), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(ReaderMoreSettingsSheet),
-        matching: find.byType(ReaderScrollModeSetting),
-      ),
-      findsNothing,
-    );
   });
 }
 

@@ -1,89 +1,87 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/ui/core/eink/eink_loading.dart';
+import 'package:fqapp/widgets/home/home_media_card.dart';
 import 'package:fqapp/widgets/search/classic_search_discovery.dart';
-import 'package:fqapp/widgets/search/search_media_tile.dart';
-import 'package:fqapp/widgets/wenku/wenku_ui.dart';
+import 'package:fqapp/widgets/search/classic_search_result_row.dart';
 import 'package:material_ui/material_ui.dart';
-
-const _scoreThresholds = <double>[0, 8, 9];
-
-String _scoreLabelFor(double value) =>
-    value <= 0 ? '评分不限' : '${value.toInt()} 分以上';
 
 /// Finders for the search page.
 
-/// One category or source segment ('综合' … '听书', '书旗').
+/// One category segment ('综合' / '小说' / '漫画').
 Finder searchSegment(String label) => find.descendant(
   of: find.byKey(const Key('search-category-tabs')),
   matching: find.text(label),
 );
 
-/// The rating filter button on the results heading.
+/// The 书旗 half of the source switch (番茄 / 书旗), next to the categories.
+Finder get searchShuqiSource => find.byKey(const Key('search-shuqi-source'));
+
+/// The rating filter dropdown on the results toolbar.
 Finder get searchScoreFilter => find.byKey(const Key('search-minimum-score'));
 
-/// Advances the rating filter until it shows [label] ('评分不限', '8 分以上',
-/// '9 分以上'). The control steps through its thresholds on each tap.
+/// Picks [label] ('评分不限', '8 分及以上', '9 分及以上') in the rating dropdown.
 Future<void> selectSearchScore(WidgetTester tester, String label) async {
-  for (var i = 0; i < _scoreThresholds.length; i++) {
-    final current = find.descendant(
-      of: searchScoreFilter,
-      matching: find.text(label),
-    );
-    if (current.evaluate().isNotEmpty) return;
-    await tester.tap(searchScoreFilter);
-    await tester.pumpAndSettle();
-  }
-  throw StateError('Rating filter never showed $label');
+  await tester.tap(searchScoreFilter);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label).last);
+  await tester.pumpAndSettle();
 }
 
 /// The rating threshold the filter currently shows, as a number.
-double searchScoreValue(WidgetTester tester) {
-  for (final value in _scoreThresholds) {
-    final label = _scoreLabelFor(value);
-    if (find
-        .descendant(of: searchScoreFilter, matching: find.text(label))
-        .evaluate()
-        .isNotEmpty) {
-      return value;
-    }
-  }
-  throw StateError('Rating filter label not found');
+double searchScoreValue(WidgetTester tester) =>
+    tester.widget<DropdownButton<double>>(searchScoreFilter).value!;
+
+bool _isGridTile(Widget widget) {
+  if (widget is! HomeMediaCard) return false;
+  final key = widget.key;
+  return key is ValueKey &&
+      key.value is (String, String, String) &&
+      (key.value as (String, String, String)).$1 == 'search-grid';
 }
 
 /// A rendered result, in either list or grid layout.
 Finder get searchResultTiles => find.byWidgetPredicate(
-  (widget) => widget is SearchNovelRow || widget is SearchBookGridTile,
+  (widget) => widget is ClassicSearchResultRow || _isGridTile(widget),
 );
 
 /// Grid tiles only (the cover layout).
-Finder get searchGridTiles => find.byType(SearchBookGridTile);
+Finder get searchGridTiles => find.byWidgetPredicate(_isGridTile);
 
 /// Content kinds of the rendered results, top to bottom.
 List<String> searchVisibleKinds(WidgetTester tester) => [
   for (final element in searchResultTiles.evaluate())
     switch (element.widget) {
-      final SearchNovelRow row => row.item.kind,
-      final SearchBookGridTile tile => tile.item.kind,
+      final ClassicSearchResultRow row => row.item.kind,
+      final HomeMediaCard tile => tile.item.kind,
       _ => throw StateError('unexpected tile'),
     },
 ];
 
-/// Upstream `FeedFooter` end marker.
-const searchEndOfResults = '已经到底了';
+/// Total results in the collection, including rows not yet built.
+int searchResultCount(WidgetTester tester) {
+  final grid = find.byType(SliverGrid);
+  final delegate = grid.evaluate().isNotEmpty
+      ? tester.widget<SliverGrid>(grid).delegate
+      : tester.widget<SliverList>(find.byType(SliverList)).delegate;
+  return (delegate as SliverChildBuilderDelegate).childCount!;
+}
 
-/// Upstream `FeedFooter` continuation button label.
+/// End marker of the pagination footer.
+const searchEndOfResults = '没有更多了';
+
+/// Continuation button of the pagination footer.
 const searchLoadMore = '加载更多';
 
-/// Upstream `FeedFooter` retry button for a failed page.
-const searchRetry = '重试';
+/// Retry line of the pagination footer for a failed page.
+const searchRetry = '加载失败，点击重试';
 
-/// Recent-searches heading (shown only when history exists, as upstream).
-const searchRecentHeading = '最近搜索';
+/// Search-history heading on the discovery screen.
+const searchRecentHeading = '搜索历史';
 
 /// The vertical results list (not the segmented tab row).
 Finder get searchResultsScrollable => find
     .descendant(
-      of: find.byType(BookCollectionView),
+      of: find.byType(CustomScrollView),
       matching: find.byType(Scrollable),
     )
     .first;

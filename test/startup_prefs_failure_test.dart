@@ -82,7 +82,13 @@ void main() {
       // Recover the store, then prove the retry entry re-runs the whole chain.
       platform.fail = false;
       await tester.tap(find.text('重试'));
-      await tester.pumpAndSettle();
+      // 加载态是静态的墨水屏骨架，没有动画在排帧：`pumpAndSettle` 一帧就
+      // 返回，而初始化链要推进一两秒假时钟才走完（实测；其中有靠定时器
+      // 兜底的步骤）。这里按假时钟有界推进到闸门放行。
+      final ready = find.text('local data ready');
+      for (var i = 0; i < 100 && ready.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
 
       expect(platform.reads, greaterThan(1));
       expect(find.text('local data ready'), findsOneWidget);

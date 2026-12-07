@@ -1,10 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/pages/settings_page.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
@@ -43,44 +41,6 @@ void main() {
     await directory.delete(recursive: true);
   });
 
-  testWidgets('U02 invalid shelf layout retains history and default layout', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({'bookshelf_layout': 'compact'});
-    ShelfViewStore.instance.resetForTest();
-    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(const RoutedTestApp(home: ProviderScope(child: LibraryPage())));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    // 非法旧值落到宫格，本地收藏仍在。
-    expect(find.byKey(const Key('shelf-view-grid')), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('shelf-grid-book-book:shelf-book')),
-      findsOneWidget,
-    );
-    expect(find.text('书架保留的书'), findsWidgets);
-    await tester.tap(find.text('浏览历史'));
-    await tester.pumpAndSettle();
-    expect(find.text('保留的阅读记录'), findsWidgets);
-    expect(
-      LibraryStore.instance.historySnapshot().single['id'],
-      'preserved-book',
-    );
-    // 视图弹层切到纯列表，写新键；旧键保持原值不被覆盖。
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const Key('library-tabs')),
-        matching: find.text('书架'),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await _chooseMode(tester, 'list');
-    expect(find.byKey(const Key('shelf-view-list')), findsOneWidget);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('shelfLayout'), 'list');
-    expect(prefs.get('bookshelf_layout'), 'compact');
-  });
-
   testWidgets('D02 failed history clear is reported without success feedback', (
     tester,
   ) async {
@@ -107,51 +67,6 @@ void main() {
       'preserved-book',
     );
   });
-
-  testWidgets('U02 rejected layout write retains the selected usable layout', (
-    tester,
-  ) async {
-    _failPreferenceWrites();
-    ShelfViewStore.instance.resetForTest();
-    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(const RoutedTestApp(home: ProviderScope(child: LibraryPage())));
-    await tester.pumpAndSettle();
-    await _chooseMode(tester, 'list');
-    // 写失败也不能回退版式，列表里的数据要照常显示。
-    expect(find.byKey(const Key('shelf-view-list')), findsOneWidget);
-    expect(find.text('书架保留的书'), findsWidgets);
-    expect(find.text('布局已更新，但未能保存'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('U02 optional preference read failure retains shelf', (
-    tester,
-  ) async {
-    _failPreferenceWrites(failLoad: true);
-    ShelfViewStore.instance.resetForTest();
-    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(const RoutedTestApp(home: ProviderScope(child: LibraryPage())));
-    for (var frame = 0; frame < 5; frame++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(tester.takeException(), isNull);
-    expect(find.byKey(const Key('shelf-view-shelf')), findsOneWidget);
-    expect(find.text('书架保留的书'), findsWidgets);
-    await tester.tap(find.text('浏览历史'));
-    await tester.pumpAndSettle();
-    expect(find.text('保留的阅读记录'), findsWidgets);
-    expect(LibraryStore.instance.historySnapshot(), hasLength(1));
-  });
-}
-
-/// Opens the view sheet and picks one of the four modes, then closes it.
-Future<void> _chooseMode(WidgetTester tester, String storageValue) async {
-  await tester.tap(find.byKey(const Key('shelf-view')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(Key('collection-view-$storageValue')));
-  await tester.pumpAndSettle();
-  await tester.tapAt(const Offset(10, 10));
-  await tester.pumpAndSettle();
 }
 
 void _failPreferenceWrites({

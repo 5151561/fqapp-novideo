@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/search_page.dart';
 import 'package:fqapp/services/search_history_store.dart';
-import 'package:fqapp/widgets/wenku/wenku_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -68,6 +67,9 @@ void main() {
         'search_list_view': false,
         'search_minimum_score': 9.0,
       });
+      // 结果区下面有一条翻页栏：默认 600 高的视口里页脚会被它截在屏外。
+      await tester.binding.setSurfaceSize(const Size(800, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       final offsets = <int>[];
       await tester.pumpWidget(
         MaterialApp(
@@ -109,7 +111,7 @@ void main() {
       expect(find.textContaining('9.3分'), findsOneWidget);
       expect(find.text(searchEndOfResults), findsOneWidget);
       await selectSearchScore(tester, '评分不限');
-      expect(_gridCount(tester), 3);
+      expect(searchResultCount(tester), 3);
       expect(offsets, [0, 14, 27]);
     },
   );
@@ -171,7 +173,7 @@ void main() {
 
     await tester.pumpWidget(_app(loader));
     await tester.pumpAndSettle();
-    await selectSearchScore(tester, '9 分以上');
+    await selectSearchScore(tester, '9 分及以上');
     expect(
       (await SharedPreferences.getInstance()).getDouble('search_minimum_score'),
       9,
@@ -304,6 +306,9 @@ void main() {
   testWidgets(
     'duplicate pages preserve their advancing cursor without looping',
     (tester) async {
+      // 结果区下面有一条翻页栏：默认 600 高的视口里页脚会被它截在屏外。
+      await tester.binding.setSurfaceSize(const Size(800, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       final offsets = <int>[];
       await tester.pumpWidget(
         _app((query, {required int tabType, required int offset}) async {
@@ -333,7 +338,7 @@ void main() {
       expect(offsets, [0, 14, 27]);
       expect(find.text('第一本'), findsOneWidget);
       expect(find.text('第二本'), findsOneWidget);
-      expect(_gridCount(tester), 2);
+      expect(searchResultCount(tester), 2);
     },
   );
 
@@ -457,7 +462,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(offsets, [0, 14, 14]);
     expect(find.text('作品 14'), findsOneWidget);
-    expect(_gridCount(tester), 2);
+    expect(searchResultCount(tester), 2);
   });
 
   testWidgets(
@@ -604,16 +609,15 @@ void main() {
     expect(queries, ['小王子']);
     await tester.tap(find.byTooltip('清空'));
     await tester.pumpAndSettle();
-    await tester.longPress(find.text('小王子'));
+    await tester.tap(find.byTooltip('删除 小王子'));
     await tester.pumpAndSettle();
     expect(find.text('小王子'), findsNothing);
     expect(find.text('测试小说'), findsOneWidget);
-    await tester.tap(find.byTooltip('清空最近搜索'));
+    await tester.tap(find.widgetWithText(TextButton, '清空'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, '清空').last);
     await tester.pumpAndSettle();
-    // Upstream omits the recent-searches block once it is empty.
-    expect(find.text(searchRecentHeading), findsNothing);
+    expect(find.text('测试小说'), findsNothing);
     expect(await SearchHistoryStore.instance.load(), isEmpty);
   });
 
@@ -669,7 +673,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(offsets, [0, 14]);
-    expect(_gridCount(tester), 31);
+    expect(searchResultCount(tester), 31);
     expect(find.text('第31本'), findsOneWidget);
     expect(find.text('重复条目'), findsNothing);
   });
@@ -684,11 +688,6 @@ Widget _app(SearchPageLoader loader) => MaterialApp(
 );
 
 List<String> _visibleKinds(WidgetTester tester) => searchVisibleKinds(tester);
-
-/// Total results in the collection, including rows not yet built.
-int _gridCount(WidgetTester tester) => tester
-    .widget<BookCollectionSliver>(find.byType(BookCollectionSliver))
-    .itemCount;
 
 MediaItem _item(
   String id,

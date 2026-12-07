@@ -13,7 +13,6 @@ import 'package:fqapp/widgets/reader/reader_status_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
-import 'support/reader_settings_nav.dart';
 
 void main() {
   setUp(() {
@@ -100,7 +99,6 @@ void main() {
         await _tapReaderCenter(tester);
         await tester.pumpAndSettle();
         await _openSettings(tester);
-        await openReaderSettingsCategory(tester, 'turn');
         expect(find.byKey(const ValueKey('reader-auto-turn')), findsOneWidget);
         // 行为区块里还有一行「自动翻页」秒数，所以这里允许出现多次。
         expect(find.text('自动翻页'), findsWidgets);
@@ -205,20 +203,13 @@ Future<void> _startAutoTurn(WidgetTester tester) async {
   await _tapReaderCenter(tester);
   await tester.pumpAndSettle();
   await _openSettings(tester);
-  // 自动翻页在「翻页」分类里。
-  await openReaderSettingsCategory(tester, 'turn');
+  await tester.ensureVisible(find.byKey(const ValueKey('reader-auto-turn')));
   await tester.tap(find.byKey(const ValueKey('reader-auto-turn')));
   await tester.pumpAndSettle();
 }
 
 /// 从阅读菜单的「外观」直接打开阅读设置面板。
 Future<void> _openSettings(WidgetTester tester) async {
-  if (find
-      .byKey(const ValueKey('reader-settings-close'))
-      .evaluate()
-      .isNotEmpty) {
-    return;
-  }
   await tester.tap(find.byKey(const ValueKey('reader-settings')));
   await tester.pumpAndSettle();
 }

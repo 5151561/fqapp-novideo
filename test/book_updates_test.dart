@@ -15,6 +15,7 @@ import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
+import 'support/routed_app.dart';
 
 final _chapters = [
   Chapter(itemId: '1', title: '第一章', volumeName: ''),
@@ -262,7 +263,7 @@ void main() {
       }
       final pending = Completer<List<Chapter>>();
       await tester.pumpWidget(
-        MaterialApp(
+        RoutedTestApp(
           home: ProviderScope(child: LibraryPage(
             cacheStore: cache,
             readerStore: MemoryReaderStore(
@@ -282,7 +283,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('更新'), findsOneWidget);
       await tester.tap(
-        find.byKey(const ValueKey('shelf-book-book:updated-book')),
+        find.byKey(const ValueKey('shelf-grid-book:updated-book')),
       );
       await tester.pumpAndSettle();
       expect(
@@ -401,7 +402,7 @@ void main() {
         );
       });
       await tester.pumpWidget(
-        MaterialApp(
+        RoutedTestApp(
           home: ProviderScope(child: LibraryPage(
             cacheStore: MemoryChapterCache(),
             connectivity: () async => (online: true, metered: false),
@@ -415,7 +416,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('更新'), findsOneWidget);
       expect(
-        find.byKey(const ValueKey('shelf-book-book:failing')),
+        find.byKey(const ValueKey('shelf-grid-book:failing')),
         findsOneWidget,
       );
       expect(LibraryStore.instance.historySnapshot().single['chapterId'], '2');

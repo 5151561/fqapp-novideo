@@ -79,9 +79,8 @@ void main() {
 
       // 改版后只保留头部一个「全部」入口，不再在底部重复一个按钮。
       expect(find.text('查看全部 42 条书评'), findsNothing);
-      // The ported archive header splits the count (subtitle) from the
-      // 「全部」 glass action.
-      expect(find.text('42 条'), findsOneWidget);
+      // 头部入口把条数和「全部」放在同一个按钮里。
+      expect(find.text('42 条 · 全部 ›'), findsOneWidget);
       expect(find.byKey(const Key('detail_reviews_more')), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('detail_reviews_more')));

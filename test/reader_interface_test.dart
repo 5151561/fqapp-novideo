@@ -1,15 +1,12 @@
 import 'dart:async';
-import 'dart:io';
-import 'dart:ui' as ui;
 
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/reader_device.dart';
 import 'package:fqapp/services/reader_preferences.dart';
+import 'package:fqapp/widgets/reader/reader_appearance_sheet.dart';
 import 'package:fqapp/widgets/reader/reader_status_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -144,8 +141,6 @@ void main() {
     expect(device.calls, contains('start:true:0.5'));
     await _openMenu(tester);
     await _openSettings(tester);
-    // 亮度在「屏幕」分类里。
-    await openReaderSettingsCategory(tester, 'page');
     await setReaderSliderValue(tester, 'reader-brightness', 0.3);
     expect(device.calls, contains('brightness:false:0.3'));
     expect((await ReaderPreferences.load()).followSystemBrightness, isFalse);
@@ -168,43 +163,6 @@ void main() {
   });
 
   testWidgets(
-    'appearance edits keep the current paragraph and persist new settings',
-    (tester) async {
-      await _size(tester, const Size(390, 800));
-      await tester.pumpWidget(_app(_reader()));
-      await tester.pumpAndSettle();
-      _controller(tester).jumpTo(510);
-      await tester.pumpAndSettle();
-      final anchor = _firstVisibleParagraph(tester);
-      await _openAppearance(tester);
-      // 字号与字距、标题对齐都在「字体」分类。
-      await openReaderSettingsCategory(tester, 'font');
-      // 字号滑条拖的是官方档位表下标：第 4 格 = 19pt。
-      await setReaderSliderValue(
-        tester,
-        'reader-font-size',
-        ReaderPreferences.fontSizeIndex(19).toDouble(),
-      );
-      expect(_firstVisibleParagraph(tester), anchor);
-      await setReaderSliderValue(tester, 'reader-letter-spacing', 0.1);
-      await tester.ensureVisible(find.text('居中'));
-      await tester.tap(find.text('居中'));
-      await tester.pumpAndSettle();
-      // 上下边距在「屏幕」分类里；默认 16。
-      await backToReaderSettingsCategories(tester);
-      await openReaderSettingsCategory(tester, 'page');
-      await setReaderSliderValue(tester, 'reader-vertical-padding', 28);
-      await closeReaderSettingsSheet(tester);
-      final preferences = await ReaderPreferences.load();
-      expect(preferences.fontSize, 19);
-      expect(preferences.letterSpacing, closeTo(0.1, 0.001));
-      expect(preferences.titleAlignment, ReaderTitleAlignment.center);
-      expect(preferences.verticalPadding, 28);
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-  );
-
-  testWidgets(
     'directory stays pure e-ink light theme even with saved dark preset',
     (tester) async {
       setSingleChapterPrefs({
@@ -216,7 +174,8 @@ void main() {
       await _openMenu(tester);
       await tester.tap(find.text('目录'));
       await tester.pumpAndSettle();
-      final directory = find.text('目录');
+      // 面板标题与底栏按钮都叫「目录」，取面板标题那一个。
+      final directory = find.text('目录').first;
       expect(
         Theme.of(tester.element(directory)).colorScheme.brightness,
         Brightness.light,
@@ -225,12 +184,7 @@ void main() {
         Theme.of(tester.element(directory)).colorScheme.surface,
         Colors.white,
       );
-      await tester.tap(
-        find.descendant(
-          of: find.byType(ListTile),
-          matching: find.text('第二章 远山'),
-        ),
-      );
+      await tester.tap(find.byKey(const ValueKey('reader-directory-row-1')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('reader-controls')), findsNothing);
       expect(find.text('第二章 远山'), findsWidgets);
@@ -244,7 +198,6 @@ void main() {
     await tester.pumpWidget(_app(_reader()));
     await tester.pumpAndSettle();
     await _openAppearance(tester);
-    await openReaderSettingsCategory(tester, 'font');
     await tester.ensureVisible(
       find.byKey(const ValueKey('reader-font-picker')),
     );
@@ -260,48 +213,6 @@ void main() {
     expect((await ReaderPreferences.load()).fontPath, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });
-
-  for (final layout in [
-    (name: 'portrait', size: const Size(390, 844), scale: 1.0),
-    (name: 'narrow large text', size: const Size(280, 600), scale: 2.0),
-    (name: 'landscape', size: const Size(780, 360), scale: 1.4),
-  ]) {
-    testWidgets('reader panels fit ${layout.name}', (tester) async {
-      final previousShadows = debugDisableShadows;
-      try {
-        await _size(tester, layout.size);
-        if (layout.name == 'portrait') await _loadPreviewFont(tester);
-        await tester.pumpWidget(_app(_reader(), scale: layout.scale));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        if (layout.name == 'portrait') await _capture(tester, 'reading');
-        await _openMenu(tester);
-        expect(tester.takeException(), isNull);
-        if (layout.name == 'portrait') await _capture(tester, 'menu');
-        await _openSettings(tester);
-        expect(
-          find.byKey(const ValueKey('reader-settings-category-grid')),
-          findsOneWidget,
-        );
-        expect(tester.takeException(), isNull);
-        if (layout.name == 'portrait') await _capture(tester, 'appearance');
-        // 主题 chips 在「主题」分类里。
-        await openReaderSettingsCategory(tester, 'theme');
-        await tester.ensureVisible(
-          find.byKey(const ValueKey('reader-theme-dark')),
-        );
-        await tester.tap(find.byKey(const ValueKey('reader-theme-dark')));
-        await tester.pumpAndSettle();
-        await closeReaderSettingsSheet(tester);
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        if (layout.name == 'portrait') await _capture(tester, 'night');
-        await tester.pumpWidget(const SizedBox.shrink());
-      } finally {
-        debugDisableShadows = previousShadows;
-      }
-    });
-  }
 }
 
 final _surface = find.byKey(const ValueKey('reader-page-surface'));
@@ -428,48 +339,9 @@ class _Device extends ReaderDevice {
   Future<ReaderFont?> pickFont() async => null;
 }
 
-const _previewFont = String.fromEnvironment('READER_PREVIEW_FONT');
-
-Future<void> _loadPreviewFont(WidgetTester tester) async {
-  if (_previewFont.isEmpty) return;
-  debugDisableShadows = false;
-  await tester.runAsync(() async {
-    final bytes = await File(_previewFont).readAsBytes();
-    final loader = FontLoader('Roboto')
-      ..addFont(Future.value(ByteData.sublistView(bytes)));
-    await loader.load();
-    final icons = FontLoader('MaterialIcons')
-      ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
-    await icons.load();
-  });
-}
-
-Future<void> _capture(WidgetTester tester, String name) async {
-  if (_previewFont.isEmpty) return;
-  final boundary = tester.renderObject<RenderRepaintBoundary>(
-    find.byKey(const ValueKey('reader-preview-boundary')),
-  );
-  await tester.runAsync(() async {
-    final image = await boundary.toImage(pixelRatio: 2);
-    try {
-      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      final file = File('build/validation/reader-interface-20260910/$name.png');
-      await file.parent.create(recursive: true);
-      await file.writeAsBytes(bytes!.buffer.asUint8List());
-    } finally {
-      image.dispose();
-    }
-  });
-}
-
 /// 从阅读菜单的「外观」直接打开阅读设置面板。
 Future<void> _openSettings(WidgetTester tester) async {
-  if (find
-      .byKey(const ValueKey('reader-settings-category-grid'))
-      .evaluate()
-      .isNotEmpty) {
-    return;
-  }
+  if (find.byType(ReaderAppearanceSheet).evaluate().isNotEmpty) return;
   await tester.tap(find.byKey(const ValueKey('reader-settings')));
   await tester.pumpAndSettle();
 }

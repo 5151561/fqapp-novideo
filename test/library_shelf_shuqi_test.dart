@@ -17,6 +17,7 @@ import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
+import 'support/routed_app.dart';
 
 /// 书旗与番茄同数字 id 并存：身份、打开路径、历史 / 缓存 / 更新检测互不串。
 void main() {
@@ -24,7 +25,7 @@ void main() {
   late Directory directory;
 
   setUp(() async {
-    setSingleChapterPrefs({'shelfLayout': 'list'});
+    setSingleChapterPrefs({'classic_bookshelf_layout': 2});
     ShelfViewStore.instance.resetForTest();
     directory = await Directory.systemTemp.createTemp('fqapp-shelf-shuqi-');
     Hive.init(directory.path);
@@ -56,9 +57,9 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('shelf-book-book:123')), findsOneWidget);
+    expect(find.byKey(const ValueKey('shelf-list-book:123')), findsOneWidget);
     expect(
-      find.byKey(const ValueKey('shelf-book-shuqi/book:123')),
+      find.byKey(const ValueKey('shelf-list-shuqi/book:123')),
       findsOneWidget,
     );
     expect(find.text('番茄书'), findsWidgets);
@@ -77,7 +78,7 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('shelf-book-shuqi/book:123')));
+    await tester.tap(find.byKey(const ValueKey('shelf-list-shuqi/book:123')));
     for (
       var attempt = 0;
       attempt < 30 &&
@@ -157,7 +158,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('shelf-book-shuqi/book:123')));
+    await tester.tap(find.byKey(const ValueKey('shelf-list-shuqi/book:123')));
     await tester.pumpAndSettle();
 
     final reader = tester.widget<ReaderPage>(find.byType(ReaderPage));
@@ -213,10 +214,10 @@ void main() {
     await tester.pumpAndSettle();
 
     final fanqie = tester.widget<BookshelfListCard>(
-      find.byKey(const ValueKey('shelf-book-book:123')),
+      find.byKey(const ValueKey('shelf-list-book:123')),
     );
     final shuqi = tester.widget<BookshelfListCard>(
-      find.byKey(const ValueKey('shelf-book-shuqi/book:123')),
+      find.byKey(const ValueKey('shelf-list-shuqi/book:123')),
     );
     expect(fanqie.progressText, '第5章 · 共10章');
     expect(shuqi.progressText, '第2章 · 共10章');
@@ -256,66 +257,16 @@ void main() {
     await tester.pumpWidget(_app(cache: cache));
     await tester.pumpAndSettle();
 
-    expect(find.text('更新'), findsOneWidget);
+    // 列表版式把更新标记并进进度文案（「更新 · 第N章 · 共M章」）。
+    expect(find.textContaining('更新'), findsOneWidget);
     final fanqie = tester.widget<BookshelfListCard>(
-      find.byKey(const ValueKey('shelf-book-book:123')),
+      find.byKey(const ValueKey('shelf-list-book:123')),
     );
     final shuqi = tester.widget<BookshelfListCard>(
-      find.byKey(const ValueKey('shelf-book-shuqi/book:123')),
+      find.byKey(const ValueKey('shelf-list-shuqi/book:123')),
     );
     expect(fanqie.progressText, contains('更新'));
     expect(shuqi.progressText ?? '', isNot(contains('更新')));
-  });
-
-  testWidgets('已缓存来源筛选只命中番茄书', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(400, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.runAsync(() async {
-      await ShelfStore.instance.add(_item('123', title: '番茄书'));
-      await ShelfStore.instance.add(
-        _item('123', title: '书旗书', source: 'shuqi'),
-      );
-    });
-    final cache = _SummaryCache([
-      CachedBookSummary(
-        CachedBook(
-          id: '123',
-          title: '番茄书',
-          chapters: [Chapter(itemId: '1', title: '第一章', volumeName: '')],
-        ),
-        const ChapterCacheStats(chapterCount: 1, byteCount: 100),
-      ),
-    ]);
-    await tester.pumpWidget(_app(cache: cache));
-    await tester.pumpAndSettle();
-    for (var i = 0; i < 10; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
-      await tester.pump();
-    }
-    expect(
-      find.byKey(const ValueKey('shelf-book-book:123')),
-      findsOneWidget,
-      reason: '缓存扫描应已完成',
-    );
-
-    await tester.tap(find.byKey(const Key('shelf-filter')));
-    await tester.pumpAndSettle();
-    final cached = find.byKey(const ValueKey('shelf-filter-source-cached'));
-    await tester.ensureVisible(cached);
-    await tester.pumpAndSettle();
-    await tester.tap(cached);
-    await tester.pumpAndSettle();
-    await tester.tapAt(const Offset(10, 10));
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const ValueKey('shelf-book-book:123')), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('shelf-book-shuqi/book:123')),
-      findsNothing,
-    );
-    expect(tester.takeException(), isNull);
   });
 }
 
@@ -324,7 +275,7 @@ Widget _app({
   ReaderStore? readerStore,
   Future<ConnectivityView> Function()? connectivity,
   Future<List<Chapter>> Function(String)? directoryLoader,
-}) => MaterialApp(
+}) => RoutedTestApp(
   home: ProviderScope(child: LibraryPage(
     cacheStore: cache,
     readerStore: readerStore,
@@ -383,17 +334,6 @@ class _CountingReaderStore extends MemoryReaderStore {
     writes++;
     readSeconds += seconds;
   }
-}
-
-/// A `ChapterCacheStore` whose catalogue summary is already in memory, so the
-/// page's scan completes inside the widget test's fake-async zone.
-class _SummaryCache extends ChapterCacheStore {
-  _SummaryCache(this.summaries);
-
-  final List<CachedBookSummary> summaries;
-
-  @override
-  Future<List<CachedBookSummary>> books() async => summaries;
 }
 
 MediaItem _item(

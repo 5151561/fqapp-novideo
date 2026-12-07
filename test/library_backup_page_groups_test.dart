@@ -96,7 +96,22 @@ void main() {
     mockChannel(tester, open: _groupedBackupBytes());
     await pumpPage(tester);
 
-    await tapAndWait(tester, find.text('从备份文件恢复'), find.text('分组'));
+    await tapAndWait(
+      tester,
+      find.text('从备份文件恢复'),
+      find.text('确认恢复到本机'),
+    );
+    // 预览排在三个分区之后：600 高的测试视口里它在懒加载范围之外，先滚过去。
+    await tester.scrollUntilVisible(
+      find.text('分组'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const ValueKey('backup-scroll')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
 
     expect(find.text('分组'), findsOneWidget);
     expect(find.text('归属'), findsOneWidget);

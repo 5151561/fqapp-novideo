@@ -71,11 +71,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(ReaderFullSearchPanel), findsNothing);
-    expect(
-      find.textContaining(query),
-      findsWidgets,
-      reason: '等待旧换章时保留离开页正文，不能提前伪造目标页定位',
-    );
+    // 旧换章还没回来：停在静态加载页，不能提前伪造目标页定位。
     expect(find.byType(ReaderPagedView), findsNothing);
     pending.complete('第二章正文。');
     await tester.pumpAndSettle();

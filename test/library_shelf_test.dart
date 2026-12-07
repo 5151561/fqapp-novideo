@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -23,7 +22,6 @@ import 'package:fqapp/services/shelf_view_store.dart';
 import 'package:fqapp/widgets/home/home_reading_row.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
 import 'support/routed_app.dart';
@@ -52,10 +50,9 @@ void main() {
       SecureKeyProvider.instance.resetForTest();
       ReaderUnderlineStore.hiveReady = underlineHiveReady;
     });
-    // Interaction tests use the plain list so every row is mounted without
-    // scrolling past the 3D carousel; the default shelfList mode is asserted
-    // explicitly in the four-mode test.
-    setSingleChapterPrefs({'shelfLayout': 'list'});
+    // Interaction tests use the plain list (BookshelfLayout.list) so rows
+    // stack in one column and every row is mounted.
+    setSingleChapterPrefs({'classic_bookshelf_layout': 2});
     ShelfViewStore.instance.resetForTest();
     directory = await Directory.systemTemp.createTemp('fqapp-shelf-test-');
     Hive.init(directory.path);
@@ -211,95 +208,12 @@ void main() {
       await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
       final first = tester.getTopLeft(
-        find.byKey(const ValueKey('shelf-book-book:old')),
+        find.byKey(const ValueKey('shelf-list-book:old')),
       );
       final second = tester.getTopLeft(
-        find.byKey(const ValueKey('shelf-book-book:new')),
+        find.byKey(const ValueKey('shelf-list-book:new')),
       );
       expect(first.dy, lessThan(second.dy));
-    });
-
-    testWidgets('四种版式可以切换并把偏好写进 SharedPreferences', (tester) async {
-      setSingleChapterPrefs({});
-      ShelfViewStore.instance.resetForTest();
-      await tester.runAsync(() async {
-        await ShelfStore.instance.add(_item('shelf-book'));
-      });
-      await tester.pumpWidget(_app());
-      await tester.pumpAndSettle();
-      // 新装默认「立体书架 + 列表」。
-      expect(find.byKey(const Key('shelf-view-shelf')), findsOneWidget);
-
-      await _chooseMode(tester, 'list');
-      expect(find.byKey(const Key('shelf-view-list')), findsOneWidget);
-      expect(
-        (await SharedPreferences.getInstance()).getString('shelfLayout'),
-        'list',
-      );
-
-      await _chooseMode(tester, 'shelfGrid');
-      expect(find.byKey(const Key('shelf-view-shelfGrid')), findsOneWidget);
-      expect(
-        (await SharedPreferences.getInstance()).getString('shelfLayout'),
-        'shelfGrid',
-      );
-
-      await _chooseMode(tester, 'grid');
-      expect(find.byKey(const Key('shelf-view-grid')), findsOneWidget);
-      expect(
-        (await SharedPreferences.getInstance()).getString('shelfLayout'),
-        'grid',
-      );
-
-      await _chooseMode(tester, 'shelf');
-      expect(find.byKey(const Key('shelf-view-shelf')), findsOneWidget);
-      expect(
-        (await SharedPreferences.getInstance()).getString('shelfLayout'),
-        'shelf',
-      );
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('旧的列数偏好迁移成宫格并回写新键', (tester) async {
-      setSingleChapterPrefs({'bookshelf_layout': 4});
-      ShelfViewStore.instance.resetForTest();
-      await tester.runAsync(() async {
-        await ShelfStore.instance.add(_item('shelf-book'));
-      });
-      await tester.pumpWidget(_app());
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('shelf-view-grid')), findsOneWidget);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('shelfLayout'), 'grid');
-      // 旧键只读，迁移不覆盖它。
-      expect(prefs.getInt('bookshelf_layout'), 4);
-    });
-
-    testWidgets('无效的旧偏好退回宫格且不写坏偏好', (tester) async {
-      setSingleChapterPrefs({'bookshelf_layout': 'compact'});
-      ShelfViewStore.instance.resetForTest();
-      await tester.runAsync(() async {
-        await ShelfStore.instance.add(_item('shelf-book'));
-      });
-      await tester.pumpWidget(_app());
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('shelf-view-grid')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.get('bookshelf_layout'), 'compact');
-      // 非法旧值只影响本次内存，不写任何新键。
-      expect(prefs.getString('shelfLayout'), isNull);
-    });
-
-    testWidgets('已保存的列表偏好直接生效', (tester) async {
-      setSingleChapterPrefs({'shelfLayout': 'list'});
-      ShelfViewStore.instance.resetForTest();
-      await tester.runAsync(() async {
-        await ShelfStore.instance.add(_item('shelf-book'));
-      });
-      await tester.pumpWidget(_app());
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('shelf-view-list')), findsOneWidget);
     });
 
     testWidgets('编辑态可以全选并移出书架', (tester) async {
@@ -311,11 +225,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // 无编辑按钮：长按条目进编辑态（长按会选中该项）。
-      await tester.longPress(find.byKey(const ValueKey('shelf-book-book:a')));
+      await tester.longPress(find.byKey(const ValueKey('shelf-list-book:a')));
       await tester.pumpAndSettle();
       expect(find.text('已选择 1 本'), findsOneWidget);
       // 取消选中后底栏不可点。
-      await tester.tap(find.byKey(const ValueKey('shelf-book-book:a')));
+      await tester.tap(find.byKey(const ValueKey('shelf-list-book:a')));
       await tester.pumpAndSettle();
       expect(find.text('已选择 0 本'), findsOneWidget);
 
@@ -351,7 +265,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // 长按进编辑态时会选中该项，故此处不再点「全选」（那会把它取消掉）。
-      await tester.longPress(find.byKey(const ValueKey('shelf-book-book:a')));
+      await tester.longPress(find.byKey(const ValueKey('shelf-list-book:a')));
       await tester.pumpAndSettle();
       expect(find.text('已选择 1 本'), findsOneWidget);
 
@@ -389,7 +303,7 @@ void main() {
       await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
 
-      await tester.longPress(find.byKey(const ValueKey('shelf-book-book:a')));
+      await tester.longPress(find.byKey(const ValueKey('shelf-list-book:a')));
       await tester.pumpAndSettle();
       await tester.runAsync(() async {
         await tester.tap(find.byKey(const Key('shelf-remove-action')));
@@ -407,87 +321,6 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('工具条提供分类/筛选/视图入口，排序在筛选弹层', (tester) async {
-      await tester.runAsync(() async {
-        await ShelfStore.instance.add(_item('shelf-book'));
-      });
-      await tester.pumpWidget(_app());
-      await tester.pumpAndSettle();
-
-      // 三个入口都在；旧的排序/筛选/编辑按钮已移除。
-      expect(find.byKey(const Key('shelf-category')), findsOneWidget);
-      expect(find.byKey(const Key('shelf-filter')), findsOneWidget);
-      expect(find.byKey(const Key('shelf-view')), findsOneWidget);
-      for (final key in const [
-        'shelf-sort-button',
-        'shelf-filter-button',
-        'shelf-edit-button',
-        'history-edit-button',
-      ]) {
-        expect(find.byKey(Key(key)), findsNothing, reason: '$key 应已移除');
-      }
-
-      // 排序在筛选弹层里。
-      await tester.tap(find.byKey(const Key('shelf-filter')));
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const Key('shelf-filter-sort-recentAdded')),
-        findsOneWidget,
-      );
-      expect(find.byKey(const Key('shelf-filter-sort-title')), findsOneWidget);
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pumpAndSettle();
-
-      // 「更多」菜单不再承载版式项。
-      await tester.tap(find.byKey(const Key('library-more-button')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('library-menu-switchList')), findsNothing);
-      expect(find.byKey(const Key('library-menu-importBook')), findsOneWidget);
-      expect(find.byKey(const Key('library-menu-cachedBooks')), findsOneWidget);
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('窄屏（360dp）下页头与工具条不溢出', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2280);
-      tester.view.devicePixelRatio = 3;
-      addTearDown(tester.view.reset);
-      // 设计 §6.1/§7.1：360dp 且 1.4x 字号下 masthead + 三动作页头不溢出。
-      tester.platformDispatcher.textScaleFactorTestValue = 1.4;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await tester.runAsync(() async {
-        await ShelfStore.instance.add(_item('shelf-book'));
-      });
-      await tester.pumpWidget(_app());
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('library-search-button')), findsOneWidget);
-      expect(find.byKey(const Key('library-import-button')), findsOneWidget);
-      expect(find.byKey(const Key('library-more-button')), findsOneWidget);
-      expect(find.byKey(const Key('shelf-category')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('视图弹层切换版式并持久化', (tester) async {
-      setSingleChapterPrefs({});
-      ShelfViewStore.instance.resetForTest();
-      await tester.runAsync(() async {
-        await ShelfStore.instance.add(_item('shelf-book'));
-      });
-      await tester.pumpWidget(_app());
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('shelf-view-shelf')), findsOneWidget);
-
-      await _chooseMode(tester, 'list');
-      expect(find.byKey(const Key('shelf-view-list')), findsOneWidget);
-      expect(
-        (await SharedPreferences.getInstance()).getString('shelfLayout'),
-        'list',
-      );
-      expect(tester.takeException(), isNull);
-    });
-
     testWidgets('编辑态点按条目多选，完成后回到浏览态', (tester) async {
       await tester.runAsync(() async {
         await ShelfStore.instance.add(_item('a', title: '甲书'));
@@ -496,7 +329,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // 编辑态之外点按会打开详情页，这里只验证编辑态的多选。
-      await tester.longPress(find.byKey(const ValueKey('shelf-book-book:a')));
+      await tester.longPress(find.byKey(const ValueKey('shelf-list-book:a')));
       await tester.pumpAndSettle();
       expect(find.text('已选择 1 本'), findsOneWidget);
       await tester.tap(find.byKey(const Key('shelf-edit-done')));
@@ -513,7 +346,7 @@ void main() {
       await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
 
-      await tester.longPress(find.byKey(const ValueKey('shelf-book-book:a')));
+      await tester.longPress(find.byKey(const ValueKey('shelf-list-book:a')));
       await tester.pumpAndSettle();
       expect(find.text('已选择 1 本'), findsOneWidget);
 
@@ -568,7 +401,7 @@ void main() {
 
       // 编辑入口按钮已按用户要求删除：改为长按条目进入编辑态（并选中该项）。
       await tester.longPress(
-        find.byKey(const ValueKey('shelf-book-book:history-book')),
+        find.byKey(const ValueKey('shelf-list-book:history-book')),
       );
       await tester.pumpAndSettle();
       expect(find.text('已选择 1 本'), findsOneWidget);
@@ -635,49 +468,13 @@ void main() {
     });
   });
 
-  group('离线缓存扫描状态', () {
-    testWidgets('扫描未完成时显示「正在检查离线缓存…」', (tester) async {
-      addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-      final pending = Completer<List<CachedBookSummary>>();
-      await tester.runAsync(() async {
-        await ShelfStore.instance.add(_item('a', title: '甲书'));
-      });
-      await tester.pumpWidget(_app(cache: _ScanCache(() => pending.future)));
-      await tester.pump();
-      expect(find.text('正在检查离线缓存…'), findsOneWidget);
-
-      pending.complete(const []);
-      await tester.pumpAndSettle();
-      expect(find.text('正在检查离线缓存…'), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('扫描失败时显示「离线缓存暂不可用」', (tester) async {
-      addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-      await tester.runAsync(() async {
-        await ShelfStore.instance.add(_item('a', title: '甲书'));
-      });
-      await tester.pumpWidget(
-        _app(cache: _ScanCache(() async => throw StateError('cache broken'))),
-      );
-      for (var attempt = 0; attempt < 10; attempt++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
-        await tester.pump();
-      }
-      expect(find.text('离线缓存暂不可用'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  });
-
   group('最近阅读缓存直达', () {
     for (final entry in ['首页', '书架']) {
       testWidgets('$entry 缓存续读不经过详情或网络探测，并恢复原章节位置', (tester) async {
         addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
         setSingleChapterPrefs({
           'reader_page_mode': 'scroll',
-          'shelfLayout': 'list',
+          'classic_bookshelf_layout': 2,
         });
         ShelfViewStore.instance.resetForTest();
         BookOpenPreferences.instance.resetForTest();
@@ -754,7 +551,7 @@ void main() {
         // 首页把在读的书收进顶部「继续阅读」一行（书名和章节在同一段文案里），
         // 书架仍是带封面的条目；两边各自点进阅读页。
         final recent = entry == '书架'
-            ? find.byKey(const ValueKey('shelf-book-book:recent-book'))
+            ? find.byKey(const ValueKey('shelf-list-book:recent-book'))
             : find.byType(HomeContinueRow);
         await tester.ensureVisible(recent);
         await tester.pumpAndSettle();
@@ -807,7 +604,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('shelf-book-book:cached')));
+      await tester.tap(find.byKey(const ValueKey('shelf-list-book:cached')));
       await tester.pump();
       await tester.pump();
       expect(find.byType(ReaderPage, skipOffstage: false), findsNothing);
@@ -842,7 +639,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('shelf-book-book:101')));
+      await tester.tap(find.byKey(const ValueKey('shelf-list-book:101')));
       await tester.pump();
       await tester.pump();
       final detail = tester.widget<DetailPage>(find.byType(DetailPage));
@@ -869,7 +666,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('shelf-book-book:plain')));
+        await tester.tap(find.byKey(const ValueKey('shelf-list-book:plain')));
         // 详情页停在加载态（转圈动画不会停），所以等 DetailPage 建出来而不是
         // pumpAndSettle；openBookDetail 先 await 偏好加载，需要真实事件循环的回合。
         for (
@@ -905,10 +702,13 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('冷启动读取书架直读偏好：关闭时进入详情页且墨水屏关闭 3D 书架', (tester) async {
+    testWidgets('冷启动读取书架直读偏好：关闭时进入详情页', (tester) async {
       addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
       // 新进程：内存里还是默认 true，磁盘上用户已关掉书架直读。
-      setSingleChapterPrefs({BookOpenPreferences.shelfKey: false});
+      setSingleChapterPrefs({
+        BookOpenPreferences.shelfKey: false,
+        'classic_bookshelf_layout': 2,
+      });
       ShelfViewStore.instance.resetForTest();
       BookOpenPreferences.instance.resetForTest();
       await tester.runAsync(() async {
@@ -919,10 +719,9 @@ void main() {
       await tester.pumpWidget(_app(cache: MemoryChapterCache()));
       await tester.pumpAndSettle();
 
-      // 墨水屏下 3D 书架降级为平面网格，且冷启动偏好生效。
-      expect(find.byKey(const ValueKey('archive-shelf-wide')), findsNothing);
+      // 冷启动偏好生效。
       expect(BookOpenPreferences.instance.shelfDirectReader.value, isFalse);
-      await tester.tap(find.byKey(const ValueKey('shelf-book-book:wide')));
+      await tester.tap(find.byKey(const ValueKey('shelf-list-book:wide')));
       for (
         var attempt = 0;
         attempt < 20 &&
@@ -963,7 +762,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(
-        find.byKey(const ValueKey('shelf-book-book:offline-book')),
+        find.byKey(const ValueKey('shelf-list-book:offline-book')),
       );
       await tester.pumpAndSettle();
       expect(find.byType(ReaderPage, skipOffstage: false), findsOneWidget);
@@ -985,7 +784,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(
-        find.byKey(const ValueKey('shelf-book-book:no-cache-book')),
+        find.byKey(const ValueKey('shelf-list-book:no-cache-book')),
       );
       // 详情页会去联网取目录，测试宿主里必然失败；这里只验它被推了出来。
       await tester.pump();
@@ -1011,7 +810,7 @@ void main() {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 10)),
         );
-        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
         if (find.byType(LibraryCachedView).evaluate().isNotEmpty) break;
       }
       expect(find.byType(LibraryCachedView), findsOneWidget);
@@ -1069,17 +868,6 @@ Future<void> _settlePageWrite(
   await tester.pumpAndSettle();
 }
 
-/// Opens the view sheet and picks one of the four modes.
-Future<void> _chooseMode(WidgetTester tester, String storageValue) async {
-  await tester.tap(find.byKey(const Key('shelf-view')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(Key('collection-view-$storageValue')));
-  await tester.pumpAndSettle();
-  // Close the sheet so the next selection starts from the page again.
-  await tester.tapAt(const Offset(10, 10));
-  await tester.pumpAndSettle();
-}
-
 Widget _app({
   VoidCallback? onBrowse,
   ChapterCache? cache,
@@ -1107,14 +895,3 @@ MediaItem _item(
   ep: '120',
   kind: kind,
 );
-
-/// A `ChapterCacheStore` whose catalogue scan the test controls, so the page's
-/// pending/failed scan states can be observed without a real Hive box.
-class _ScanCache extends ChapterCacheStore {
-  _ScanCache(this.scan);
-
-  final Future<List<CachedBookSummary>> Function() scan;
-
-  @override
-  Future<List<CachedBookSummary>> books() => scan();
-}

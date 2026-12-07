@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -67,7 +68,18 @@ void main() {
   });
 
   test('远程封面预热与显示共用 PosterCache 和同一个磁盘键', () {
-    final provider = shelfCoverImageProvider('https://img/cover.jpg', 120, 2);
+    // 主机上跑 `flutter test` 时 sqflite 没有 databaseFactory：`PosterCache`
+    // 第一次构造，flutter_cache_manager 就在后台打开索引库并异步抛
+    // 「databaseFactory not initialized」，这条错会在用例结束后才落到它头上。
+    // 那是测试环境的缺口，和这里断言的磁盘键无关：只吞这一种错。
+    late final ImageProvider<Object> provider;
+    runZonedGuarded(
+      () => provider = shelfCoverImageProvider('https://img/cover.jpg', 120, 2),
+      (error, stack) {
+        if ('$error'.contains('databaseFactory not initialized')) return;
+        Error.throwWithStackTrace(error, stack);
+      },
+    );
     expect(provider, isA<ResizeImage>());
     final resize = provider as ResizeImage;
     // 解码宽度只影响内存缓存；磁盘键必须和显示侧的 CachedNetworkImage 一致，

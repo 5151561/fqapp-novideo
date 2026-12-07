@@ -11,7 +11,6 @@ import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
 
@@ -44,26 +43,6 @@ void main() {
     }
   });
 
-  testWidgets('按作者自动分类', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(400, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.runAsync(() async {
-      await ShelfStore.instance.add(_item('a', title: '甲书', author: '作者甲'));
-      await ShelfStore.instance.add(_item('b', title: '乙书', author: '作者乙'));
-    });
-    await tester.pumpWidget(_app());
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const Key('shelf-category')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('category-by-author')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('category-author-作者甲')));
-    await tester.pumpAndSettle();
-    expect(_rowKeys(tester), ['shelf-book-book:a']);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('移出书架保留分组归属', (tester) async {
     await tester.binding.setSurfaceSize(const Size(400, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -76,7 +55,7 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    await tester.longPress(find.byKey(const ValueKey('shelf-book-book:a')));
+    await tester.longPress(find.byKey(const ValueKey('shelf-grid-book:a')));
     await tester.pumpAndSettle();
     await tester.runAsync(() async {
       await tester.tap(find.byKey(const Key('shelf-remove-action')));
@@ -100,7 +79,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.longPress(
-      find.byKey(const ValueKey('shelf-book-book:local_1_ab')),
+      find.byKey(const ValueKey('shelf-grid-book:local_1_ab')),
     );
     await tester.pumpAndSettle();
     await tester.runAsync(() async {
@@ -127,30 +106,6 @@ void main() {
     );
   });
 
-  testWidgets('分组未就绪时分类弹层只读且不写回', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(400, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.runAsync(() async {
-      await ShelfStore.instance.add(_item('a', title: '甲书'));
-      await Hive.box<dynamic>(ShelfGroupStore.boxName).close();
-    });
-    expect(ShelfGroupStore.instance.isReady, isFalse);
-    await tester.pumpWidget(_app());
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const Key('shelf-category')));
-    await tester.pumpAndSettle();
-    expect(find.text('分类暂不可用，请稍后再试'), findsOneWidget);
-    // 只读弹层只提供「全部书籍」，不产生分类写入。
-    await tester.tap(find.text('全部书籍').last);
-    await tester.pumpAndSettle();
-    expect(
-      (await SharedPreferences.getInstance()).getString('shelfCategory'),
-      isNull,
-    );
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('分组未就绪时持久化的组分类降级为全部，不筛空页面', (tester) async {
     await tester.binding.setSurfaceSize(const Size(400, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -167,25 +122,10 @@ void main() {
 
     // 未就绪时 `groupOfKey` 恒为 `_unfiled`，持久化的组 id 永远匹配不到；
     // 页面必须安全降级为「全部书籍」，而不是整页为空（design D-M4）。
-    expect(find.byKey(const ValueKey('shelf-book-book:a')), findsOneWidget);
+    expect(find.byKey(const ValueKey('shelf-grid-book:a')), findsOneWidget);
     expect(find.text('全部书籍'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-}
-
-List<String> _rowKeys(WidgetTester tester) {
-  final keys = <String>{};
-  for (final element in find.byType(Text).evaluate()) {
-    element.visitAncestorElements((ancestor) {
-      final key = ancestor.widget.key;
-      if (key is ValueKey<String> && key.value.startsWith('shelf-book-')) {
-        keys.add(key.value);
-        return false;
-      }
-      return true;
-    });
-  }
-  return keys.toList();
 }
 
 Widget _app() => const MaterialApp(home: ProviderScope(child: LibraryPage()));

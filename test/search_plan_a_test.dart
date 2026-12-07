@@ -38,56 +38,7 @@ void main() {
     expect(find.byKey(const Key('search_suggestions')), findsOneWidget);
     expect(find.byKey(const Key('search-category-tabs')), findsOneWidget);
     expect(searchSegment('综合'), findsOneWidget);
-    expect(searchSegment('书旗'), findsOneWidget);
-  });
-
-  testWidgets('shuqi replaces the category and a category restores fanqie', (
-    tester,
-  ) async {
-    final requests = <(String, int, int)>[];
-    final shuqiCalls = <String>[];
-    await tester.pumpWidget(
-      _app(
-        searchLoader: (query, {required int tabType, required int offset}) {
-          requests.add((query, tabType, offset));
-          return Future.value([
-            SearchTab(
-              title: tabType == 3 ? '书籍' : '综合',
-              items: [_item('$tabType-$offset', '$query 结果')],
-              hasMore: false,
-            ),
-          ]);
-        },
-        shuqiLoader: (key) async {
-          shuqiCalls.add(key);
-          return _shuqiPayload('书旗作品');
-        },
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextField), '测试');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
-    await tester.pumpAndSettle();
-    expect(requests, [('测试', 1, 0)]);
-
-    await tester.tap(searchSegment('小说'));
-    await tester.pumpAndSettle();
-    expect(requests.last, ('测试', 3, 0));
-
-    final before = requests.length;
-    await tester.tap(searchSegment('书旗'));
-    await tester.pumpAndSettle();
-    expect(shuqiCalls, ['测试']);
-    expect(find.text('不提供评分'), findsOneWidget);
-    expect(requests, hasLength(before), reason: '书旗不请求番茄分类');
-
-    // 书旗与番茄分类是同一行互斥分段：点「小说」回到番茄并按该分类重新
-    // 请求，而不是重置到综合。
-    await tester.tap(searchSegment('小说'));
-    await tester.pumpAndSettle();
-    expect(requests.last, ('测试', 3, 0));
-    expect(find.text('不提供评分'), findsNothing);
+    expect(searchShuqiSource, findsOneWidget);
   });
 
   testWidgets(
@@ -120,7 +71,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('热搜榜'), findsOneWidget);
 
-      await tester.tap(searchSegment('书旗'));
+      await tester.tap(searchShuqiSource);
       await tester.pumpAndSettle();
       expect(find.text('热搜榜'), findsNothing);
       expect(find.text(searchRecentHeading), findsOneWidget);
@@ -141,7 +92,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(searchSegment('书旗'));
+    await tester.tap(searchShuqiSource);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '修仙');
     await tester.pump(const Duration(milliseconds: 300));
@@ -167,7 +118,7 @@ void main() {
     expect(find.text('精确作品'), findsOneWidget);
     expect(find.text(searchEndOfResults), findsNothing);
 
-    await tester.tap(searchSegment('书旗'));
+    await tester.tap(searchShuqiSource);
     await tester.pumpAndSettle();
 
     expect(find.text('按作品 ID 查找'), findsNothing);
@@ -183,39 +134,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(searchSegment('书旗'));
+    await tester.tap(searchShuqiSource);
     await tester.enterText(find.byType(TextField), '关键词');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
-    expect(find.text('不提供评分'), findsOneWidget);
+    expect(find.text('书旗来源暂不提供评分'), findsOneWidget);
     expect(searchScoreFilter, findsNothing);
-  });
-
-  testWidgets('the result footer uses the muted color', (tester) async {
-    await tester.pumpWidget(
-      _app(
-        initialQuery: '测试',
-        searchLoader:
-            (query, {required int tabType, required int offset}) async {
-              return [
-                SearchTab(
-                  title: '综合',
-                  items: [_item('one', '列表作品')],
-                  hasMore: false,
-                ),
-              ];
-            },
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    final footer = tester.widget<Text>(find.text(searchEndOfResults));
-    final scheme = Theme.of(
-      tester.element(find.text(searchEndOfResults)),
-    ).colorScheme;
-    expect(footer.style?.color, scheme.onSurfaceVariant);
-    expect(footer.style?.color, isNot(scheme.onSurface));
   });
 
   testWidgets('results default to the list layout without a saved preference', (

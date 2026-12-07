@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/ui/core/theme/app_theme.dart';
 import 'package:fqapp/widgets/settings/settings_archive_rows.dart';
+import 'package:fqapp/widgets/settings/settings_widgets.dart';
 import 'package:fqapp/widgets/wenku/glass_controls.dart';
 import 'package:fqapp/widgets/wenku/wenku_segments.dart';
 import 'package:fqapp/widgets/wenku/wenku_theme.dart';
@@ -15,7 +16,7 @@ void main() {
   tearDown(() {
   });
 
-  testWidgets('SettingsToggleRow 整行可点并渲染玻璃开关', (tester) async {
+  testWidgets('SettingsToggleRow 整行可点并渲染开关', (tester) async {
     bool? changed;
     await tester.pumpWidget(
       MaterialApp(
@@ -33,7 +34,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(AppGlassSwitch), findsOneWidget);
+    expect(find.byType(SettingsSwitch), findsOneWidget);
     await tester.tap(find.text('测试开关'));
     await tester.pumpAndSettle();
     expect(changed, isTrue);
@@ -92,23 +93,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(AppGlassSwitch));
+    await tester.tap(find.byType(SettingsSwitch));
     await tester.pump();
     await tester.pump();
     // 回调还挂着时，开关呈现的仍是持久化的 false。
-    Semantics switchSemantics() => tester.widget<Semantics>(
-      find
-          .descendant(
-            of: find.byType(AppGlassSwitch),
-            matching: find.byType(Semantics),
-          )
-          .first,
-    );
-    expect(switchSemantics().properties.toggled, isFalse);
+    bool shown() => tester.widget<Switch>(find.byType(Switch)).value;
+    expect(shown(), isFalse);
 
     gate.complete();
     await tester.pumpAndSettle();
-    expect(switchSemantics().properties.toggled, isFalse);
+    expect(shown(), isFalse);
   });
 
   testWidgets('墨水屏下玻璃开关仍是黑白两态', (tester) async {

@@ -202,7 +202,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       final bar = tester.getRect(
-        find.byKey(const ValueKey('reader-selection-glass-bar')),
+        find.byKey(const ValueKey('reader-selection-classic-bar')),
       );
       expect(bar.left, greaterThanOrEqualTo(10));
       expect(bar.right, lessThanOrEqualTo(size.width - 10));

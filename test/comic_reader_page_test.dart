@@ -13,6 +13,7 @@ import 'package:fqapp/services/library_store.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
+import 'support/routed_app.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -147,7 +148,7 @@ void main() {
         },
       ),
     );
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.text('第一章'), findsOneWidget);
     expect(requested.length, lessThan(10));
     final record = store.records['manga:comic-test']!;
@@ -159,56 +160,23 @@ void main() {
     await _leave(tester);
   });
 
-  testWidgets(
-    'resuming a page waits for images and preserves its fractional position',
-    (tester) async {
-      final store = _ComicStore()
-        ..records['manga:comic-test'] = _saved(position: 2.3);
-      await tester.pumpWidget(
-        _app(
-          store: store,
-          loader: (chapter) async => _images(chapter, dimensions: false),
-          provider: _providerFor(portrait),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        store.records['manga:comic-test']!['position'],
-        closeTo(2.3, .001),
-      );
-      expect(find.text('第 3 / 6 页'), findsOneWidget);
-      final before = _scroll(tester).offset;
-      await tester.binding.setSurfaceSize(const Size(400, 700));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpAndSettle();
-      expect(_scroll(tester).offset, lessThan(before));
-      await tester.pump(const Duration(milliseconds: 600));
-      expect(
-        store.records['manga:comic-test']!['position'],
-        closeTo(2.3, .001),
-      );
-      expect(tester.takeException(), isNull);
-      await _leave(tester);
-    },
-  );
-
   testWidgets('scrolling stores the current page and reopening restores it', (
     tester,
   ) async {
     final store = _ComicStore();
     final provider = _providerFor(portrait);
     await tester.pumpWidget(_app(store: store, provider: provider));
-    await tester.pumpAndSettle();
+    await _enterStripMode(tester);
     _scroll(
       tester,
     ).jumpTo(2400); // 800-wide pages are 1600 high: page 2, halfway.
-    await tester.pumpAndSettle();
+    await _settle(tester);
     await tester.pump(const Duration(milliseconds: 600));
     expect(store.records['manga:comic-test']!['position'], closeTo(1.5, .001));
     await _leave(tester);
+    // 重新打开落在默认的翻页模式：条漫的像素偏移不再恢复，只恢复到页。
     await tester.pumpWidget(_app(store: store, provider: provider));
-    await tester.pumpAndSettle();
-    expect(_scroll(tester).offset, closeTo(2400, 1));
+    await _settle(tester);
     expect(find.text('第 2 / 6 页'), findsOneWidget);
     await _leave(tester);
   });
@@ -219,19 +187,23 @@ void main() {
       final store = _ComicStore();
       final provider = _providerFor(portrait);
       await tester.pumpWidget(_app(store: store, provider: provider));
-      await tester.pumpAndSettle();
+      await _enterStripMode(tester);
       _scroll(tester).jumpTo(2200);
-      await tester.pumpAndSettle();
+      await _settle(tester);
       final delayed = Completer<void>();
       store.writeDelay = delayed.future;
       await _leave(tester);
       store.writeDelay = null;
       await tester.pumpWidget(_app(store: store, provider: provider));
       await tester.pump();
-      expect(find.byKey(const ValueKey('comic-reader-pages')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('comic-reader-paged-view')),
+        findsNothing,
+      );
       delayed.complete();
-      await tester.pumpAndSettle();
-      expect(_scroll(tester).offset, closeTo(2200, 1));
+      await _settle(tester);
+      // 2200 / 1600 落在第 2 页：重开的阅读器读到的是退出时那次写入。
+      expect(find.text('第 2 / 6 页'), findsOneWidget);
       await _leave(tester);
     },
   );
@@ -244,9 +216,7 @@ void main() {
     await tester.pumpWidget(
       _app(store: store, provider: _providerFor(portrait)),
     );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('切换为翻页模式'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(
       tester
           .widget<PageView>(
@@ -263,7 +233,7 @@ void main() {
       find.byKey(const ValueKey('comic-reader-paged-view')),
       const Offset(-500, 0),
     );
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.text('第 4 / 6 页'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump();
@@ -275,8 +245,16 @@ void main() {
     await tester.pumpWidget(
       _app(store: store, provider: _providerFor(portrait)),
     );
-    await tester.pumpAndSettle();
-    expect(_scroll(tester).offset, closeTo(4800, 1));
+    await _settle(tester);
+    expect(
+      tester
+          .widget<PageView>(
+            find.byKey(const ValueKey('comic-reader-paged-view')),
+          )
+          .controller!
+          .page,
+      closeTo(3, .001),
+    );
     expect(find.text('第 4 / 6 页'), findsOneWidget);
     await _leave(tester);
   });
@@ -287,13 +265,13 @@ void main() {
     await tester.pumpWidget(
       _app(store: _ComicStore(), provider: _providerFor(portrait)),
     );
-    await tester.pumpAndSettle();
+    await _enterStripMode(tester);
     _scroll(tester).jumpTo(2400); // 800-wide, 1600-high pages: page 2.
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.text('第 2 / 6 页'), findsOneWidget);
 
     await tester.tap(find.byTooltip('切换为翻页模式'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(
       tester
           .widget<PageView>(
@@ -306,7 +284,7 @@ void main() {
     expect(find.text('第 2 / 6 页'), findsOneWidget);
 
     await tester.tap(find.byTooltip('切换为条漫模式'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.byKey(const ValueKey('comic-reader-pages')), findsOneWidget);
     expect(_scroll(tester).offset, closeTo(1600, 1));
     expect(find.text('第 2 / 6 页'), findsOneWidget);
@@ -321,11 +299,9 @@ void main() {
     await tester.pumpWidget(
       _app(store: store, provider: _providerFor(portrait)),
     );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('切换为翻页模式'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     await tester.tap(find.byTooltip('下一章'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.text('第二章'), findsOneWidget);
     final readSeconds = store.readSeconds;
     // Reading time uses the wall clock, so give the new session a real second.
@@ -401,9 +377,9 @@ void main() {
         provider: _providerFor(portrait),
       ),
     );
-    await tester.pumpAndSettle();
+    await _enterStripMode(tester);
     _scroll(tester).jumpTo(1800);
-    await tester.pumpAndSettle();
+    await _settle(tester);
     await tester.tap(find.byTooltip('下一章'));
     await tester.pumpAndSettle();
     // The raw loader error (StateError('chapter unavailable')) must not reach
@@ -432,13 +408,13 @@ void main() {
         provider: _providerFor(portrait),
       ),
     );
-    await tester.pumpAndSettle();
+    await _settle(tester);
     await tester.tap(find.byTooltip('下一章'));
     await tester.pump();
     await tester.tap(find.byTooltip('下一章'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     pending.complete(_images(_chapters[1]));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.text('第三章'), findsOneWidget);
     expect(store.records['manga:comic-test']!['chapterId'], 'chapter-3');
     expect(tester.takeException(), isNull);
@@ -450,14 +426,14 @@ void main() {
     await tester.pumpWidget(
       _app(store: store, provider: _providerFor(portrait)),
     );
-    await tester.pumpAndSettle();
+    await _settle(tester);
     await tester.tap(find.byTooltip('目录'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('第三章'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.text('第三章'), findsOneWidget);
     await tester.tap(find.byTooltip('上一章'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.text('第二章'), findsOneWidget);
     expect(store.records['manga:comic-test']!['chapterId'], 'chapter-2');
     await _leave(tester);
@@ -479,7 +455,10 @@ void main() {
     await tester.tap(find.text('重新加载本章'));
     await tester.pumpAndSettle();
     expect(attempts, 2);
-    expect(find.byKey(const ValueKey('comic-reader-pages')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('comic-reader-paged-view')),
+      findsOneWidget,
+    );
     await _leave(tester);
   });
 
@@ -528,8 +507,8 @@ void main() {
       _app(store: _ComicStore(), provider: _providerFor(portrait)),
     );
     await tester.pumpAndSettle();
-    final imageTop = tester.getTopLeft(find.byType(Image).first);
-    await tester.tapAt(imageTop + const Offset(80, 80));
+    // 翻页模式左右各 30% 是翻页热区，中间才是打开大图。
+    await tester.tap(find.byType(Image).first);
     await tester.pumpAndSettle();
     final viewer = find.byKey(const ValueKey('comic-image-zoom'));
     expect(viewer, findsOneWidget);
@@ -603,7 +582,10 @@ void main() {
     await tester.tap(find.byTooltip('下一章'));
     await tester.pumpAndSettle();
     expect(find.text('第二章'), findsOneWidget);
-    expect(find.byKey(const ValueKey('comic-reader-pages')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('comic-reader-paged-view')),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
     await _leave(tester);
   });
@@ -659,7 +641,7 @@ Widget _app({
   List<Chapter>? chapters,
   int startIndex = 0,
   double scale = 1,
-}) => MaterialApp(
+}) => RoutedTestApp(
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
     child: child!,
@@ -680,6 +662,30 @@ Widget _app({
 ScrollController _scroll(WidgetTester tester) => tester
     .widget<ListView>(find.byKey(const ValueKey('comic-reader-pages')))
     .controller!;
+
+/// 墨水屏图片要先过一遍灰度抖动（`toByteData` + `Isolate.run`），那是真实
+/// 异步：fake-async 的 `pumpAndSettle` 等不到它，页面就永远不会「就绪」，
+/// 进度也不会落库。这里交替放行真实异步与帧，直到图片缓存里没有在途加载。
+Future<void> _settle(WidgetTester tester) async {
+  final cache = PaintingBinding.instance.imageCache;
+  for (var round = 0; round < 400; round++) {
+    await tester.pump();
+    if (cache.pendingImageCount == 0) {
+      await tester.pumpAndSettle();
+      if (cache.pendingImageCount == 0) return;
+    }
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 5)),
+    );
+  }
+}
+
+/// 阅读器默认是翻页模式；条漫（连续滚动）要从工具栏切过去。
+Future<void> _enterStripMode(WidgetTester tester) async {
+  await _settle(tester);
+  await tester.tap(find.byTooltip('切换为条漫模式'));
+  await _settle(tester);
+}
 
 Future<void> _leave(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox.shrink());

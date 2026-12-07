@@ -294,21 +294,25 @@ void main() {
       expect(pill, findsOneWidget);
       expect(find.text('＋ 书架'), findsOneWidget);
       // Tap the real hit target, then let the Hive write (real file I/O) land.
-      await tester.runAsync(() async {
-        await tester.tap(pill);
-        await Future<void>.delayed(const Duration(milliseconds: 80));
-      });
-      await tester.pump();
+      // The pill only flips once the write's future completes, which under a
+      // loaded full run can take far longer than a fixed delay: poll for it.
+      Future<void> tapAndSettle(Finder shown) async {
+        await tester.runAsync(() => tester.tap(pill));
+        for (var i = 0; i < 100 && shown.evaluate().isEmpty; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(Duration(milliseconds: i < 20 ? 10 : 50)),
+          );
+          await tester.pump();
+        }
+        await tester.pumpAndSettle();
+      }
+
+      await tapAndSettle(find.text('✓ 书架'));
       expect(ShelfStore.instance.containsItem(_book), isTrue);
-      await tester.pumpAndSettle();
       expect(find.text('✓ 书架'), findsOneWidget);
 
       // Tapping again removes it.
-      await tester.runAsync(() async {
-        await tester.tap(pill);
-        await Future<void>.delayed(const Duration(milliseconds: 80));
-      });
-      await tester.pump();
+      await tapAndSettle(find.text('＋ 书架'));
       expect(ShelfStore.instance.containsItem(_book), isFalse);
     });
 

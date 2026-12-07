@@ -144,37 +144,6 @@ void main() {
       expect(find.textContaining('分'), findsNothing);
     });
 
-    testWidgets('a missing cover falls back to the archive title block', (
-      tester,
-    ) async {
-      await pump(
-        tester,
-        SizedBox(
-          width: 160,
-          child: HomeMediaCard(
-            item: book(title: '断图之书', author: '某人'),
-            onTap: () {},
-          ),
-        ),
-      );
-
-      // 旧兜底是圆环 + Lucide 图标；现在是渐变块上的竖排书名，没有图标。
-      expect(
-        find.descendant(
-          of: find.byType(HomeMediaCard),
-          matching: find.byType(Icon),
-        ),
-        findsNothing,
-      );
-      expect(
-        find.descendant(
-          of: find.byType(HomeMediaCard),
-          matching: find.byType(CustomPaint),
-        ),
-        findsWidgets,
-      );
-    });
-
     testWidgets('e-ink covers turn greyscale and get a black outline', (
       tester,
     ) async {
@@ -248,12 +217,12 @@ void main() {
         ),
       );
 
-      // 档案条：编号行写动作与进度章节，书名单独一行，右端百分比。
-      expect(find.text('CONTINUE / 读到 第32章'), findsOneWidget);
-      expect(find.text('在读的书'), findsOneWidget);
+      expect(find.text('继续阅读'), findsOneWidget);
+      expect(find.textContaining('读到 第32章'), findsOneWidget);
+      expect(find.textContaining('在读的书'), findsOneWidget);
       expect(find.text('78%'), findsOneWidget);
 
-      await tester.tap(find.text('在读的书'));
+      await tester.tap(find.textContaining('在读的书'));
       expect(taps, 1);
     });
 
@@ -303,8 +272,8 @@ void main() {
       );
 
       expect(find.textContaining('%'), findsNothing);
-      expect(find.text('CONTINUE / 上次阅读'), findsOneWidget);
-      expect(find.text('在读的书'), findsOneWidget);
+      expect(find.textContaining('上次阅读'), findsOneWidget);
+      expect(find.textContaining('在读的书'), findsOneWidget);
     });
   });
 

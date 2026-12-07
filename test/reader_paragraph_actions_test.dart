@@ -9,9 +9,7 @@ import 'package:fqapp/services/reader_underline_store.dart';
 import 'package:fqapp/services/text_replacement_engine.dart';
 import 'package:fqapp/services/text_replacement_store.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
-import 'package:fqapp/widgets/reader/reader_paragraph_menu.dart';
 import 'package:fqapp/widgets/reader/reader_text_selection.dart';
-import 'package:fqapp/widgets/wenku/wenku_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
@@ -275,42 +273,6 @@ void main() {
 
     expect(find.byKey(const ValueKey('reader-action-copy')), findsOneWidget);
     expect(find.byKey(const ValueKey('reader-action-listen')), findsNothing);
-  });
-
-  // The Wenku8 port replaced the official Fanqie #FF303030 PopupWindow with one
-  // live glass bar. The bar no longer pins its own tint: it inherits the shared
-  // glass tint of the ambient theme, so day keeps the milk plate and night the
-  // near-black one and the white labels stay legible either way.
-  testWidgets('the bar keeps a day and night glass tint', (tester) async {
-    Future<Color> barTint({required bool dark}) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData(
-            brightness: dark ? Brightness.dark : Brightness.light,
-          ),
-          home: Scaffold(
-            body: ReaderParagraphMenu(isDark: dark, onAction: (_) {}),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('reader-selection-glass-bar')),
-        findsOneWidget,
-      );
-      final context = tester.element(
-        find.byKey(const ValueKey('reader-selection-glass-bar')),
-      );
-      return GlassAppearance.tintOf(
-        context,
-        opacity: GlassAppearance.of(context).opacity,
-      );
-    }
-
-    final day = await barTint(dark: false);
-    final night = await barTint(dark: true);
-    expect(day, const Color(0xFFFEFDF8));
-    expect(night.computeLuminance(), lessThan(0.1));
   });
 
   testWidgets('long press selects the paragraph with wash and handles', (

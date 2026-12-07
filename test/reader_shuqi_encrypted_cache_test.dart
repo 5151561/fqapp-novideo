@@ -47,9 +47,11 @@ Future<void> _pumpUntil(
   bool Function() complete, {
   required String reason,
 }) async {
+  // 头 100 轮快查；全量并发跑时真实文件 IO 可能被拖到秒级，后面放慢轮询，
+  // 把真实时间预算从 0.4 秒放到约 6 秒。
   for (var i = 0; i < 400 && !complete(); i++) {
     await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 1)),
+      () => Future<void>.delayed(Duration(milliseconds: i < 100 ? 1 : 20)),
     );
     await tester.pump(const Duration(milliseconds: 300));
   }

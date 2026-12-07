@@ -6,6 +6,7 @@ import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -52,10 +53,8 @@ void main() {
     tester,
   ) async {
     final store = _PendingHistory();
-    final observer = _RouteObserver();
     await tester.pumpWidget(
       RoutedTestApp(
-        navigatorObservers: [observer],
         home: DetailPage(
           item: _book,
           readerStore: store,
@@ -68,10 +67,10 @@ void main() {
     await _revealSecondChapter(tester);
     await tester.tap(find.byKey(const Key('detail_read_button')));
     await tester.tap(find.text('第二章'));
-    expect(observer.pushes, 2);
+    expect(_stackDepth(tester), 2);
     store.pending.complete({'chapterId': 'first', 'episode': 0});
     await tester.idle();
-    expect(observer.pushes, 2);
+    expect(_stackDepth(tester), 2);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -269,10 +268,8 @@ void main() {
       '${media.kind} ignores a resume read after explicit selection',
       (tester) async {
         final store = _PendingHistory();
-        final observer = _RouteObserver();
         await tester.pumpWidget(
           RoutedTestApp(
-            navigatorObservers: [observer],
             home: DetailPage(
               item: _item(media.kind),
               readerStore: store,
@@ -285,10 +282,10 @@ void main() {
         await _revealSecondChapter(tester);
         await tester.tap(find.byKey(const Key('detail_read_button')));
         await tester.tap(find.text('第二章'));
-        expect(observer.pushes, 2);
+        expect(_stackDepth(tester), 2);
         store.pending.complete({'kind': media.kind, 'chapterId': 'first'});
         await tester.idle();
-        expect(observer.pushes, 2);
+        expect(_stackDepth(tester), 2);
         await tester.pumpWidget(const SizedBox.shrink());
       },
     );
@@ -327,8 +324,8 @@ void main() {
     // truncates nor evicts it.
     expect(cache.pinned['book'], {'first', 'second'});
     expect(find.textContaining('缓存完成'), findsOneWidget);
-    // The progress readout leaves the header once the batch ends.
-    expect(find.byKey(const Key('detail_download_progress')), findsNothing);
+    // The progress ring leaves the 下载 action once the batch ends.
+    expect(_downloadProgress, findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -358,8 +355,8 @@ void main() {
     await tester.tap(find.byKey(const Key('detail_download_all')));
     await tester.pump();
     await tester.pump();
-    // A progress readout replaces the static icon while the batch runs.
-    expect(find.byKey(const Key('detail_download_progress')), findsOneWidget);
+    // A progress ring replaces the static icon while the batch runs.
+    expect(_downloadProgress, findsOneWidget);
     // 再次点「下载」打开弹层，整本下载在运行中即停止。
     await tester.tap(find.byKey(const Key('detail_action_下载')));
     await tester.pumpAndSettle();
@@ -464,22 +461,22 @@ class _PendingHistory extends MemoryReaderStore {
   Future<Map<String, dynamic>?> historyEntry(String id) => pending.future;
 }
 
+/// Pages on the go_router stack (the detail page plus every push), counting a
+/// push as soon as it is requested: the Navigator only builds it a frame later.
+int _stackDepth(WidgetTester tester) => GoRouter.of(
+  tester.element(find.byType(DetailPage)),
+).routerDelegate.currentConfiguration.matches.length;
+
+/// The progress ring the 下载 action shows while a whole-book batch runs.
+Finder get _downloadProgress => find.descendant(
+  of: find.byKey(const Key('detail_action_下载')),
+  matching: find.byType(CircularProgressIndicator),
+);
+
 Future<void> _revealSecondChapter(WidgetTester tester) async {
-  // The ported page lists the whole catalogue inline; entry 1 is 第二章 because
-  // this fixture has no volume names.
-  final row = find.byKey(
-    const ValueKey('detail-directory-entry-1'),
-    skipOffstage: false,
-  );
+  // The page previews the first chapters inline; 第二章 is one of them but
+  // sits below the fold of the default test viewport.
+  final row = find.text('第二章', skipOffstage: false);
   await tester.ensureVisible(row);
-  await tester.pump();
-  // ensureVisible parks the row under the frosted header; drag it back down.
-  if (tester.getCenter(row).dy < 130) {
-    await tester.drag(
-      find.byKey(const Key('detail_scroll')),
-      const Offset(0, 160),
-    );
-    await tester.pump();
-  }
   await tester.pumpAndSettle();
 }

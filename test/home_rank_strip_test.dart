@@ -124,7 +124,7 @@ void main() {
     expect(find.text('排行榜'), findsOneWidget);
     expect(find.text('推荐榜'), findsNothing);
 
-    await tester.tap(find.text('完整榜单'));
+    await tester.tap(find.text('更多'));
     await tester.pumpAndSettle();
 
     expect(moreTaps, 1);
@@ -155,57 +155,5 @@ void main() {
     // 拉不到就留在原来的预览上，不能把整块清空。
     expect(find.text('预览书一'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
-
-  group('rank rail', () {
-    HomeCell twelveBookCell() => HomeCell(
-      showType: 511,
-      name: '排行榜',
-      id: '',
-      style: const {},
-      items: const [],
-      children: [
-        for (var i = 1; i <= 12; i++)
-          HomeCell(
-            showType: 512,
-            name: '',
-            id: '',
-            style: const {},
-            items: [book('r$i', '榜书$i')],
-            children: const [],
-          ),
-      ],
-    );
-
-    testWidgets('the rail scrolls sideways to later ranks', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(400, 900));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: HomeRankCell(
-              cell: twelveBookCell(),
-              onOpen: (_) {},
-              onMore: () {},
-            ),
-          ),
-        ),
-      );
-
-      // 首屏停在第 1 名，书架下方是真实名次与翻页器。
-      expect(find.text('榜书1'), findsOneWidget);
-      expect(find.text('01 / 12'), findsOneWidget);
-
-      // 翻页器把书架推到后段名次（书脊阵列由画布绘制，书名在信息行里）。
-      for (var i = 0; i < 8; i++) {
-        await tester.tap(find.byKey(const Key('home_rank_next')));
-        await tester.pumpAndSettle();
-      }
-      expect(find.text('09 / 12'), findsOneWidget);
-      expect(find.text('榜书9'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
   });
 }

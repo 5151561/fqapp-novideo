@@ -799,9 +799,6 @@ void main() {
       // Bubbles replaced the menu row; the primary actions remain.
       expect(find.text('段评'), findsNothing);
       expect(find.text('目录'), findsOneWidget);
-      // 缓存挪进了顶栏「更多阅读操作」菜单。
-      await tester.tap(find.byKey(const ValueKey('reader-header-more')));
-      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('reader-cache')), findsOneWidget);
     });
 
@@ -815,8 +812,6 @@ void main() {
       expect(tester.takeException(), isNull);
       // The primary actions stay available.
       expect(find.text('目录'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('reader-header-more')));
-      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('reader-cache')), findsOneWidget);
     });
 

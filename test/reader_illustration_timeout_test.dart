@@ -46,7 +46,14 @@ void main() {
     await tester.pumpWidget(_app(provider));
 
     await tester.pump(const Duration(seconds: 5));
-    await tester.pump();
+    // 插图外面包着 EinkImageProvider：取像素、isolate 里做白场增强、再解码
+    // 都是真实异步，fake-async 的 pump 等不到，交替让出真实事件循环。
+    for (var i = 0; i < 50 && find.text('正在加载插图').evaluate().isNotEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
     expect(find.byType(Image), findsOneWidget);
     expect(find.text('正在加载插图'), findsNothing);
 
@@ -108,6 +115,7 @@ class _DelayedImageProvider extends ImageProvider<_DelayedImageProvider> {
     _DelayedImageProvider key,
     ImageDecoderCallback decode,
   ) => OneFrameImageStreamCompleter(
-    _future.then((image) => ImageInfo(image: image)),
+    // EinkImageProvider 处理完会 dispose 拿到的 ImageInfo，这里交出克隆。
+    _future.then((image) => ImageInfo(image: image.clone())),
   );
 }

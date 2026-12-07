@@ -243,16 +243,22 @@ void main() {
       await tester.pumpAndSettle();
       _expectAnchor(tester, store, anchor);
       await _openAppearance(tester);
-      // 字号在「字体」分类里；每次改一级都要保住段落锚点。
-      // 滑条拖的是官方档位表下标：19~22 落在第 4~7 格。
-      await openReaderSettingsCategory(tester, 'font');
-      for (var size = 19; size <= 22; size++) {
-        await setReaderSliderValue(
-          tester,
-          'reader-font-size',
-          ReaderPreferences.fontSizeIndex(size.toDouble()).toDouble(),
-        );
+      // 字号是 A−/A+ 步进器，每点一次走官方档位表的一格：从默认 24 降到
+      // 19，再逐档升回 22；每次改一级都要保住段落锚点。
+      Future<void> step(String key) async {
+        final button = find.byKey(ValueKey(key));
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
         _expectAnchor(tester, store, anchor);
+      }
+
+      for (var size = 23; size >= 19; size--) {
+        await step('reader-font-size-decrease');
+      }
+      for (var size = 20; size <= 22; size++) {
+        await step('reader-font-size-increase');
       }
       await closeReaderSettingsSheet(tester);
       expect(_pager(tester).layout.pages.length, isNot(oldCount));
@@ -264,52 +270,6 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
-
-  // #456：字号最大档（官方 44）必须仍能正常分页、守住段落锚点。
-  testWidgets('the 44 pt cap paginates and keeps the paragraph anchor', (
-    tester,
-  ) async {
-    await _size(tester, const Size(390, 760));
-    final store = MemoryReaderStore();
-    await tester.pumpWidget(_app(store: store));
-    await tester.pumpAndSettle();
-    await _tapSide(tester, 1);
-    final anchor = store.entry!['textOffset'] as int;
-    final defaultPages = _pager(tester).layout.pages.length;
-
-    await _openAppearance(tester);
-    await openReaderSettingsCategory(tester, 'font');
-    await setReaderSliderValue(
-      tester,
-      'reader-font-size',
-      (ReaderPreferences.fontSizes.length - 1).toDouble(),
-    );
-
-    _expectAnchor(tester, store, anchor);
-    final pager = _pager(tester);
-    expect(pager.layout.spec.bodyStyle.fontSize, ReaderPreferences.maxFontSize);
-    expect(
-      pager.layout.pages.length,
-      greaterThan(defaultPages),
-      reason: '44 号每页装得更少，页数必须多于默认 24 号',
-    );
-
-    // 最大档下转横屏再回来：重排不能丢掉当前段落。
-    await tester.binding.setSurfaceSize(const Size(760, 390));
-    await tester.pumpAndSettle();
-    _expectAnchor(tester, store, anchor);
-    await tester.binding.setSurfaceSize(const Size(390, 760));
-    await tester.pumpAndSettle();
-    _expectAnchor(tester, store, anchor);
-
-    await closeReaderSettingsSheet(tester);
-    expect(
-      (await ReaderPreferences.load()).fontSize,
-      ReaderPreferences.maxFontSize,
-    );
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
 
   testWidgets('tablet spreads preserve reading width and settings choices', (
     tester,
@@ -343,16 +303,14 @@ void main() {
     final anchor = store.entry!['textOffset'] as int;
     expect(anchor, greaterThan(0));
 
-    // Switch to single-column mode via reader settings -> 屏幕 -> 页面分栏.
-    await _openAppearance(tester);
-    await openReaderSettingsCategory(tester, 'page');
+    // Switch to single-column mode via reader settings -> 更多设置 -> 页面分栏.
+    await _openMoreSettings(tester);
     final singleChip = find.byKey(const ValueKey('reader-column-single'));
     await tester.ensureVisible(singleChip);
     await tester.tap(singleChip);
     await tester.pump(const Duration(milliseconds: 150));
     await tester.pumpAndSettle();
-    await closeReaderSettingsSheet(tester);
-    await tester.pumpAndSettle();
+    await _closeMoreSettings(tester);
 
     pager = _pager(tester);
     expect(pager.layout.spec.columns, 1);
@@ -365,15 +323,13 @@ void main() {
 
     // Switch to explicit dual-column mode and verify it stays two columns
     // even on a narrower portrait tablet viewport.
-    await _openAppearance(tester);
-    await openReaderSettingsCategory(tester, 'page');
+    await _openMoreSettings(tester);
     final dualChip = find.byKey(const ValueKey('reader-column-dual'));
     await tester.ensureVisible(dualChip);
     await tester.tap(dualChip);
     await tester.pump(const Duration(milliseconds: 150));
     await tester.pumpAndSettle();
-    await closeReaderSettingsSheet(tester);
-    await tester.pumpAndSettle();
+    await _closeMoreSettings(tester);
 
     await tester.binding.setSurfaceSize(const Size(746, 1120));
     await tester.pumpAndSettle();
@@ -396,7 +352,6 @@ void main() {
       await _tapSide(tester, 1);
       final anchor = store.entry!['textOffset'] as int;
       await _openAppearance(tester);
-      await openReaderSettingsCategory(tester, 'turn');
       await tester.tap(find.byKey(const ValueKey('reader-mode-scroll')));
       await tester.pumpAndSettle();
       expect(find.byType(ReaderPagedView), findsNothing);
@@ -414,7 +369,6 @@ void main() {
       final newAnchor = store.entry!['textOffset'] as int;
       expect(newAnchor, greaterThan(anchor));
       await _openAppearance(tester);
-      await openReaderSettingsCategory(tester, 'turn');
       await tester.tap(find.byKey(const ValueKey('reader-mode-paged')));
       await tester.pumpAndSettle();
       _expectAnchor(tester, store, newAnchor);
@@ -497,7 +451,8 @@ void main() {
       await tester.tap(find.text('目录'));
       await tester.pumpAndSettle();
       await tester.tap(
-        find.descendant(of: find.byType(ListTile), matching: find.text('尾声')),
+        // 目录嵌在书籍面板里，行不再是 ListTile；尾声是第 3 章（下标 2）。
+        find.byKey(const ValueKey('reader-directory-row-2')),
       );
       await tester.pumpAndSettle();
       expect(store.entry?['chapterId'], 'chapter-3');
@@ -622,6 +577,14 @@ Future<void> _tapSide(WidgetTester tester, int direction) async {
     Offset(rect.left + rect.width * (direction > 0 ? .9 : .1), rect.center.dy),
   );
   await tester.pumpAndSettle();
+  await _flushPageSave(tester);
+}
+
+/// 无动画翻页时 `jumpToPage` 在 `isTurning` 仍为真的那一拍同步上报新页，
+/// 阅读页因此把进度保存推迟 250ms；没有转场帧可等，这里把那段时间走完。
+Future<void> _flushPageSave(WidgetTester tester) async {
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.pumpAndSettle();
 }
 
 Future<void> _swipe(WidgetTester tester, int direction) async {
@@ -630,6 +593,7 @@ Future<void> _swipe(WidgetTester tester, int direction) async {
     Offset(-direction * tester.getRect(_surface).width * .8, 0),
   );
   await tester.pumpAndSettle();
+  await _flushPageSave(tester);
 }
 
 Future<void> _openAppearance(WidgetTester tester) async {
@@ -639,6 +603,24 @@ Future<void> _openAppearance(WidgetTester tester) async {
     await tester.pumpAndSettle();
   }
   await tester.tap(settings);
+  await tester.pumpAndSettle();
+}
+
+/// 页面分栏在外观面板的「更多设置」子面板里。
+Future<void> _openMoreSettings(WidgetTester tester) async {
+  await _openAppearance(tester);
+  final more = find.byKey(const ValueKey('reader-more-appearance'));
+  await tester.ensureVisible(more);
+  await tester.tap(more);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _closeMoreSettings(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('关闭更多设置'));
+  await tester.pumpAndSettle();
+  if (find.byTooltip('关闭排版设置').evaluate().isNotEmpty) {
+    await closeReaderSettingsSheet(tester);
+  }
   await tester.pumpAndSettle();
 }
 

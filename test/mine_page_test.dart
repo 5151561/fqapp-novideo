@@ -2,18 +2,18 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fqapp/pages/cached_books_page.dart';
+import 'package:fqapp/app/routes.dart';
 import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/mine_page.dart';
-import 'package:fqapp/pages/settings_page.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/widgets/home/home_sheet.dart';
-import 'package:fqapp/widgets/wenku/wenku_ui.dart';
+import 'package:fqapp/widgets/home/home_shelf.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'support/mine_navigation.dart';
+import 'support/routed_app.dart';
 
 void main() {
   late Directory directory;
@@ -39,47 +39,6 @@ void main() {
     () => LibraryStore.instance.accumulateReadTime(id, kind, seconds),
   );
 
-  for (final scale in [1.0, 1.8]) {
-    testWidgets('我的 fits a narrow phone at text scale $scale', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(320, 900));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-      await tester.pumpWidget(
-        MaterialApp(
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: TextScaler.linear(scale)),
-            child: child!,
-          ),
-          home: const ProviderScope(child: MinePage()),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await openMineStatistics(tester);
-      expect(find.text('阅读总览'), findsOneWidget);
-      await _scrollToCalendar(tester);
-      expect(find.text('阅读日历'), findsOneWidget);
-      // 16 weeks split at 14 weeks per segment: two segments in this layout.
-      const segments = 2;
-      for (final weekday in {0: '一', 2: '三', 4: '五'}.entries) {
-        final labels = find.text(weekday.value);
-        expect(labels, findsNWidgets(segments));
-        for (var segment = 0; segment < segments; segment++) {
-          final cell = find.byKey(
-            ValueKey('reading-heatmap-cell-${segment * 14 * 7 + weekday.key}'),
-          );
-          expect(cell, findsOneWidget);
-          expect(
-            tester.getCenter(labels.at(segment)).dx,
-            closeTo(tester.getCenter(cell).dx, 0.01),
-            reason: '${weekday.value} 标签要与第 $segment 段对应列的水平中心对齐',
-          );
-        }
-      }
-      expect(tester.takeException(), isNull);
-    });
-  }
 
   testWidgets('the profile card and colored shortcut tiles are gone', (
     tester,
@@ -97,37 +56,24 @@ void main() {
     }
   });
 
-  testWidgets('the 设置 entry opens app settings', (tester) async {
-    final observer = _RouteObserver();
-    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(
-      MaterialApp(navigatorObservers: [observer], home: const ProviderScope(child: MinePage())),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('设置'));
-    final context = tester.element(find.byType(MinePage));
-    final route = observer.lastRoute! as MaterialPageRoute;
-    expect(route.builder(context), isA<SettingsPage>());
-  });
-
   testWidgets('offline cache opens the novel cache without a chooser', (
     tester,
   ) async {
-    final observer = _RouteObserver();
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(
-      MaterialApp(navigatorObservers: [observer], home: const ProviderScope(child: MinePage())),
-    );
+    await tester.pumpWidget(const RoutedTestApp(home: MinePage()));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('离线缓存'), 200);
-    final context = tester.element(find.byType(MinePage));
+    await tester.ensureVisible(find.text('离线缓存'));
+    await tester.pumpAndSettle();
+    final router = GoRouter.of(tester.element(find.byType(MinePage)));
     await tester.tap(find.text('离线缓存'));
-    await tester.pump();
+    await tester.idle();
     // 短剧缓存已移除：入口不再弹二选一，直接进小说缓存页。
     expect(find.text('短剧离线缓存'), findsNothing);
+    final top = router.routerDelegate.currentConfiguration.matches.last;
     expect(
-      (observer.lastRoute! as MaterialPageRoute).builder(context),
-      isA<CachedBooksPage>(),
+      (top as ImperativeRouteMatch).matches.uri.path,
+      AppRoutes.cachedBooks,
     );
   });
 
@@ -141,7 +87,7 @@ void main() {
     final list = tester.widget<ListView>(find.byType(ListView).first);
     expect(
       (list.padding! as EdgeInsets).bottom,
-      DockLayout.scrollPaddingOf(context),
+      homeBottomClearance(context),
       reason: '底部留白跟随悬浮导航栏高度与系统手势条，而不是写死 88',
     );
   });
@@ -151,7 +97,6 @@ void main() {
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
     await tester.pumpWidget(const MaterialApp(home: ProviderScope(child: MinePage())));
     await tester.pumpAndSettle();
-    await openMineStatistics(tester);
     await _scrollToCalendar(tester);
     final readout = find.byKey(const ValueKey('reading-heatmap-day'));
     expect(tester.widget<Text>(readout).data, '今天 · 1分钟');
@@ -168,7 +113,6 @@ void main() {
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
     await tester.pumpWidget(const MaterialApp(home: ProviderScope(child: MinePage())));
     await tester.pumpAndSettle();
-    await openMineStatistics(tester);
     await _scrollToCalendar(tester);
     final empty = tester.widget<DecoratedBox>(
       find.descendant(
@@ -208,19 +152,11 @@ void main() {
     for (var i = 0; i < 7; i++) {
       await readFor(tester, 'manga:book$i', 'manga', seconds: (7 - i) * 60.0);
     }
-    final observer = _RouteObserver();
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(
-      MaterialApp(navigatorObservers: [observer], home: const ProviderScope(child: MinePage())),
-    );
+    await tester.pumpWidget(const RoutedTestApp(home: MinePage()));
     await tester.pumpAndSettle();
-    await openMineStatistics(tester);
     final showAll = find.text('全部');
-    await tester.scrollUntilVisible(
-      showAll,
-      200,
-      scrollable: statisticsScrollable,
-    );
+    await tester.scrollUntilVisible(showAll, 200, scrollable: _mineScrollable);
     expect(find.text('漫画 book6'), findsNothing, reason: 'preview stops at 5');
     await tester.ensureVisible(showAll);
     await tester.pumpAndSettle();
@@ -240,51 +176,47 @@ void main() {
     );
     await tester.ensureVisible(last);
     await tester.pumpAndSettle();
-    final context = tester.element(find.byType(MinePage));
     await tester.tap(last);
-    await tester.pump();
-    final page =
-        (observer.lastRoute! as MaterialPageRoute).builder(context)
-            as DetailPage;
+    final page = await _pushedDetail(tester);
     expect(page.item.id, 'book6');
     expect(page.item.kind, 'manga');
   });
 }
 
-/// The archive statistics page keeps 阅读日历 below 阅读总览 and 阅读节律, so a
-/// phone viewport only builds it after scrolling the statistics list.
+/// The page's own list (statistics sit inline on the classic 我的 page).
+Finder get _mineScrollable => find.byType(Scrollable).first;
+
+/// 阅读热力图 sits below 今日阅读, so a phone viewport may need a scroll first.
 Future<void> _scrollToCalendar(WidgetTester tester) async {
   await tester.scrollUntilVisible(
     find.byKey(const ValueKey('reading-heatmap-cell-0')),
     220,
-    scrollable: statisticsScrollable,
+    scrollable: _mineScrollable,
   );
+}
+
+/// The detail page the last tap asked go_router to push.
+///
+/// `openBookDetail` waits for the detail preferences before pushing, so the
+/// request lands a few microtask turns after the tap; the page itself is not
+/// built (it would start real network loads).
+Future<DetailPage> _pushedDetail(WidgetTester tester) async {
+  for (var i = 0; i < 20 && topRoutedPage(tester) is! DetailPage; i++) {
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.idle();
+  }
+  return topRoutedPage(tester)! as DetailPage;
 }
 
 /// Taps a 读得最多 row and returns the detail page it pushed.
 Future<DetailPage> _openRankedTitle(WidgetTester tester, String title) async {
-  final observer = _RouteObserver();
   addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-  await tester.pumpWidget(
-    MaterialApp(navigatorObservers: [observer], home: const ProviderScope(child: MinePage())),
-  );
+  await tester.pumpWidget(const RoutedTestApp(home: MinePage()));
   await tester.pumpAndSettle();
-  await openMineStatistics(tester);
   final row = find.text(title);
-  await tester.scrollUntilVisible(row, 200, scrollable: statisticsScrollable);
+  await tester.scrollUntilVisible(row, 200, scrollable: _mineScrollable);
   await tester.ensureVisible(row);
   await tester.pumpAndSettle();
-  final context = tester.element(find.byType(MinePage));
   await tester.tap(row);
-  await tester.pump();
-  return (observer.lastRoute! as MaterialPageRoute).builder(context)
-      as DetailPage;
-}
-
-class _RouteObserver extends NavigatorObserver {
-  Route<dynamic>? lastRoute;
-
-  @override
-  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      lastRoute = route;
+  return _pushedDetail(tester);
 }

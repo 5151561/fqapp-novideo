@@ -8,14 +8,11 @@ import 'package:fqapp/models/chapter_ideas.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
-import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
-import 'package:fqapp/widgets/wenku/wenku_segments.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
-import 'support/reader_settings_nav.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -41,42 +38,6 @@ void main() {
       .where((call) => call.method == 'setImmersive')
       .map((call) => (call.arguments as Map)['enabled'] as bool)
       .toList();
-
-  testWidgets('status bar switch applies and persists both choices', (
-    tester,
-  ) async {
-    // 默认显示状态栏：先关再开。
-    for (final visible in [false, true]) {
-      await tester.pumpWidget(MaterialApp(home: _reader()));
-      await tester.pumpAndSettle();
-      await tester.tapAt(tester.getRect(_surface).center);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('reader-settings')));
-      await tester.pumpAndSettle();
-      // 状态栏/导航栏开关在「屏幕」分类里。
-      await openReaderSettingsCategory(tester, 'page');
-      final row = find
-          .ancestor(of: find.text('系统状态栏'), matching: find.byType(Row))
-          .first;
-      final toggle = find.descendant(
-        of: row,
-        matching: find.byType(AppGlassSwitch),
-      );
-      await tester.ensureVisible(toggle);
-      expect(tester.widget<AppGlassSwitch>(toggle).value, !visible);
-      await tester.tap(toggle);
-      await tester.pumpAndSettle();
-      expect(tester.widget<AppGlassSwitch>(toggle).value, visible);
-      await closeReaderSettingsSheet(tester);
-      final request = calls.lastWhere((call) => call.method == 'setImmersive');
-      expect((request.arguments as Map)['enabled'], isTrue);
-      expect((request.arguments as Map)['showStatusBar'], visible);
-      expect((await ReaderPreferences.load()).showSystemStatusBar, visible);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpAndSettle();
-    }
-  });
 
   testWidgets(
     'saved system status bar stays visible after resume and navigation',

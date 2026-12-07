@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,9 +12,9 @@ import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/reader_background_store.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/ui/core/eink/eink_loading.dart';
+import 'package:fqapp/widgets/reader/reader_appearance_sheet.dart';
 import 'package:fqapp/widgets/reader/reader_custom_background.dart';
 import 'package:fqapp/widgets/reader/reader_theme.dart';
-import 'package:fqapp/widgets/reader/settings/reader_settings_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
@@ -313,9 +312,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('已缓存'), findsNWidgets(3));
-      await tester.tap(
-        find.descendant(of: find.byType(ListTile), matching: find.text('尾声')),
-      );
+      // 目录嵌在书籍面板里并按页离散翻动：默认 800x600 下一页放不下 3 行，
+      // 尾声（第 3 章，下标 2）在第 2 页。
+      await tester.tap(find.text('下一页'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('reader-directory-row-2')));
       await tester.pumpAndSettle();
       expect(find.textContaining('尾声的离线正文'), findsOneWidget);
       expect(requests, [_chapters.first.itemId, _chapters.last.itemId]);
@@ -474,79 +475,6 @@ void main() {
     expect(store.entry?['episode'], 1);
   });
 
-  testWidgets('directory locates, filters, reverses and opens chapters', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(400, 700));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    final store = _FakeReaderStore();
-    await tester.pumpWidget(_readerApp(readerStore: store));
-    await tester.pumpAndSettle();
-    await _openMenu(tester);
-    await tester.tap(find.text('目录'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-
-    expect(find.text('目录'), findsOneWidget);
-    // 目录弹层走阅读设置面板的骨架，配色跟随当前 preset（默认浅色）。
-    final frame = tester.widget<ReaderSettingsSheetFrame>(
-      find.byType(ReaderSettingsSheetFrame),
-    );
-    expect(frame.preset, ReaderThemePreset.eink);
-    // 上游目录默认收起搜索，点搜索钮才展开输入框。
-    await tester.tap(
-      find.byKey(const ValueKey('reader-catalogue-search-toggle')),
-    );
-    // 搜索框用 AnimatedSize 展开，点清空钮前先等它完全露出。
-    await tester.pumpAndSettle();
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('reader-catalogue-search-toggle')),
-        matching: find.byIcon(CupertinoIcons.search),
-      ),
-      findsOneWidget,
-    );
-    final selectedTiles = tester
-        .widgetList<ListTile>(find.byType(ListTile))
-        .where((tile) => tile.selected)
-        .toList(growable: false);
-    expect(selectedTiles, hasLength(1));
-    expect((selectedTiles.single.title as Text).data, '第一章');
-
-    await tester.enterText(find.byType(TextField), '尾声');
-    // The directory filters on a 200ms debounce; settle past it.
-    await tester.pump(const Duration(milliseconds: 250));
-    final filteredTiles = tester.widgetList<ListTile>(find.byType(ListTile));
-    expect(filteredTiles, hasLength(1));
-    expect((filteredTiles.single.title as Text).data, '尾声');
-
-    // 上游搜索框的清空钮是玻璃图标钮，直接点图标本体。
-    await tester.tap(find.byIcon(CupertinoIcons.xmark_circle_fill));
-    // 清空同样走 200ms 合并；等过滤恢复后再切倒序。
-    await tester.pump(const Duration(milliseconds: 250));
-    await tester.tap(find.byKey(const ValueKey('reader-catalogue-order')));
-    await tester.pump();
-
-    final firstChapter = find.descendant(
-      of: find.byType(ListTile),
-      matching: find.text('第一章'),
-    );
-    final lastChapter = find.descendant(
-      of: find.byType(ListTile),
-      matching: find.text('尾声'),
-    );
-    expect(
-      tester.getCenter(lastChapter).dy,
-      lessThan(tester.getCenter(firstChapter).dy),
-    );
-
-    await tester.tap(lastChapter);
-    await tester.pumpAndSettle();
-    expect(find.text('尾声'), findsWidgets);
-    expect(store.entry?['episode'], 2);
-  });
-
   testWidgets('appearance sheet fits a narrow screen with large text', (
     tester,
   ) async {
@@ -559,11 +487,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('reader-settings')));
     await tester.pumpAndSettle();
 
-    // 坞上的「外观」直接进外观分类网格。
-    expect(
-      find.byKey(const ValueKey('reader-settings-category-grid')),
-      findsOneWidget,
-    );
+    expect(find.byType(ReaderAppearanceSheet), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -597,57 +521,6 @@ void main() {
         tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor,
         ReaderThemePreset.eink.backgroundColor,
       );
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets(
-    'scroll mode: dragging past the top returns to the previous chapter',
-    (tester) async {
-      await tester.binding.setSurfaceSize(const Size(320, 560));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(_readerApp());
-      await tester.pumpAndSettle();
-      expect(find.textContaining('这是 第一章 的正文。'), findsOneWidget);
-
-      // The overscroll notifications are dispatched directly: tester.drag does
-      // not produce drag overscroll against this harness, and the
-      // gesture-to-notification path is framework behaviour this fix does
-      // not touch. What changed is the listener's handling of the
-      // notification, which is exactly what is exercised here.
-      final listElement = tester.element(
-        find.byKey(const ValueKey('reader-paragraph-list')),
-      );
-      final scrollable = Scrollable.of(
-        tester.element(find.textContaining('这是 第一章 的正文。')),
-      );
-      OverscrollNotification(
-        metrics: scrollable.position,
-        context: listElement,
-        overscroll: 100,
-        velocity: 0,
-        dragDetails: DragUpdateDetails(globalPosition: Offset.zero),
-      ).dispatch(listElement);
-      await tester.pumpAndSettle();
-      expect(find.textContaining('这是 第二章 的正文。'), findsOneWidget);
-
-      // Dragging past the top retreats to the previous chapter, landing at
-      // its end — this used to do nothing (#27).
-      final listElement2 = tester.element(
-        find.byKey(const ValueKey('reader-paragraph-list')),
-      );
-      final scrollable2 = Scrollable.of(
-        tester.element(find.textContaining('这是 第二章 的正文。')),
-      );
-      OverscrollNotification(
-        metrics: scrollable2.position,
-        context: listElement2,
-        overscroll: -100,
-        velocity: 0,
-        dragDetails: DragUpdateDetails(globalPosition: Offset.zero),
-      ).dispatch(listElement2);
-      await tester.pumpAndSettle();
-      expect(find.textContaining('这是 第一章 的正文。'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

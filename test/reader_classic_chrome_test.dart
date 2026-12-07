@@ -1324,9 +1324,13 @@ Future<void> _openControls(WidgetTester tester) async {
 
 /// Waits for Hive's real (non fake-async) shelf write before asserting.
 Future<void> _settleShelfWrite(WidgetTester tester, String expectedText) async {
-  for (var attempt = 0; attempt < 40; attempt++) {
+  // 头 20 轮快查；全量并发跑时一次 Hive 落盘可能被拖到秒级，后面放慢轮询，
+  // 把真实时间预算从 0.4 秒放到约 5 秒，而不是写入稍慢就直接判失败。
+  for (var attempt = 0; attempt < 70; attempt++) {
     await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      () => Future<void>.delayed(
+        Duration(milliseconds: attempt < 20 ? 10 : 100),
+      ),
     );
     await tester.pump();
     if (find.text(expectedText).evaluate().isNotEmpty) break;
