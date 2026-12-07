@@ -24,6 +24,7 @@ import '../services/reader_underline_store.dart';
 import '../services/search_history_store.dart';
 import '../services/shelf_group_store.dart';
 import '../services/shelf_store.dart';
+import '../services/shelf_view_store.dart';
 import '../services/sync/multi_device_sync_service.dart';
 import '../services/tablet_preferences.dart';
 import '../services/volume_key.dart';
@@ -76,6 +77,10 @@ final shelfStoreProvider = Provider<ShelfStore>((ref) => ShelfStore.instance);
 
 final shelfGroupStoreProvider = Provider<ShelfGroupStore>(
   (ref) => ShelfGroupStore.instance,
+);
+
+final shelfViewStoreProvider = Provider<ShelfViewStore>(
+  (ref) => ShelfViewStore.instance,
 );
 
 final classicShelfLayoutProvider = Provider<ClassicShelfLayout>(

@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/shuqi_book.dart';
-import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/pages/shuqi_detail_page.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
@@ -12,12 +11,14 @@ import 'package:fqapp/services/connectivity_status.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
+import 'package:fqapp/ui/features/shelf/shelf.dart';
 import 'package:fqapp/widgets/bookshelf_card.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 import 'support/routed_app.dart';
+import 'support/shelf_test_overrides.dart';
 
 /// 书旗与番茄同数字 id 并存：身份、打开路径、历史 / 缓存 / 更新检测互不串。
 void main() {
@@ -276,12 +277,15 @@ Widget _app({
   Future<ConnectivityView> Function()? connectivity,
   Future<List<Chapter>> Function(String)? directoryLoader,
 }) => RoutedTestApp(
-  home: ProviderScope(child: LibraryPage(
-    cacheStore: cache,
-    readerStore: readerStore,
-    connectivity: connectivity,
-    directoryLoader: directoryLoader,
-  )),
+  home: ProviderScope(
+    overrides: shelfTestOverrides(
+      cacheStore: cache,
+      readerStore: readerStore,
+      connectivity: connectivity,
+      directoryLoader: directoryLoader,
+    ),
+    child: const LibraryPage(),
+  ),
 );
 
 class _CountingReaderStore extends MemoryReaderStore {

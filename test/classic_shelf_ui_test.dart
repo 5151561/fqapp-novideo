@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/shelf_categories.dart';
 import 'package:fqapp/models/shelf_view_state.dart';
-import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/book_open_preferences.dart';
 import 'package:fqapp/services/cached_library.dart';
@@ -20,6 +19,7 @@ import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
 import 'package:fqapp/ui/core/theme/app_style_tokens.dart';
 import 'package:fqapp/ui/features/book_detail/book_detail.dart';
+import 'package:fqapp/ui/features/shelf/shelf.dart';
 import 'package:fqapp/widgets/bookshelf_card.dart';
 import 'package:fqapp/widgets/home/home_chip.dart';
 import 'package:fqapp/widgets/shelf/shelf_design.dart';
@@ -33,6 +33,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_platfor
 
 import 'support/fakes.dart';
 import 'support/routed_app.dart';
+import 'support/shelf_test_overrides.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -841,7 +842,7 @@ void main() {
               style,
               observer: observer,
               page: ProviderScope(
-                child: LibraryPage(
+                overrides: shelfTestOverrides(
                   cacheStore: cache,
                   readerStore: MemoryReaderStore(entry: saved),
                   connectivity: () async {
@@ -849,6 +850,7 @@ void main() {
                     return (online: false, metered: false);
                   },
                 ),
+                child: const LibraryPage(),
               ),
             ),
           );
@@ -1172,10 +1174,11 @@ Widget _app(
   child:
       page ??
       ProviderScope(
-        child: LibraryPage(
+        overrides: shelfTestOverrides(
           cacheStore: MemoryChapterCache(),
           cachedLibrary: _EmptyCachedLibrary(),
         ),
+        child: const LibraryPage(),
       ),
   builder: (context, tokens, child) => RoutedTestApp(
     theme: ThemeData(extensions: [tokens]),

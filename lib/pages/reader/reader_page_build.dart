@@ -186,10 +186,7 @@ extension _ReaderPageBuild on _ReaderPageState {
                     ],
                   ),
                 ),
-                _menuEdge(
-                  top: true,
-                  child: _buildClassicToolbar(preset),
-                ),
+                _menuEdge(top: true, child: _buildClassicToolbar(preset)),
                 Positioned(
                   bottom: 0,
                   left: 0,
@@ -253,7 +250,7 @@ extension _ReaderPageBuild on _ReaderPageState {
             _error == null &&
             _ideas.total > 0 &&
             _chapterEndParagraph() != null,
-        inShelf: inShelf(_shelfEntry),
+        inShelf: inShelf(context, _shelfEntry),
         onBack: () => Navigator.of(context).pop(),
         onCache: () => unawaited(_showCache()),
         onComments: () =>

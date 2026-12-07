@@ -161,7 +161,7 @@ MVVM + Repository 指南组织的 `app/ + data/ + ui/`。两套并存是过渡�
 | --- | --- | --- |
 | 壳层（底部导航） | `ui/features/shell/` | 已在 `ui/features/shell/` |
 | 详情（首个端到端垂直切片） | `ui/features/book_detail/view_models/`（`BookDetailNotifier` + `BookDetailState`） | 已迁完：`ui/features/book_detail/views/`（无 `part` 文件、无 `.instance` 直调、声明式 `/book/:bookId` 路由） |
-| 书架 | `ui/features/shelf/view_models/` | 仍在 `pages/library_*.dart`（4 个 part）与 `widgets/shelf/` |
+| 书架 | `ui/features/shelf/view_models/`（`ShelfViewModel` + `shelfViewModelProvider` / `shelfStateProvider`） | 已迁完：`ui/features/shelf/views/`（无 `part` 文件、无 `.instance` 直调、无构造器测试接缝） |
 | 搜索 | `ui/features/search/view_models/` | 仍在 `pages/search_page.dart` 与 `widgets/search/` |
 | 小说阅读器 | `ui/features/novel_reader/view_models/`（外观条、墨水屏刷新、提示条、自动翻页、阅读计时、章节文本缓存、定位高亮） | 仍在 `pages/reader_page.dart`（14 个 part）与 `widgets/reader/`；章节加载、进度、选区、AI 伴读的状态还在 `reader_page_fields.dart` |
 | 首页、设置、AI 设置等 | 尚无 | 仍在 `pages/` 与 `widgets/` |

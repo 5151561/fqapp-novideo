@@ -36,7 +36,7 @@ extension _ComicReaderBuild on _ComicReaderPageState {
                   shelfAction: ValueListenableBuilder<int>(
                     valueListenable: ShelfStore.instance.listenable,
                     builder: (context, _, _) {
-                      final inShelfNow = inShelf(_shelfEntry);
+                      final inShelfNow = inShelf(context, _shelfEntry);
                       return ComicChromeButton(
                         key: const Key('comic_reader_shelf_button'),
                         tooltip: inShelfNow ? '已在书架' : '加入书架',

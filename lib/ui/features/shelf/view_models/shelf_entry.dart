@@ -185,9 +185,8 @@ class ShelfEntry implements ShelfProjectable {
   String? get infoText =>
       readingText ?? _relativeTime(readTime) ?? _kindLabel(item.kind);
 
-  String? get subtitleText => item.author.trim().isEmpty
-      ? _kindLabel(item.kind)
-      : item.author.trim();
+  String? get subtitleText =>
+      item.author.trim().isEmpty ? _kindLabel(item.kind) : item.author.trim();
 }
 
 String _kindLabel(String kind) => switch (kind) {

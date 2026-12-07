@@ -1,39 +1,45 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../services/cached_library.dart';
-import '../services/chapter_cache_store.dart';
-import '../services/library_store.dart';
-import '../ui/core/eink/eink_loading.dart';
-import '../widgets/settings/settings_widgets.dart';
-import '../widgets/shelf/shelf_cover_image.dart';
-import '../widgets/shelf/shelf_empty.dart';
-import '../widgets/shelf/shelf_kind_filter.dart';
-import '../widgets/wenku/src/dock_layout.dart';
-import 'cached_book_reader.dart';
+import '../../../../pages/cached_book_reader.dart';
+import '../../../../services/cached_library.dart';
+import '../../../../services/chapter_cache_store.dart';
+import '../../../../services/library_store.dart';
+import '../../../../ui/core/eink/eink_loading.dart';
+import '../../../../widgets/settings/settings_widgets.dart';
+import '../../../../widgets/shelf/shelf_cover_image.dart';
+import '../../../../widgets/shelf/shelf_empty.dart';
+import '../../../../widgets/shelf/shelf_kind_filter.dart';
+import '../../../../widgets/wenku/src/dock_layout.dart';
+import '../view_models/shelf_providers.dart';
 
-class LibraryCachedView extends StatefulWidget {
+/// Cached-books tab body inside [LibraryPage].
+///
+/// Dependencies ([cachedLibraryProvider] and [shelfReaderStoreProvider]) are
+/// resolved via Riverpod so tests inject fakes with `ProviderScope(overrides:)`.
+class LibraryCachedView extends ConsumerStatefulWidget {
   const LibraryCachedView({
     super.key,
-    required this.library,
     this.active = true,
     this.onBrowse,
-    this.readerStore,
     this.emptyBuilder,
   });
-  final CachedLibrary library;
+
   final bool active;
   final VoidCallback? onBrowse;
-  final ReaderStore? readerStore;
   final WidgetBuilder? emptyBuilder;
 
   @override
-  State<LibraryCachedView> createState() => _LibraryCachedViewState();
+  ConsumerState<LibraryCachedView> createState() => _LibraryCachedViewState();
 }
 
-class _LibraryCachedViewState extends State<LibraryCachedView>
+class _LibraryCachedViewState extends ConsumerState<LibraryCachedView>
     with WidgetsBindingObserver {
+  late final CachedLibrary _library;
+  late final ReaderStore? _readerStore;
+
   CachedLibrarySnapshot? _snapshot;
   String? _kind;
   bool _failed = false;
@@ -46,7 +52,9 @@ class _LibraryCachedViewState extends State<LibraryCachedView>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    widget.library.changes.addListener(_changed);
+    _library = ref.read(cachedLibraryProvider);
+    _readerStore = ref.read(shelfReaderStoreProvider);
+    _library.changes.addListener(_changed);
     _pending = true;
   }
 
@@ -77,7 +85,7 @@ class _LibraryCachedViewState extends State<LibraryCachedView>
 
   @override
   void dispose() {
-    widget.library.changes.removeListener(_changed);
+    _library.changes.removeListener(_changed);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -100,7 +108,7 @@ class _LibraryCachedViewState extends State<LibraryCachedView>
     do {
       _pending = false;
       try {
-        final snapshot = await widget.library.load();
+        final snapshot = await _library.load();
         if (mounted) {
           setState(() {
             _snapshot = snapshot;
@@ -134,7 +142,7 @@ class _LibraryCachedViewState extends State<LibraryCachedView>
     if (!confirmed || !mounted) return;
     setState(() => _deleting.add(entry.key));
     try {
-      await widget.library.remove(entry);
+      await _library.remove(entry);
       await _reload();
     } catch (_) {
       _message('清理失败，请重试');
@@ -148,7 +156,7 @@ class _LibraryCachedViewState extends State<LibraryCachedView>
     _opening = true;
     try {
       // Recheck on tap: another page or the OS may have removed the files.
-      final latest = await widget.library.load();
+      final latest = await _library.load();
       if (!mounted) return;
       setState(() => _snapshot = latest);
       final matches = latest.entries.where((e) => e.key == previous.key);
@@ -166,8 +174,8 @@ class _LibraryCachedViewState extends State<LibraryCachedView>
           cover: item.cover,
           chapters: entry.chapters,
         ),
-        cache: widget.library.novels,
-        readerStore: widget.readerStore,
+        cache: _library.novels,
+        readerStore: _readerStore,
         startAtFirstCachedChapter: true,
       );
       if (!opened) _message('缓存章节无法打开，请从目录选择已缓存章节');

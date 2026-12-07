@@ -1,9 +1,15 @@
-part of 'library_page.dart';
+import 'dart:async';
+
+import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../widgets/home/home_design.dart';
+import '../../../../widgets/shelf/shelf_design.dart';
 
 const double _classicTouchTarget = 48;
 
 /// Three-layout controls ported from f329399's library_shelf_widgets.dart.
-enum _ClassicMenuAction {
+enum ClassicMenuAction {
   importBook('导入图书', LucideIcons.plus),
   cachedBooks('离线缓存', LucideIcons.download),
   switchGrid('切换为宫格', LucideIcons.layout_grid, BookshelfLayout.grid),
@@ -15,14 +21,14 @@ enum _ClassicMenuAction {
   edit('编辑书架', LucideIcons.pencil),
   clearHistory('清空历史', LucideIcons.trash);
 
-  const _ClassicMenuAction(this.label, this.icon, [this.layout]);
+  const ClassicMenuAction(this.label, this.icon, [this.layout]);
   final String label;
   final IconData icon;
   final BookshelfLayout? layout;
 }
 
-class _ClassicTabButton extends StatelessWidget {
-  const _ClassicTabButton({
+class ClassicTabButton extends StatelessWidget {
+  const ClassicTabButton({
     super.key,
     required this.label,
     required this.selected,
@@ -86,8 +92,9 @@ class _ClassicTabButton extends StatelessWidget {
   );
 }
 
-class _ClassicLayoutSegments extends StatelessWidget {
-  const _ClassicLayoutSegments({
+class ClassicLayoutSegments extends StatelessWidget {
+  const ClassicLayoutSegments({
+    super.key,
     required this.current,
     required this.palette,
     required this.onChanged,
@@ -155,8 +162,9 @@ class _ClassicLayoutSegments extends StatelessWidget {
 }
 
 /// 手机选择器与宽屏分段控件共用版式状态和持久化入口。
-class _ClassicLayoutPicker extends StatelessWidget {
-  const _ClassicLayoutPicker({
+class ClassicLayoutPicker extends StatelessWidget {
+  const ClassicLayoutPicker({
+    super.key,
     required this.current,
     required this.palette,
     required this.onChanged,
@@ -270,8 +278,8 @@ class _ClassicLayoutPicker extends StatelessWidget {
 /// 经典书架工具栏的分组胶囊：与「今日已读」胶囊同款外形，也是分组入口
 /// （点开就是现有的分类弹层）。选中分组时用强调色描边与文字，长分组名
 /// 只省略不折行，不会把工具栏挤高一行。
-class _ClassicGroupChip extends StatelessWidget {
-  const _ClassicGroupChip({
+class ClassicGroupChip extends StatelessWidget {
+  const ClassicGroupChip({
     super.key,
     required this.label,
     required this.active,
@@ -284,7 +292,6 @@ class _ClassicGroupChip extends StatelessWidget {
   final bool active;
   final HomePalette palette;
   final VoidCallback onTap;
-
   final bool showChevron;
 
   @override
@@ -374,8 +381,9 @@ class _ClassicToolbarPill extends StatelessWidget {
   }
 }
 
-class _ClassicEmptyNotice extends StatelessWidget {
-  const _ClassicEmptyNotice({
+class ClassicEmptyNotice extends StatelessWidget {
+  const ClassicEmptyNotice({
+    super.key,
     required this.icon,
     required this.title,
     this.message,
@@ -441,11 +449,7 @@ class _ClassicEmptyNotice extends StatelessWidget {
                 color: palette.soft,
                 borderRadius: BorderRadius.circular(ShelfTokens.radiusCard),
               ),
-              child: Icon(
-                icon,
-                size: iconSize,
-                color: Colors.black,
-              ),
+              child: Icon(icon, size: iconSize, color: Colors.black),
             ),
             SizedBox(height: titleGap),
             Text(
@@ -501,8 +505,8 @@ class _ClassicEmptyNotice extends StatelessWidget {
   }
 }
 
-class _ClassicBottomAction extends StatelessWidget {
-  const _ClassicBottomAction({
+class ClassicBottomAction extends StatelessWidget {
+  const ClassicBottomAction({
     super.key,
     required this.icon,
     required this.label,

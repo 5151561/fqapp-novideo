@@ -6,8 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/home_page.dart';
 import 'package:fqapp/pages/home_provider.dart';
-import 'package:fqapp/pages/library_cached_view.dart';
-import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/api_client.dart';
 import 'package:fqapp/services/book_open_preferences.dart';
@@ -19,12 +17,14 @@ import 'package:fqapp/services/secure_key_provider.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
 import 'package:fqapp/ui/features/book_detail/book_detail.dart';
+import 'package:fqapp/ui/features/shelf/shelf.dart';
 import 'package:fqapp/widgets/home/home_reading_row.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 import 'support/routed_app.dart';
+import 'support/shelf_test_overrides.dart';
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
@@ -907,12 +907,12 @@ Widget _app({
   Future<ConnectivityView> Function()? connectivity,
 }) => RoutedTestApp(
   home: ProviderScope(
-    child: LibraryPage(
-      onBrowse: onBrowse,
+    overrides: shelfTestOverrides(
       cacheStore: cache,
       readerStore: readerStore,
       connectivity: connectivity,
     ),
+    child: LibraryPage(onBrowse: onBrowse),
   ),
 );
 

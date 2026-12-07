@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/services/ai_reading/ai_controller.dart';
 import 'package:fqapp/services/book_open_preferences.dart';
 import 'package:fqapp/services/cached_library.dart';
@@ -15,12 +14,14 @@ import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
 import 'package:fqapp/ui/core/eink/eink_ui.dart';
 import 'package:fqapp/ui/core/theme/app_style_tokens.dart';
+import 'package:fqapp/ui/features/shelf/shelf.dart';
 import 'package:fqapp/widgets/reader/reader_directory_sheet.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fakes.dart';
+import '../support/shelf_test_overrides.dart';
 
 BoxDecoration _buttonDecoration(WidgetTester tester, Finder buttonFinder) {
   final container = tester.widget<Container>(
@@ -123,10 +124,8 @@ void main() {
                   items: items,
                   pageSize: 3,
                   onPageChanged: visited.add,
-                  itemBuilder: (context, item, index) => ListTile(
-                    key: ValueKey('item-$index'),
-                    title: Text(item),
-                  ),
+                  itemBuilder: (context, item, index) =>
+                      ListTile(key: ValueKey('item-$index'), title: Text(item)),
                 ),
               ),
             ),
@@ -316,36 +315,33 @@ void main() {
   });
 
   group('EinkStepScrollPager', () {
-    testWidgets(
-      'hides bar when content fits without overflow',
-      (tester) async {
-        final controller = ScrollController();
-        addTearDown(controller.dispose);
+    testWidgets('hides bar when content fits without overflow', (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
 
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: SizedBox(
-                height: 400,
-                child: EinkStepScrollPager(
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              height: 400,
+              child: EinkStepScrollPager(
+                controller: controller,
+                child: ListView.builder(
                   controller: controller,
-                  child: ListView.builder(
-                    controller: controller,
-                    itemExtent: 50,
-                    itemCount: 4,
-                    itemBuilder: (_, i) => Text('短列表 $i'),
-                  ),
+                  itemExtent: 50,
+                  itemCount: 4,
+                  itemBuilder: (_, i) => Text('短列表 $i'),
                 ),
               ),
             ),
           ),
-        );
-        await tester.pumpAndSettle();
+        ),
+      );
+      await tester.pumpAndSettle();
 
-        expect(controller.position.maxScrollExtent, 0);
-        expect(find.byType(EinkPagerBar), findsNothing);
-      },
-    );
+      expect(controller.position.maxScrollExtent, 0);
+      expect(find.byType(EinkPagerBar), findsNothing);
+    });
 
     testWidgets(
       'jumps discretely by viewportDimension * stepFraction with zero animation and clamps boundaries',
@@ -447,7 +443,11 @@ void main() {
                   preset: ReaderThemePreset.eink,
                   chapters: [
                     for (var i = 0; i < 3; i++)
-                      Chapter(itemId: 's$i', title: '短章 ${i + 1}', volumeName: ''),
+                      Chapter(
+                        itemId: 's$i',
+                        title: '短章 ${i + 1}',
+                        volumeName: '',
+                      ),
                   ],
                   currentIndex: 0,
                   cachedIds: const {},
@@ -575,16 +575,19 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             theme: ThemeData(extensions: const [AppStyleTokens()]),
-            home: ProviderScope(child: LibraryPage(
-              cacheStore: MemoryChapterCache(),
-              cachedLibrary: _EmptyCachedLibrary(),
-              updateCheckInterval: const Duration(hours: 1),
-              chapterCountLoader: (_) async => 20,
-              connectivity: () async {
-                refreshProbes++;
-                return (online: false, metered: false);
-              },
-            )),
+            home: ProviderScope(
+              overrides: shelfTestOverrides(
+                cacheStore: MemoryChapterCache(),
+                cachedLibrary: _EmptyCachedLibrary(),
+                updateCheckInterval: const Duration(hours: 1),
+                chapterCountLoader: (_) async => 20,
+                connectivity: () async {
+                  refreshProbes++;
+                  return (online: false, metered: false);
+                },
+              ),
+              child: const LibraryPage(),
+            ),
           ),
         );
         await tester.pumpAndSettle();
